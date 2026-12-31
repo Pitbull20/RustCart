@@ -150,7 +150,10 @@ impl Command for DeleteMedia {
         let gone = sqlx::query!("delete from media where id = $1 returning storage_key, original_name", self.id)
             .fetch_optional(&mut *ctx.db)
             .await
-            .map_err(crate::catalog::in_use("media_in_use", "a product, a category, a brand or an option shows this file"))?
+            .map_err(crate::catalog::in_use(
+                "media_in_use",
+                "a product, a category, a brand, an option or a block on a page shows this file",
+            ))?
             .ok_or(AppError::NotFound("file"))?;
         // The file goes a day later, so that a backup running right now still finds it.
         let mut job = crate::queue::NewJob::new("core.delete_file", json!({ "key": gone.storage_key }));

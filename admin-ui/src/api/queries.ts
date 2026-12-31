@@ -31,6 +31,17 @@ export const catalogQuery = queryOptions({
 export const categoriesQuery = queryOptions({ queryKey: ["categories"], queryFn: ({ signal }) => api.listCategories(signal) });
 export const categoryQuery = (id: string) =>
   queryOptions({ queryKey: ["category", id], queryFn: ({ signal }) => api.getCategory({ id }, signal) });
+export const pagesQuery = queryOptions({ queryKey: ["pages"], queryFn: ({ signal }) => api.listPages(signal) });
+export const pageQuery = (id: string) =>
+  queryOptions({ queryKey: ["page", id], queryFn: ({ signal }) => api.getPage({ id }, signal) });
+export const menusQuery = (store: string) =>
+  queryOptions({ queryKey: ["menus", store], queryFn: ({ signal }) => api.listMenus({ store }, signal) });
+export const layoutsQuery = (store: string) =>
+  queryOptions({ queryKey: ["layouts", store], queryFn: ({ signal }) => api.listLayouts({ store }, signal) });
+export const layoutQuery = (at: { store: string; kind: api.PageKind; entity: string | null }) =>
+  queryOptions({ queryKey: ["layout", at], queryFn: ({ signal }) => api.getLayout(at, signal) });
+export const wordsQuery = (store: string, locale: string) =>
+  queryOptions({ queryKey: ["words", store, locale], queryFn: ({ signal }) => api.getWords({ store, locale }, signal) });
 export const brandsQuery = queryOptions({ queryKey: ["brands"], queryFn: ({ signal }) => api.listBrands(signal) });
 export const optionsQuery = queryOptions({ queryKey: ["options"], queryFn: ({ signal }) => api.listOptions(signal) });
 export const attributesQuery = queryOptions({ queryKey: ["attributes"], queryFn: ({ signal }) => api.listAttributes(signal) });

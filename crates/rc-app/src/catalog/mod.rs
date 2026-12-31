@@ -243,11 +243,13 @@ pub fn given<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<Opt
     Option::<T>::deserialize(d).map(Some)
 }
 
-/// Pictures that exist, are pictures and can be shown to everybody.
+/// Those of them that exist, are pictures and can be shown to everybody.
+pub(crate) async fn public_pictures(db: &mut PgConnection, ids: &[Uuid]) -> Result<Vec<Uuid>> {
+    let good = sqlx::query_scalar!("select id from media where id = any($1) and kind = 'image' and visibility = 'public'", ids);
+    Ok(good.fetch_all(db).await?)
+}
 pub(crate) async fn check_pictures(db: &mut PgConnection, field: &str, ids: &[Uuid]) -> Result<()> {
-    let good = sqlx::query_scalar!("select id from media where id = any($1) and kind = 'image' and visibility = 'public'", ids)
-        .fetch_all(db)
-        .await?;
+    let good = public_pictures(db, ids).await?;
     match ids.iter().position(|i| !good.contains(i)) {
         None => Ok(()),
         Some(i) if ids.len() == 1 => Err(invalid("bad_picture", field, format!("{} is not a public picture", ids[i]))),

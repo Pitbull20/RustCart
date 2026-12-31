@@ -24,16 +24,19 @@ export default defineConfig({
     baseURL: process.env.BASE_URL,
     locale: "uk-UA",
     timezoneId: "Europe/Kyiv",
+    // Without it a button that is not there is waited for until the end of the whole test.
+    actionTimeout: 15_000,
     trace: "retain-on-failure",
     // Next to the traces by default. When that is a folder of another system seen through Docker, the browser cannot
     // finish writing there and calls the download "canceled".
     launchOptions: { downloadsPath: `${tmpdir()}/downloads` },
   },
   projects: [
-    // `--project=shop` runs all three, in this order: each needs what the previous one has left behind.
+    // `--project=shop` runs all four, in this order: each needs what the previous one has left behind.
     { name: "foundation", testMatch: "shop.spec.ts" },
     { name: "catalog", testMatch: "catalog.spec.ts", dependencies: ["foundation"] },
-    { name: "shop", testMatch: "storefront.spec.ts", dependencies: ["catalog"] },
+    { name: "storefront", testMatch: "storefront.spec.ts", dependencies: ["catalog"] },
+    { name: "shop", testMatch: "content.spec.ts", dependencies: ["storefront"] },
     // Pictures of every screen for looking at them with one's own eyes. Run after `shop`, on the same server.
     { name: "screens", testMatch: "screens.spec.ts" },
   ],

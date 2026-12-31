@@ -26,6 +26,7 @@ use tower_http::trace::TraceLayer;
 use utoipa::openapi::OpenApi;
 
 pub use error::Problem;
+pub use shop::Words;
 
 /// What handlers need.
 #[derive(Clone)]
@@ -34,6 +35,7 @@ pub struct Web {
     pub modules: Modules,
     pub config: Arc<Options>,
     pub theme: Theme,
+    pub words: Words,
 }
 pub struct Options {
     /// Where people open the admin UI. Requests that change something must come from here.

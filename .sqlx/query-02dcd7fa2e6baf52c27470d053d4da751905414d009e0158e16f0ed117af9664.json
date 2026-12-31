@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update store set look_version = look_version + 1 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "02dcd7fa2e6baf52c27470d053d4da751905414d009e0158e16f0ed117af9664"
+}

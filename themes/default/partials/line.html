@@ -1,0 +1,3 @@
+{# One line of a menu: a link, or a heading that leads nowhere. #}
+{% set text = m.text or t({"home": "home", "categories": "catalog"}[m.kind]) %}
+{% if m.url %}<a href="{{ m.url }}"{% if m.lang %} lang="{{ m.lang }}"{% endif %}{% if m.here %} aria-current="true"{% endif %}>{{ text }}</a>{% else %}<span{% if m.lang %} lang="{{ m.lang }}"{% endif %}>{{ text }}</span>{% endif %}

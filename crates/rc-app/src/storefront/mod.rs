@@ -1,30 +1,38 @@
 //! What a visitor sees. These are plain reads: nobody has to sign in, and every query itself shows only what is
 //! on sale in this store now. The number of queries of a page does not depend on how much there is on it.
 
+mod blocks;
 mod card;
 mod category;
 mod filter;
 mod home;
+mod links;
 mod listing;
+mod look;
 mod price;
 mod product;
 mod results;
 mod shelf;
 mod sitemap;
 mod stock;
+mod text_page;
 mod tree;
 mod visit;
 
+pub use blocks::{BlockShown, BlockView, Blocks, SlideShown, blocks};
 pub use card::{Card, Picture};
 pub use category::{CategoryPage, category};
 pub use filter::{FilterGroup, FilterRange, FilterValue, Filters, Picked, Wanted, plain_number};
-pub use home::{HomePage, home, menu};
+pub use home::menu;
+pub use links::MenuLink;
+pub use look::{Looks, StoreLook};
 pub use price::{Price, PriceTag};
 pub use product::{AttributeLine, AttributeText, Choice, ChoiceValue, Chosen, Found, ProductPage, product};
 pub use results::{PATH as SEARCH, ResultsPage, Suggested, results, suggest};
 pub use shelf::{Look, PER_PAGE, Paging, Shelf, SortBy};
 pub use sitemap::{SitemapEntry, SitemapPart, sitemap, sitemap_part};
 pub use stock::Stock;
+pub use text_page::{TextPage, text_page};
 pub use tree::{Crumb, MenuItem, Tile, Tree};
 pub use visit::{Front, Language, Offered, Said, Visit, encode, find};
 
@@ -42,6 +50,7 @@ pub async fn warm(app: &App) -> Result<()> {
 pub enum Target {
     Product(Uuid),
     Category(Uuid),
+    Page(Uuid),
 }
 /// `path` is without the prefix of the language, in lower case.
 pub async fn resolve(app: &App, store: Uuid, path: &str) -> Result<Option<Target>> {
@@ -51,6 +60,7 @@ pub async fn resolve(app: &App, store: Uuid, path: &str) -> Result<Option<Target
     Ok(found.and_then(|f| match f.entity_kind.as_str() {
         crate::catalog::address::PRODUCT => Some(Target::Product(f.entity_id)),
         crate::catalog::address::CATEGORY => Some(Target::Category(f.entity_id)),
+        crate::catalog::address::PAGE => Some(Target::Page(f.entity_id)),
         _ => None,
     }))
 }

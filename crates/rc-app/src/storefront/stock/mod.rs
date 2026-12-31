@@ -12,7 +12,8 @@ use load::{News, changes, load};
 use rc_db::Time;
 use rust_decimal::Decimal;
 use sqlx::PgConnection;
-use std::collections::HashMap;
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap};
 use std::sync::{PoisonError, RwLock};
 use uuid::Uuid;
 
@@ -82,6 +83,8 @@ pub(super) struct Cheapest {
     pub list: Uuid,
     pub amount: Decimal,
     pub tax_class: Uuid,
+    /// There is an old price to show next to it.
+    pub was_higher: bool,
 }
 impl Item {
     pub fn on_sale(&self, store: Uuid, now: Time) -> bool {
@@ -120,6 +123,37 @@ impl Goods {
         all.sort_unstable();
         all.dedup_by_key(|x| x.0);
         all.into_iter().map(|(p, position)| (p, position.into())).collect()
+    }
+    /// The latest ones that are on sale here. Ids grow with time.
+    pub fn newest(&self, store: Uuid, now: Time, limit: usize, fits: impl Fn(&Item) -> bool) -> Vec<Uuid> {
+        let mut best: BinaryHeap<Reverse<Uuid>> = BinaryHeap::with_capacity(limit + 1);
+        for i in self.items.iter().flatten() {
+            if (best.len() < limit || best.peek().is_some_and(|worst| i.id > worst.0)) && i.on_sale(store, now) && fits(i) {
+                best.push(Reverse(i.id));
+                if best.len() > limit {
+                    best.pop();
+                }
+            }
+        }
+        best.into_sorted_vec().into_iter().map(|r| r.0).collect()
+    }
+    /// The same order as in the category itself.
+    pub fn first_of(&self, categories: &[Uuid], store: Uuid, now: Time, limit: usize) -> Vec<Uuid> {
+        let here = self.in_categories(categories).into_iter().filter_map(|(p, n)| Some((n, self.item(p)?)));
+        let mut all: Vec<(f64, Uuid)> = here.filter(|x| x.1.on_sale(store, now)).map(|(n, i)| (n, i.id)).collect();
+        let earlier = |a: &(f64, Uuid), b: &(f64, Uuid)| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1));
+        // There may be tens of thousands, and only a few are needed.
+        if all.len() > limit {
+            all.select_nth_unstable_by(limit, earlier);
+            all.truncate(limit);
+        }
+        all.sort_unstable_by(earlier);
+        all.into_iter().map(|x| x.1).collect()
+    }
+    /// Those of them that can be bought here now.
+    pub fn on_sale(&self, ids: &[Uuid], store: Uuid, now: Time, limit: usize) -> Vec<Uuid> {
+        let there = |id: &&Uuid| self.places.get(id).and_then(|p| self.item(*p)).is_some_and(|i| i.on_sale(store, now));
+        ids.iter().filter(there).take(limit).copied().collect()
     }
     /// The better the rank, the earlier the place.
     pub fn found(&self, ranks: &[(Uuid, f32)]) -> Vec<(u32, f64)> {

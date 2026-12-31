@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select slot, items from menu where store_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slot",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "menu",
+            "name": "slot"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "items",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "menu",
+            "name": "items"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "081fbd2dc01ce3ec2a552d1d35985ca2ac005de2469b3c46afd51d93251f3af5"
+}

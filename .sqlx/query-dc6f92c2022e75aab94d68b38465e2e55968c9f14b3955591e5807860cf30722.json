@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update content_entry set version = version + 1, updated_at = $2 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dc6f92c2022e75aab94d68b38465e2e55968c9f14b3955591e5807860cf30722"
+}

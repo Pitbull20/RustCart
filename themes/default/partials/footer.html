@@ -1,9 +1,26 @@
 <footer class="bottom">
   <a class="name" href="{{ store.url }}">{{ store.name }}</a>
-  {% if menu %}
+  {% if menus.footer %}
   <nav aria-label="{{ t("sections") }}">
-    <ul>
-      {% for m in menu[:12] %}<li><a href="{{ m.url }}"{% if m.lang %} lang="{{ m.lang }}"{% endif %}>{{ m.name }}</a></li>
+    <ul class="columns">
+      {% for m in menus.footer %}
+      <li>
+        {% if m.kind == "categories" or m.kind == "heading" %}
+        {% if m.text %}<p class="strong"{% if m.lang %} lang="{{ m.lang }}"{% endif %}>{{ m.text }}</p>{% endif %}
+        {% else %}{% include "partials/line.html" %}{% endif %}
+        {% if m.children %}
+        {# Only what the shop has put here by itself may be cut short. #}
+        {% set lines = m.children[:12] if m.kind == "categories" else m.children %}
+        {% set deeper = m.kind != "categories" %}
+        <ul{% if m.kind == "categories" %} class="row"{% endif %}>
+          {% for c in lines %}
+          <li>{% set m = c %}{% include "partials/line.html" %}
+            {% if deeper and c.children %}<ul>{% for d in c.children %}<li>{% set m = d %}{% include "partials/line.html" %}</li>{% endfor %}</ul>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </li>
       {% endfor %}
     </ul>
   </nav>

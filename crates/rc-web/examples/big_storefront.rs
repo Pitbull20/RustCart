@@ -8,20 +8,62 @@ use axum::body::Body;
 use axum::http::{Request, header};
 use http_body_util::BodyExt;
 use rc_app::catalog::ready;
+use rc_app::content::layout::{PageKind, PublishLayout, SaveDraft, Whereabouts};
+use rc_app::content::menu::SaveMenu;
 use rc_app::storefront::encode;
 use rc_app::testing::Stopwatch;
 use rc_app::{App, Who};
 use rc_infra::{Files, Keyring};
 use rc_modules::testing::over;
 use rc_web::{Options, Web};
+use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::Instant;
 use tower::ServiceExt;
+use uuid::Uuid;
 
 /// In megabytes.
 fn resident() -> i64 {
     let status = std::fs::read_to_string("/proc/self/status").unwrap();
     status.lines().find_map(|l| l.strip_prefix("VmRSS:")).unwrap().trim_end_matches("kB").trim().parse::<i64>().unwrap() / 1024
+}
+
+/// As if nobody had touched the look yet.
+async fn forget_look(db: &sqlx::PgPool) {
+    let all =
+        "delete from menu; update page_layout set live = null; delete from page_layout; update store set look_version = look_version + 1";
+    sqlx::raw_sql(all).execute(db).await.unwrap();
+}
+/// The first page of a diligent owner: a menu of sixty lines and ten blocks, each with as much as it can hold.
+async fn arrange(app: &App, roots: &[String], leaves: &[String], db: &sqlx::PgPool) {
+    let store: Uuid = sqlx::query_scalar("select id from store order by id limit 1").fetch_one(db).await.unwrap();
+    let ids = async |paths: &[String]| -> Vec<Uuid> {
+        let sql = "select distinct entity_id from url_canonical where store_id = $1 and path = any($2)";
+        sqlx::query_scalar(sql).bind(store).bind(paths).fetch_all(db).await.unwrap()
+    };
+    let (roots, leaves) = (ids(roots).await, ids(&leaves[..leaves.len().min(50)]).await);
+    let chosen: Vec<Uuid> =
+        sqlx::query_scalar("select id from product where status = 'active' order by md5(id::text) limit 24").fetch_all(db).await.unwrap();
+    let inside: Vec<_> = leaves.iter().map(|id| json!({ "target": { "kind": "category", "id": id } })).collect();
+    let mut menu: Vec<_> = roots.iter().take(10).map(|id| json!({ "target": { "kind": "category", "id": id } })).collect();
+    menu.push(json!({ "target": { "kind": "categories" } }));
+    menu.push(json!({ "label": { "uk": "Ще" }, "target": { "kind": "heading" }, "children": inside }));
+    let menu = SaveMenu { store, slot: "header".into(), items: serde_json::from_value(menu.into()).unwrap(), version: None };
+    app.execute(&Who::system(), &menu).await.unwrap();
+    let products = |source: Value| json!({ "kind": "products", "limit": 24, "source": source });
+    let mut blocks = vec![
+        json!({ "kind": "categories" }),
+        json!({ "kind": "text", "html": { "uk": "<p>Вітаємо</p>" } }),
+        products(json!({ "kind": "newest" })),
+        products(json!({ "kind": "discounted" })),
+        products(json!({ "kind": "chosen", "ids": chosen })),
+    ];
+    blocks.extend(roots.iter().take(5).map(|id| products(json!({ "kind": "category", "id": id }))));
+    let blocks: Vec<_> = blocks.into_iter().map(|c| json!({ "id": Uuid::now_v7(), "content": c })).collect();
+    let at = Whereabouts { store, kind: PageKind::Home, entity: None };
+    let slots = serde_json::from_value(json!({ "main": blocks })).unwrap();
+    app.execute(&Who::system(), &SaveDraft { at, slots: Some(slots), version: None }).await.unwrap();
+    app.execute(&Who::system(), &PublishLayout { at, version: None }).await.unwrap();
 }
 
 #[tokio::main]
@@ -38,6 +80,7 @@ async fn main() {
     let mended = ready::mend(&app, &Who::system()).await.unwrap();
     println!("     {mended} things brought in line in {:.1?}", began.elapsed());
     sqlx::query("update store set status = 'live'").execute(&db).await.unwrap();
+    forget_look(&db).await;
     // The worst case: everything can be filtered by.
     sqlx::query("update attribute set filterable = true").execute(&db).await.unwrap();
     sqlx::query("vacuum analyze").execute(&db).await.unwrap();
@@ -47,7 +90,13 @@ async fn main() {
 
     let config = Arc::new(Options { public_url: "https://shop.example/".parse().unwrap(), trusted_proxies: vec![], version: "0" });
     let theme = rc_theme::Theme::load().unwrap();
-    let router = rc_web::router(Web { app: app.clone(), modules: over(app.clone(), options.clone()).await, config, theme });
+    let router = rc_web::router(Web {
+        app: app.clone(),
+        modules: over(app.clone(), options.clone()).await,
+        config,
+        theme,
+        words: Default::default(),
+    });
     let get = async |path: &str| {
         let r = Request::builder().uri(path).header(header::HOST, "shop.example").body(Body::empty()).unwrap();
         let r = router.clone().oneshot(r).await.unwrap();
@@ -74,6 +123,8 @@ async fn main() {
 
     let mut b = Stopwatch::default();
     b.time("first page", 80, async |_| _ = get("/").await).await;
+    arrange(&app, &roots, &leaves, &db).await;
+    b.time("first page, a long menu and all kinds of blocks", 80, async |_| _ = get("/").await).await;
     for (what, query) in
         [("own order", ""), ("newest", "?sort=new"), ("cheapest", "?sort=price"), ("dearest", "?sort=-price"), ("by name", "?sort=name")]
     {
@@ -126,6 +177,8 @@ async fn main() {
             })
         })
         .collect();
+    b.time("first page with all kinds of blocks beside them", 150, async |_| _ = get("/").await).await;
+    forget_look(&db).await;
     b.time("first page beside them", 80, async |_| _ = get("/").await).await;
     b.time("big category beside them", 150, async |n| _ = get(&format!("/{}", roots[n % roots.len()])).await).await;
     crowd.iter().for_each(|c| c.abort());

@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select items, version from menu where store_id = $1 and slot = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "items",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "menu",
+            "name": "items"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "menu",
+            "name": "version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "b1adb6ab4ac084b3cd398dcbfb44f32e61ac0964fb1e7ba2cd6fcd3b02fdf42f"
+}

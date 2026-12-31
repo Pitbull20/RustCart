@@ -3306,6 +3306,7 @@ dependencies = [
  "tokio-util",
  "tracing",
  "tracing-subscriber",
+ "url",
  "utoipa",
  "uuid",
 ]
@@ -3425,6 +3426,7 @@ name = "rc-theme"
 version = "0.1.0"
 dependencies = [
  "fluent-bundle",
+ "fluent-syntax",
  "hex",
  "minijinja",
  "rust-embed",

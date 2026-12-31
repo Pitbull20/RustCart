@@ -44,14 +44,14 @@ fn index(site: &Site, parts: &[SitemapPart]) -> String {
 }
 fn name(p: SitemapPart) -> String {
     match p {
-        SitemapPart::Categories => "categories.xml".into(),
+        SitemapPart::Sections => "sections.xml".into(),
         SitemapPart::Products { after: None } => "products.xml".into(),
         SitemapPart::Products { after: Some(id) } => format!("products-{id}.xml"),
     }
 }
 fn part(file: &str) -> Option<SitemapPart> {
     match file.strip_suffix(".xml")? {
-        "categories" => Some(SitemapPart::Categories),
+        "sections" | "categories" => Some(SitemapPart::Sections),
         "products" => Some(SitemapPart::Products { after: None }),
         p => Some(SitemapPart::Products { after: Some(p.strip_prefix("products-")?.parse().ok()?) }),
     }
@@ -72,7 +72,7 @@ mod tests {
     #[test]
     fn parts_find_their_way_back() {
         let id = uuid::Uuid::now_v7();
-        for p in [SitemapPart::Categories, SitemapPart::Products { after: None }, SitemapPart::Products { after: Some(id) }] {
+        for p in [SitemapPart::Sections, SitemapPart::Products { after: None }, SitemapPart::Products { after: Some(id) }] {
             assert_eq!(part(&name(p)), Some(p));
         }
         assert!(part("products-x.xml").is_none() && part("anything").is_none());

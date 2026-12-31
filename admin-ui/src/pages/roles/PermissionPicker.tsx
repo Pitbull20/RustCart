@@ -14,6 +14,7 @@ type Group = keyof Messages["team"]["roles"]["groups"];
 const groups: [Group, string[]][] = [
   ["team", ["staff.read", "staff.write", "api_client.write"]],
   ["catalog", ["catalog.read", "catalog.write", "price.write"]],
+  ["look", ["content.read", "content.write"]],
   ["shop", ["store.read", "store.write", "tax.write", "media.read", "media.write"]],
   ["settings", ["setting.read", "setting.write", "secret.write"]],
   ["modules", ["module.read", "module.manage"]],
@@ -28,6 +29,9 @@ const includes: Record<string, string[]> = {
   "tax.write": ["setting.read"],
   "catalog.write": ["catalog.read"],
   "price.write": ["catalog.read", "catalog.write"],
+  // Menus and blocks are made of categories, products and pictures of a store.
+  "content.read": ["store.read", "catalog.read", "media.read"],
+  "content.write": ["content.read", "store.read", "catalog.read", "media.read"],
   "media.write": ["media.read"],
   "setting.write": ["setting.read"],
   "secret.write": ["setting.read"],

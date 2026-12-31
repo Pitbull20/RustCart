@@ -12,9 +12,13 @@ use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use page::{Address, Listing, Suggestions, View};
 use place::Place;
-use rc_app::storefront::{self, Found, Target, Tree, Visit};
-use rc_app::{AppError, Who};
+use rc_app::content::layout::{self, PageKind, Preview, Whereabouts};
+use rc_app::storefront::{self, Blocks, Found, Target, Tree, Visit};
+use rc_app::{App, AppError, Permission, Scope, Who};
 use serde::Serialize;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
+use uuid::Uuid;
 
 /// Scripts and styles only from the theme. Pictures in descriptions may come from other sites.
 const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; media-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
@@ -65,9 +69,8 @@ async fn answer(web: &Web, who: &Who, uri: &Uri, headers: &HeaderMap) -> Result<
         Ok(p) => p,
         Err(other) => return Ok(redirect(StatusCode::MOVED_PERMANENTLY, &other)),
     };
-    let staff = who.actor.may(rc_app::Permission::CatalogRead, rc_app::Scope::Store(front.id));
     let currency = place.query.currency.clone().or_else(|| cookie(headers, "currency"));
-    let v = Visit::new(&web.app, front, &place.locale, currency.as_deref())?;
+    let mut v = Visit::new(&web.app, front, &place.locale, currency.as_deref())?;
     if place.query.currency.is_some() {
         return Ok(remember_currency(&v, &place));
     }
@@ -75,40 +78,106 @@ async fn answer(web: &Web, who: &Who, uri: &Uri, headers: &HeaderMap) -> Result<
         return Ok(r);
     }
     let open = v.front.status == "live";
-    if !open && !staff {
+    // Whoever writes texts has to see them in the shop as much as whoever fills the catalogue.
+    let may = |p| who.actor.may(p, Scope::Store(v.front.id));
+    let insider = open || may(Permission::CatalogRead) || may(Permission::ContentRead);
+    if !insider && place.query.draft.is_none() {
         return closed(web, &v);
     }
-    let shop = Shop { web, v: &v, site: &site, place: &place, staff: !open };
-    shop.page(staff).await
+    let asked = Asked::find(&web.app, &v, &place.path).await?;
+    let page = asked.page();
+    let preview = match (&place.query.draft, page) {
+        (Some(signature), Some((kind, entity))) => {
+            layout::preview(&web.app, Whereabouts { store: v.front.id, kind, entity }, signature).await?
+        }
+        _ => None,
+    };
+    // A shop that is not open yet is shown to those who have been given a link, and only the pages that it is for.
+    if !insider && preview.is_none() {
+        return closed(web, &v);
+    }
+    if let Some((kind, entity)) = page {
+        v.arrange(kind, entity, preview.as_ref().and_then(|p| p.slots.as_ref()));
+    }
+    Shop { web, who, v: &v, site: &site, place: &place, preview }.page(asked).await
+}
+
+/// Words of owners, ready for templates. Making them ready takes longer than using them.
+#[derive(Clone, Default)]
+pub struct Words(Arc<Mutex<Ready>>);
+type Ready = HashMap<(Uuid, String), (i64, Arc<rc_theme::OwnWords>)>;
+impl Words {
+    fn of(&self, v: &Visit) -> Option<Arc<rc_theme::OwnWords>> {
+        let words = v.front.look.words(&v.locale)?;
+        let (key, version) = ((v.front.id, v.locale.clone()), v.front.look_version);
+        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, ready)) = all.get(&key).filter(|w| w.0 == version) {
+            return Some(ready.clone());
+        }
+        let ready = Arc::new(rc_theme::OwnWords::new(&v.locale, words.iter()));
+        all.insert(key, (version, ready.clone()));
+        Some(ready)
+    }
+}
+
+/// What the address leads to.
+enum Asked {
+    Home,
+    Results,
+    Suggestions,
+    Thing(Target),
+    Nothing,
+}
+impl Asked {
+    async fn find(app: &App, v: &Visit, path: &str) -> Result<Self, AppError> {
+        let path = path.to_lowercase();
+        Ok(match path.strip_prefix(storefront::SEARCH) {
+            _ if path.is_empty() => Asked::Home,
+            Some("") => Asked::Results,
+            Some("/suggest") => Asked::Suggestions,
+            _ => storefront::resolve(app, v.front.id, &path).await?.map_or(Asked::Nothing, Asked::Thing),
+        })
+    }
+    /// For pages that the owner may put blocks on.
+    fn page(&self) -> Option<(PageKind, Option<Uuid>)> {
+        Some(match self {
+            Asked::Home => (PageKind::Home, None),
+            Asked::Results => (PageKind::Search, None),
+            Asked::Thing(Target::Category(id)) => (PageKind::Category, Some(*id)),
+            Asked::Thing(Target::Product(id)) => (PageKind::Product, Some(*id)),
+            Asked::Thing(Target::Page(id)) => (PageKind::Page, Some(*id)),
+            Asked::Suggestions | Asked::Nothing => return None,
+        })
+    }
 }
 
 /// One request for a page.
 struct Shop<'a> {
     web: &'a Web,
+    who: &'a Who,
     v: &'a Visit,
     site: &'a head::Site,
     place: &'a Place,
-    /// The store is not open, and this person sees it only because they work here.
-    staff: bool,
+    /// The visitor has a signature for what has not been published.
+    preview: Option<Preview>,
 }
 impl Shop<'_> {
-    async fn page(&self, staff: bool) -> Result<Response, AppError> {
+    fn may(&self, permission: Permission) -> bool {
+        self.who.actor.may(permission, Scope::Store(self.v.front.id))
+    }
+    async fn page(&self, asked: Asked) -> Result<Response, AppError> {
         let (app, v, place) = (&self.web.app, self.v, self.place);
-        if place.path.is_empty() {
-            let p = storefront::home(app, v).await?;
-            return self.show(StatusCode::OK, "home", head::home(v, self.site), &p.tree, &p);
-        }
-        let path = place.path.to_lowercase();
-        match path.strip_prefix(storefront::SEARCH) {
-            Some("") => return self.results().await,
-            Some("/suggest") => {
-                let found = storefront::suggest(app, v, &place.query.words).await?;
-                return self.show(StatusCode::OK, "suggest", head::plain(v), &Tree::default(), &Suggestions::new(&found));
+        match asked {
+            Asked::Home => {
+                let tree = storefront::menu(app, v).await?;
+                self.show_with("home", head::home(v, self.site), &tree, &()).await
             }
-            _ => {}
-        }
-        match storefront::resolve(app, v.front.id, &path).await? {
-            Some(Target::Category(id)) => {
+            Asked::Results => self.results().await,
+            Asked::Suggestions => {
+                let found = storefront::suggest(app, v, &place.query.words).await?;
+                self.show(StatusCode::OK, "suggest", head::plain(v), &Tree::default(), &Suggestions::new(&found))
+            }
+            Asked::Thing(Target::Category(id)) => {
                 let look = &place.query.look;
                 let Some(p) = storefront::category(app, v, id, look).await? else { return self.missing().await };
                 if let Some(r) = self.elsewhere(&p.url) {
@@ -116,20 +185,33 @@ impl Shop<'_> {
                 }
                 let at = Address { url: &p.url, words: "", picked: &p.shelf.filters.picked, sort: look.sort };
                 let view = Listing::new(&p, &p.shelf, &p.tree.children, at);
-                self.show(StatusCode::OK, "category", head::category(v, self.site, &p, look), &p.tree, &view)
+                self.show_with("category", head::category(v, self.site, &p, look), &p.tree, &view).await
             }
-            Some(Target::Product(id)) => match storefront::product(app, v, id, place.query.sku.as_deref(), staff).await? {
-                Some(Found::Page(p)) => match self.elsewhere(&p.url) {
-                    Some(r) => Ok(r),
-                    None => self.show(StatusCode::OK, "product", head::product(v, self.site, &p), &p.tree, &p),
-                },
-                Some(Found::Gone { tree }) => {
-                    let model = page::Gone { instead: tree.crumbs.last() };
-                    self.show(StatusCode::GONE, "gone", head::plain(v), &tree, &model)
+            Asked::Thing(Target::Product(id)) => {
+                match storefront::product(app, v, id, place.query.sku.as_deref(), self.may(Permission::CatalogRead)).await? {
+                    Some(Found::Page(p)) => match self.elsewhere(&p.url) {
+                        Some(r) => Ok(r),
+                        None => self.show_with("product", head::product(v, self.site, &p), &p.tree, &p).await,
+                    },
+                    Some(Found::Gone { tree }) => {
+                        let model = page::Gone { instead: tree.crumbs.last() };
+                        self.show(StatusCode::GONE, "gone", head::plain(v), &tree, &model)
+                    }
+                    None => self.missing().await,
                 }
-                None => self.missing().await,
-            },
-            None => self.missing().await,
+            }
+            Asked::Thing(Target::Page(id)) => {
+                // Whoever may show its blocks to a friend may show the page itself too: it is the same right.
+                let drafts = self.may(Permission::ContentRead) || self.preview.as_ref().is_some_and(|p| p.exact);
+                match storefront::text_page(app, v, id, drafts).await? {
+                    Some(p) => match self.elsewhere(&p.url) {
+                        Some(r) => Ok(r),
+                        None => self.show_with("page", head::text_page(v, self.site, &p), &p.tree, &p).await,
+                    },
+                    None => self.missing().await,
+                }
+            }
+            Asked::Nothing => self.missing().await,
         }
     }
 
@@ -137,7 +219,7 @@ impl Shop<'_> {
         let (v, look, words) = (self.v, &self.place.query.look, &self.place.query.words);
         let Some(p) = storefront::results(&self.web.app, v, words, look).await? else { return self.missing().await };
         let at = Address { url: &p.url, words, picked: &p.shelf.filters.picked, sort: look.sort };
-        self.show(StatusCode::OK, "search", head::results(v, words), &p.tree, &Listing::new(&p, &p.shelf, &[], at))
+        self.show_with("search", head::results(v, words), &p.tree, &Listing::new(&p, &p.shelf, &[], at)).await
     }
     /// There is one address for every page in every language. All others lead to it.
     fn elsewhere(&self, right: &str) -> Option<Response> {
@@ -148,21 +230,20 @@ impl Shop<'_> {
         let tree = storefront::menu(&self.web.app, self.v).await?;
         self.show(StatusCode::NOT_FOUND, "missing", head::plain(self.v), &tree, &())
     }
-    fn show(
-        &self,
-        status: StatusCode,
-        name: &str,
-        head: head::Head,
-        tree: &storefront::Tree,
-        model: &impl Serialize,
-    ) -> Result<Response, AppError> {
-        let view = View::new(self.v, self.place, tree, head, self.staff, model);
-        render(self.web, status, name, &view)
+    /// A page that the owner may put blocks on.
+    async fn show_with(&self, name: &str, mut head: head::Head, tree: &Tree, model: &impl Serialize) -> Result<Response, AppError> {
+        head.noindex |= self.preview.is_some();
+        let draft = self.preview.as_ref().is_some_and(|p| p.draft);
+        let blocks = storefront::blocks(&self.web.app, self.v, tree).await?;
+        render(self.web, self.v, StatusCode::OK, name, &View::new(self.v, self.place, tree, head, (&blocks, draft), model))
+    }
+    fn show(&self, status: StatusCode, name: &str, head: head::Head, tree: &Tree, model: &impl Serialize) -> Result<Response, AppError> {
+        render(self.web, self.v, status, name, &View::new(self.v, self.place, tree, head, (&Blocks::new(), false), model))
     }
 }
 
-fn render(web: &Web, status: StatusCode, name: &str, model: &impl Serialize) -> Result<Response, AppError> {
-    let html = web.theme.current().render(name, model).map_err(AppError::internal)?;
+fn render(web: &Web, v: &Visit, status: StatusCode, name: &str, model: &impl Serialize) -> Result<Response, AppError> {
+    let html = web.theme.current().render(name, model, web.words.of(v)).map_err(AppError::internal)?;
     let headers = [
         (header::CONTENT_TYPE, HeaderValue::from_static("text/html; charset=utf-8")),
         (header::CONTENT_SECURITY_POLICY, HeaderValue::from_static(POLICY)),
@@ -175,7 +256,7 @@ fn render(web: &Web, status: StatusCode, name: &str, model: &impl Serialize) -> 
 fn closed(web: &Web, v: &Visit) -> Result<Response, AppError> {
     let forever = v.front.status == "closed";
     let status = if forever { StatusCode::GONE } else { StatusCode::SERVICE_UNAVAILABLE };
-    let mut r = render(web, status, "closed", &page::Closed::new(v, head::plain(v)))?;
+    let mut r = render(web, v, status, "closed", &page::Closed::new(v, head::plain(v)))?;
     if !forever {
         r.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from_static("3600"));
     }

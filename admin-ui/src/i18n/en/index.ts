@@ -2,6 +2,7 @@ import auth from "./auth";
 import catalog from "./catalog";
 import codes from "./codes";
 import common from "./common";
+import content from "./content";
 import controls from "./controls";
 import imports from "./imports";
 import modules from "./modules";
@@ -17,6 +18,7 @@ export default {
   catalog,
   codes,
   common,
+  content,
   controls,
   imports,
   modules,

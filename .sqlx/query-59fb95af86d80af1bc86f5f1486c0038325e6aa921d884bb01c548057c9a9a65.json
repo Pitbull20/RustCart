@@ -1,0 +1,112 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select x.id as \"id!\", x.kind as \"kind!\", x.name as \"name!\", x.locale as \"locale!\", a.path as \"address?\",\n                m.id as \"media?\", m.width as \"width?\", m.height as \"height?\", coalesce(m.alt->>$2::text, '') as \"alt!\",\n                case when x.id = any($6) then array(select i.id from category_on_show i where i.store_id = $1 and i.path @> array[x.id]) end as \"inside?: Vec<Uuid>\"\n         from (select c.id, 'page' as kind, c.media_id, t.name, t.locale::text from category_on_show c\n               cross join lateral (select name, locale from category_translation x where x.category_id = c.id\n                                   order by locale <> $2::text, locale <> $3::text, locale limit 1) t\n               where c.store_id = $1 and (c.id = any($4) or c.id = any($6))\n               union all\n               select p.id, 'page', null, t.name, t.locale::text from product p join product_store s on s.product_id = p.id and s.store_id = $1\n               cross join lateral (select name, locale from product_translation x where x.product_id = p.id\n                                   order by locale <> $2::text, locale <> $3::text, locale limit 1) t\n               where p.id = any($4) and p.status = 'active' and s.available_from <= $7 and (s.available_until is null or s.available_until > $7)\n               union all\n               select e.id, 'page', null, t.title, t.locale::text from content_entry e join content_store s on s.entry_id = e.id and s.store_id = $1\n               cross join lateral (select title, locale from content_translation x where x.entry_id = e.id\n                                   order by locale <> $2::text, locale <> $3::text, locale limit 1) t\n               where e.id = any($4) and e.status = 'published'\n               union all\n               select f.id, 'picture', f.id, '', $2 from media f where f.id = any($5) and f.kind = 'image' and f.visibility = 'public') x\n         left join lateral (select path from url_canonical u where x.kind = 'page' and u.entity_id = x.id and u.store_id = $1\n                            order by locale <> $2::text, locale <> $3::text, locale limit 1) a on true\n         left join media m on m.id = x.media_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "kind!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "locale!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "address?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "url_canonical",
+            "name": "path"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "media?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "media",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "width?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "media",
+            "name": "width"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "height?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "media",
+            "name": "height"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "alt!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "inside?: Vec<Uuid>",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "UuidArray",
+        "UuidArray",
+        "UuidArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      true,
+      true,
+      true,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "59fb95af86d80af1bc86f5f1486c0038325e6aa921d884bb01c548057c9a9a65"
+}

@@ -6,9 +6,14 @@ catalog = Catalogue
 all = All
 all-of = All: { $name }
 sections = Sections
+menu = Menu
 language-and-currency = Language and currency
 you-are-here = You are here
 newest = New arrivals
+discounted = On sale
+chosen-by-us = We recommend
+slides = Banners
+slide = Banner { $number_text }
 empty-shop = Products will appear here soon.
 
 products = Products
@@ -69,6 +74,7 @@ yes = yes
 no = no
 
 preview-store = The shop is not open yet. Only people who work here can see this page.
+draft-blocks = These blocks are a draft. Customers do not see them.
 hidden-draft = This is a draft. Only people who work in the shop can see it.
 hidden-archived = This product is archived. Customers do not see it.
 hidden-dates = This product is not on sale now. Customers do not see it.

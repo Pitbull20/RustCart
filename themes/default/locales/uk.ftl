@@ -6,9 +6,14 @@ catalog = Каталог
 all = Усі
 all-of = Усі: { $name }
 sections = Розділи
+menu = Меню
 language-and-currency = Мова й валюта
 you-are-here = Ви тут
 newest = Новинки
+discounted = Зі знижкою
+chosen-by-us = Радимо
+slides = Банери
+slide = Банер { $number_text }
 empty-shop = Тут скоро з'являться товари.
 
 products = Товари
@@ -70,6 +75,7 @@ yes = так
 no = ні
 
 preview-store = Магазин ще не відкрито. Цю сторінку бачать лише ті, хто в ньому працює.
+draft-blocks = Це чернетка блоків. Покупці її не бачать.
 hidden-draft = Це чернетка. Її бачать лише ті, хто працює в магазині.
 hidden-archived = Товар в архіві. Покупці його не бачать.
 hidden-dates = Товар зараз не в продажу. Покупці його не бачать.

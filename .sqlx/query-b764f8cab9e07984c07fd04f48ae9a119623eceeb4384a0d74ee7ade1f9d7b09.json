@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update page_layout set draft = null, live = $2, version = version + 1 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b764f8cab9e07984c07fd04f48ae9a119623eceeb4384a0d74ee7ade1f9d7b09"
+}

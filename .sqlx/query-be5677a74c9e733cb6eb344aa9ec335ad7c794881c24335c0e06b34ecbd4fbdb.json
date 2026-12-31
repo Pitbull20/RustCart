@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select number from page_layout_revision where layout_id = $1 and number = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "number",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "page_layout_revision",
+            "name": "number"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "be5677a74c9e733cb6eb344aa9ec335ad7c794881c24335c0e06b34ecbd4fbdb"
+}

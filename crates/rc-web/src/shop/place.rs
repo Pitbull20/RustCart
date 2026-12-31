@@ -23,6 +23,8 @@ pub struct Query {
     pub words: String,
     pub sku: Option<String>,
     pub currency: Option<String>,
+    /// Permission to see blocks that have not been published.
+    pub draft: Option<String>,
     /// All of it, with the question mark, to be kept in redirects.
     pub raw: String,
 }
@@ -60,6 +62,7 @@ impl Query {
                 "sort" => q.look.sort = SortBy::parse(&v),
                 "q" => q.words = v.trim().chars().take(MOST_LETTERS).collect(),
                 "sku" => q.sku = Some(v.into_owned()),
+                "draft" => q.draft = Some(v.into_owned()),
                 "currency" => q.currency = Some(v.to_uppercase()),
                 // A form sends a number as the person has typed it.
                 k if k.ends_with(".from") || k.ends_with(".to") => {

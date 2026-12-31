@@ -6,7 +6,8 @@ mod shop;
 
 use rc_app::catalog::attribute::{AttributeChoiceInput, AttributeInput, SaveAttribute};
 use rc_app::catalog::price::PriceView;
-use rc_app::storefront::{self, CategoryPage, Found, Look, PriceTag, ProductPage, SitemapPart, SortBy, Target, Visit};
+use rc_app::content::layout::PageKind;
+use rc_app::storefront::{self, BlockShown, Card, CategoryPage, Found, Look, PriceTag, ProductPage, SitemapPart, SortBy, Target, Visit};
 use rc_app::tax;
 use serde_json::{Value, json};
 use shop::{Shop, from};
@@ -27,6 +28,18 @@ impl Shop {
     async fn list(&self, category: Uuid, sort: SortBy, page: i64) -> Option<CategoryPage> {
         let look = Look { sort, page, ..Default::default() };
         storefront::category(&self.t.app, &self.visit("uk", "UAH").await, category, &look).await.unwrap()
+    }
+    /// On the first page, as it is until the owner has touched it.
+    async fn newest(&self) -> Vec<Card> {
+        let mut v = self.visit("uk", "UAH").await;
+        v.arrange(PageKind::Home, None, None);
+        let tree = storefront::menu(&self.t.app, &v).await.unwrap();
+        let blocks = storefront::blocks(&self.t.app, &v, &tree).await.unwrap();
+        let shown = blocks.into_values().flatten().find_map(|b| match b.content {
+            BlockShown::Products { products, .. } => Some(products),
+            _ => None,
+        });
+        shown.unwrap_or_default()
     }
     async fn names(&self, category: Uuid, sort: SortBy) -> Vec<String> {
         self.list(category, sort, 1).await.unwrap().shelf.products.into_iter().map(|c| c.name).collect()
@@ -86,11 +99,10 @@ async fn only_what_is_on_sale_here_is_shown() {
     s.update(a, json!({ "categories": [inside, root] })).await.unwrap();
     assert_eq!(s.list(root, SortBy::Own, 1).await.unwrap().shelf.paging.total, 1);
     let v = s.visit("uk", "UAH").await;
-    let home = storefront::home(&s.t.app, &v).await.unwrap();
-    assert_eq!(home.newest.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Біла"]);
+    assert_eq!(s.newest().await.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Біла"]);
     let entries = async |p| storefront::sitemap_part(&s.t.app, &v, p).await.unwrap().into_iter().map(|e| e.url).collect::<Vec<_>>();
     assert_eq!(entries(SitemapPart::Products { after: None }).await, ["/bila"]);
-    assert_eq!(entries(SitemapPart::Categories).await, ["/", "/en/", "/odiah", "/futbolky"]);
+    assert_eq!(entries(SitemapPart::Sections).await, ["/", "/en/", "/odiah", "/futbolky"]);
 
     // A draft is shown to those who work here, and an archived one says goodbye.
     let draft = s.goods("Нова", inside, "1").await;
@@ -106,7 +118,7 @@ async fn only_what_is_on_sale_here_is_shown() {
     assert!(s.list(root, SortBy::Own, 1).await.is_none() && s.list(inside, SortBy::Own, 1).await.is_none());
     let p = s.product(a, None).await.unwrap();
     assert!(p.crumbs().is_empty());
-    assert!(storefront::home(&s.t.app, &v).await.unwrap().tree.menu.is_empty());
+    assert!(storefront::menu(&s.t.app, &v).await.unwrap().menu.is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -244,8 +256,7 @@ async fn a_variant_is_chosen_by_links() {
     s.update(id, json!({ "media": [black, common, white], "variants": variants })).await.unwrap();
     let p = s.product(id, None).await.unwrap();
     assert_eq!(p.pictures.iter().map(|x| x.id).collect::<Vec<_>>(), [common, white]);
-    let home = storefront::home(&s.t.app, &s.visit("uk", "UAH").await).await.unwrap();
-    assert_eq!(home.newest[0].picture.as_ref().unwrap().id, common);
+    assert_eq!(s.newest().await[0].picture.as_ref().unwrap().id, common);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -385,7 +396,7 @@ async fn a_menu_stays_small_in_a_big_shop() {
     for n in 0..45 {
         s.category(&format!("Ще {n}"), None).await;
     }
-    let menu = storefront::home(&s.t.app, &s.visit("uk", "UAH").await).await.unwrap().tree.menu;
+    let menu = storefront::menu(&s.t.app, &s.visit("uk", "UAH").await).await.unwrap().menu;
     assert_eq!((menu.len(), menu[0].children.len(), menu[0].more, menu[1].more), (40, 10, true, false));
     assert_eq!(menu[0].children[0].name, "Усередині 0", "the first ones, as the owner has put them");
     let here = s.list(first, SortBy::Own, 1).await.unwrap().tree;

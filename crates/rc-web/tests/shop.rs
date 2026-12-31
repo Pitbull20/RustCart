@@ -332,3 +332,126 @@ async fn a_strange_address_is_not_an_error() {
     let r = shop.get("/en/clothes?price.to=1,500&sort=name&page=3&currency=EUR").await;
     assert_eq!(r.location(), "/en/clothes?sort=name&page=3");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_owner_arranges_the_shop() {
+    let shop = Shop::new().await;
+    let store = shop.store.clone();
+    let put = async |path: &str, body: Value| shop.s.call(&shop.me, "PUT", &format!("/stores/{store}{path}"), body).await;
+    let evil = "\"><script>alert(1)</script>";
+    let page = json!({ "status": "published", "translations": { "uk": { "title": evil, "body_html": "<p>Текст<script>x</script></p>" } } });
+    let page = shop.post("/pages", page).await;
+    let r = shop.get("/script-alert-1-script").await;
+    assert_eq!(r.status, 200);
+    let html = r.text();
+    assert!(html.contains("<p>Текст</p>") && !html.contains("<script>alert") && html.contains("rel=\"canonical\""), "{html}");
+
+    let line = json!({ "target": { "kind": "page", "id": page } });
+    let phone = json!({ "target": { "kind": "url", "url": "tel:+380441234567" }, "label": { "uk": evil } });
+    let menu = json!({ "items": [{ "target": { "kind": "categories" } }, { "target": { "kind": "heading" }, "label": { "uk": "Інфо" }, "children": [line, phone] }], "version": 0 });
+    assert_eq!(put("/menus/header", menu.clone()).await.status, 204);
+    assert_eq!(put("/menus/header", menu).await.code(), "stale");
+    let html = shop.get("/").await.text();
+    assert!(html.contains("<summary>Інфо</summary>") && html.contains("href=\"tel:+380441234567\""), "{html}");
+    assert!(!html.contains("<script>alert"), "{html}");
+    let bad = json!({ "items": [{ "target": { "kind": "url", "url": "javascript:x" }, "label": { "uk": "x" } }] });
+    assert_eq!(put("/menus/header", bad).await.code(), "bad_link");
+
+    // Blocks: a draft is for those who have the link, and never for search engines.
+    let block = |words: &str| {
+        let id = uuid::Uuid::now_v7();
+        json!({ "slots": { "top": [{ "id": id, "content": { "kind": "text", "html": { "uk": format!("<p>{words}</p>") } } }] } })
+    };
+    assert_eq!(put("/layouts/category", block("Знижки")).await.status, 204);
+    let layout = shop.s.call(&shop.me, "GET", &format!("/stores/{store}/layouts/category"), Value::Null).await.json();
+    let seen = async |path: String| {
+        let r = shop.get(&path).await;
+        assert_eq!(r.status, 200, "{path}");
+        let html = r.text();
+        (html.contains("<p>Знижки</p>"), html.contains("content=\"noindex\""))
+    };
+    let with_draft = format!("/odiah?draft={}", layout["preview"].as_str().unwrap());
+    assert_eq!((seen("/odiah".into()).await, seen(with_draft).await), ((false, false), (true, true)));
+    assert_eq!(seen("/odiah?draft=1.ff".into()).await, (false, false));
+    let publish = format!("/stores/{store}/layouts/category/publish");
+    assert_eq!(shop.s.call(&shop.me, "POST", &publish, json!({ "version": layout["version"] })).await.status, 204);
+    assert_eq!(seen("/odiah".into()).await, (true, false));
+    assert_eq!(put("/layouts/home", block("x")).await.code(), "unknown_place", "there is no such place on the first page");
+
+    // Words: a mistake in them must not reach the shop, and tags are only letters.
+    let words = async |words: Value| shop.s.call(&shop.me, "PATCH", &format!("/stores/{store}/words/uk"), json!({ "words": words })).await;
+    assert_eq!(words(json!({ "catalog": "<b>Товари</b>", "products-found": "Усього: { $count_text }" })).await.status, 204);
+    let html = shop.get("/odiah").await.text();
+    assert!(html.contains("&lt;b&gt;Товари&lt;/b&gt;") && html.contains("Усього: 1"), "{html}");
+    for (key, value, why) in [("catalog", "{ $x", "broken_words"), ("catalog", "{ $x }", "strange_text"), ("nema", "x", "unknown_text")] {
+        assert_eq!(words(json!({ key: value })).await.code(), why);
+    }
+    assert!(shop.get("/en/clothes").await.text().contains("Catalogue"), "other languages stay as they were");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_friend_with_a_link_sees_what_is_not_open_yet() {
+    let shop = Shop::new().await;
+    let store = shop.store.clone();
+    let page = shop.post("/pages", json!({ "translations": { "uk": { "title": "Таємниця" } } })).await;
+    let text = |words: &str| json!([{ "id": uuid::Uuid::now_v7(), "content": { "kind": "text", "html": { "uk": words } } }]);
+    let prepare = async |path: &str, slots: Value| {
+        let path = format!("/stores/{store}/layouts/{path}");
+        assert_eq!(shop.s.call(&shop.me, "PUT", &path, json!({ "slots": slots })).await.status, 204);
+        shop.s.call(&shop.me, "GET", &path, Value::Null).await.json()["preview"].as_str().unwrap().to_string()
+    };
+    let home = prepare("home", json!({ "main": text("<p>Скоро</p>") })).await;
+    let of_page = prepare(&format!("page?entity={page}"), json!({ "bottom": text("<p>Унизу</p>") })).await;
+    let of_pages = prepare("page", json!({ "bottom": text("<p>Усюди</p>") })).await;
+    let status = async |path: String| shop.get(&path).await.status.as_u16();
+
+    // A draft of a page is shown by the link to its own blocks, and not by the one to blocks of all pages.
+    assert_eq!(status("/taiemnytsia".into()).await, 404);
+    let r = shop.get(&format!("/taiemnytsia?draft={of_page}")).await;
+    assert_eq!(r.status, 200);
+    let html = r.text();
+    assert!(html.contains("Таємниця") && html.contains("<p>Унизу</p>") && html.contains("content=\"noindex\""), "{html}");
+    assert_eq!(status(format!("/taiemnytsia?draft={of_pages}")).await, 404);
+
+    shop.store(json!({ "status": "draft" })).await;
+    assert_eq!((status("/".into()).await, status("/?draft=1.ff".into()).await), (503, 503));
+    let html = shop.get(&format!("/?draft={home}")).await.text();
+    assert!(html.contains("<p>Скоро</p>") && html.contains("чернетка блоків"), "{html}");
+    for other in [
+        format!("/odiah?draft={home}"),
+        format!("/search?draft={home}"),
+        format!("/nema?draft={home}"),
+        format!("/search/suggest?q=x&draft={home}"),
+    ] {
+        assert_eq!(status(other.clone()).await, 503, "{other}: the link is for one page");
+    }
+
+    let publish = format!("/stores/{store}/layouts/home/publish");
+    assert_eq!(shop.s.call(&shop.me, "POST", &publish, json!({})).await.status, 204);
+    let html = shop.get(&format!("/?draft={home}")).await.text();
+    assert!(html.contains("<p>Скоро</p>") && !html.contains("чернетка блоків"), "everybody is going to see it: {html}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_footer_shows_the_whole_menu() {
+    let shop = Shop::new().await;
+    let line = |n: usize| json!({ "target": { "kind": "url", "url": format!("/x{n}") }, "label": { "uk": format!("Рядок {n}") } });
+    let mut inside: Vec<_> = (1..=15).map(line).collect();
+    inside[14]["children"] = json!([line(16)]);
+    let menu = json!({ "items": [{ "target": { "kind": "heading" }, "label": { "uk": "Інфо" }, "children": inside }] });
+    let path = format!("/stores/{}/menus/footer", shop.store);
+    assert_eq!(shop.s.call(&shop.me, "PUT", &path, menu).await.status, 204);
+    let html = shop.get("/").await.text();
+    let missing: Vec<_> = (1..=16).filter(|n| !html.contains(&format!("href=\"/x{n}\""))).collect();
+    assert!(missing.is_empty(), "{missing:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_text_without_a_bottom_does_not_end_the_program() {
+    let shop = Shop::new().await;
+    let path = format!("/stores/{}/words/uk", shop.store);
+    let words = json!({ "words": { "find": "{".repeat(200_000) } });
+    assert_eq!(shop.s.call("", "PATCH", &path, words.clone()).await.status, 401, "strangers are stopped before anything is read");
+    assert_eq!(shop.s.call(&shop.me, "PATCH", &path, words).await.code(), "broken_words");
+    assert_eq!(shop.get("/").await.status, 200);
+}

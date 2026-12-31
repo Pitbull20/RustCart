@@ -1865,6 +1865,166 @@
         }
       }
     },
+    "/api/admin/v1/pages": {
+      "get": {
+        "operationId": "list_pages",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PageLine"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Without `stores` it appears in all of them.",
+        "operationId": "create_page",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/pages/{id}": {
+      "get": {
+        "operationId": "get_page",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_page",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update_page",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchPage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/v1/permissions": {
       "get": {
         "summary": "Everything a role may contain, including what installed modules have added.",
@@ -2851,6 +3011,445 @@
         }
       }
     },
+    "/api/admin/v1/stores/{store}/layouts": {
+      "get": {
+        "operationId": "list_layouts",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LayoutLine"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/stores/{store}/layouts/{kind}": {
+      "get": {
+        "operationId": "get_layout",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PageKind"
+            }
+          },
+          {
+            "name": "entity",
+            "in": "query",
+            "description": "A category, a product or a page. Nothing means all pages of the kind.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Layout"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Visitors see nothing of it until it is published.",
+        "operationId": "save_draft",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PageKind"
+            }
+          },
+          {
+            "name": "entity",
+            "in": "query",
+            "description": "A category, a product or a page. Nothing means all pages of the kind.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/stores/{store}/layouts/{kind}/publish": {
+      "post": {
+        "summary": "Shows the draft to everybody.",
+        "operationId": "publish_layout",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PageKind"
+            }
+          },
+          {
+            "name": "entity",
+            "in": "query",
+            "description": "A category, a product or a page. Nothing means all pages of the kind.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Publish"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/stores/{store}/layouts/{kind}/revert": {
+      "post": {
+        "summary": "Shows what has already been on show once. The draft is thrown away.",
+        "operationId": "show_revision",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PageKind"
+            }
+          },
+          {
+            "name": "entity",
+            "in": "query",
+            "description": "A category, a product or a page. Nothing means all pages of the kind.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Revert"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/stores/{store}/menus": {
+      "get": {
+        "operationId": "list_menus",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Menus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/stores/{store}/menus/{slot}": {
+      "put": {
+        "operationId": "save_menu",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "slot",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutMenu"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/stores/{store}/words/{locale}": {
+      "get": {
+        "summary": "Every text of the theme together with what the owner has written instead.",
+        "operationId": "get_words",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Word"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "save_words",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchWords"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/v1/system/failed": {
       "post": {
         "operationId": "resolve_failed",
@@ -3617,6 +4216,39 @@
           }
         }
       },
+      "AutoTarget": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "categories"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "heading"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Lines that the shop makes by itself."
+      },
       "BackupView": {
         "type": "object",
         "required": [
@@ -3675,6 +4307,165 @@
             "type": "boolean"
           }
         }
+      },
+      "Block": {
+        "type": "object",
+        "required": [
+          "id",
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/BlockContent"
+          },
+          "from": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Made by the editor and stays the same when the block is moved."
+          },
+          "locales": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Languages that it is shown in. Empty means all of them."
+          },
+          "until": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "BlockContent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "html",
+              "kind"
+            ],
+            "properties": {
+              "html": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "type": "string"
+                }
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "One of them is a banner.",
+            "required": [
+              "slides",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "slides"
+                ]
+              },
+              "slides": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Slide"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "source",
+              "limit",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "products"
+                ]
+              },
+              "limit": {
+                "type": "integer",
+                "description": "Up to 24.",
+                "minimum": 0
+              },
+              "source": {
+                "$ref": "#/components/schemas/ProductSource"
+              },
+              "title": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "In this order. Empty means all of the upper level."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "categories"
+                ]
+              },
+              "title": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ]
       },
       "BrandChanges": {
         "type": "object",
@@ -4249,6 +5040,58 @@
         },
         "additionalProperties": false
       },
+      "ContentPage": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "translations",
+          "addresses",
+          "stores",
+          "version"
+        ],
+        "properties": {
+          "addresses": {
+            "type": "object",
+            "description": "In every language that has a text.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "description": "`draft` or `published`."
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PageText"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Pass it back when saving."
+          }
+        }
+      },
       "Created": {
         "type": "object",
         "required": [
@@ -4615,6 +5458,160 @@
           }
         }
       },
+      "Layout": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LayoutView"
+          },
+          {
+            "type": "object",
+            "required": [
+              "slots",
+              "preview"
+            ],
+            "properties": {
+              "preview": {
+                "type": "string",
+                "description": "Goes to the address of the page as `?draft=…` and shows the draft to anybody for a week."
+              },
+              "slots": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Places that the theme has on such pages."
+              }
+            }
+          }
+        ]
+      },
+      "LayoutLine": {
+        "type": "object",
+        "required": [
+          "kind",
+          "names",
+          "has_draft"
+        ],
+        "properties": {
+          "entity_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "has_draft": {
+            "type": "boolean",
+            "description": "There is something that has not been published."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PageKind"
+          },
+          "live": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The revision on show. `null`: as the theme has it."
+          },
+          "names": {
+            "type": "object",
+            "description": "Names of the thing in all languages, if it is a layout of one.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "LayoutView": {
+        "type": "object",
+        "required": [
+          "standard",
+          "common",
+          "unread",
+          "revisions",
+          "version"
+        ],
+        "properties": {
+          "common": {
+            "type": "boolean",
+            "description": "`standard` is what the owner has made for all pages of the kind."
+          },
+          "draft": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "What is being prepared; `null` if it is the same as what is on show.",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Block"
+              }
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "live": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "published": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "What visitors see; `null`: as the theme has it.",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Block"
+              }
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "revisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Revision"
+            },
+            "description": "The latest go first."
+          },
+          "standard": {
+            "type": "object",
+            "description": "What stands there while this layout has nothing of its own: blocks of all such pages, or those of the theme.",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Block"
+              }
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "unread": {
+            "type": "integer",
+            "description": "Blocks that a newer version of the program has made and this one does not know. Saving loses them.",
+            "minimum": 0
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Pass it back when changing something. 0 if nobody has touched it yet."
+          }
+        }
+      },
       "Link": {
         "type": "object",
         "description": "The token goes in the body, not in the address: addresses end up in logs.",
@@ -4652,6 +5649,101 @@
             ]
           }
         }
+      },
+      "LinkTarget": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "home"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "category"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "product"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "page"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Another site, a phone, a mailbox, or a path inside of the shop.",
+            "required": [
+              "url",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "url"
+                ]
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "description": "Things are kept by their ids, so nothing breaks when an address or a name changes."
       },
       "LogView": {
         "type": "object",
@@ -4741,6 +5833,105 @@
             ],
             "format": "int32",
             "description": "In pixels, for pictures."
+          }
+        }
+      },
+      "MenuLine": {
+        "type": "object",
+        "required": [
+          "target"
+        ],
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MenuLine"
+            }
+          },
+          "label": {
+            "type": "object",
+            "description": "In several languages. Without it the name of the thing itself is shown, always the current one.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "target": {
+            "$ref": "#/components/schemas/MenuTarget"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MenuTarget": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/AutoTarget"
+          },
+          {
+            "$ref": "#/components/schemas/LinkTarget"
+          }
+        ]
+      },
+      "MenuView": {
+        "type": "object",
+        "required": [
+          "slot",
+          "items",
+          "unread",
+          "version"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MenuLine"
+            }
+          },
+          "slot": {
+            "type": "string"
+          },
+          "unread": {
+            "type": "integer",
+            "description": "Lines that a newer version of the program has made and this one does not know. Saving loses them.",
+            "minimum": 0
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Pass it back when saving."
+          }
+        }
+      },
+      "Menus": {
+        "type": "object",
+        "required": [
+          "slots",
+          "menus",
+          "standard"
+        ],
+        "properties": {
+          "menus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MenuView"
+            },
+            "description": "Those that the owner has made."
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Places that the theme has."
+          },
+          "standard": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MenuLine"
+            },
+            "description": "What stands in the other places."
           }
         }
       },
@@ -5175,6 +6366,139 @@
           }
         }
       },
+      "PageChanges": {
+        "type": "object",
+        "description": "Missing fields stay as they are.",
+        "properties": {
+          "addresses": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "What is not mentioned stays as it is; `null` removes the entry.",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "stores": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "default": null
+          },
+          "translations": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "What is not mentioned stays as it is; `null` removes the entry.",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/PageText"
+                }
+              ]
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "PageKind": {
+        "type": "string",
+        "description": "What sort of pages a layout is for.",
+        "enum": [
+          "home",
+          "category",
+          "product",
+          "page",
+          "search"
+        ]
+      },
+      "PageLine": {
+        "type": "object",
+        "description": "One line of the list.",
+        "required": [
+          "id",
+          "titles",
+          "status",
+          "stores",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "description": "`draft` or `published`."
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "titles": {
+            "type": "object",
+            "description": "In all languages.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/Time"
+          }
+        }
+      },
+      "PageText": {
+        "type": "object",
+        "properties": {
+          "body_html": {
+            "type": "string",
+            "default": ""
+          },
+          "meta_description": {
+            "type": "string",
+            "default": ""
+          },
+          "meta_title": {
+            "type": "string",
+            "default": ""
+          },
+          "title": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "additionalProperties": false
+      },
       "Password": {
         "type": "object",
         "required": [
@@ -5195,6 +6519,26 @@
         "properties": {
           "changes": {
             "$ref": "#/components/schemas/CategoryChanges"
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "From the last read; protects from overwriting somebody else's changes."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PatchPage": {
+        "type": "object",
+        "required": [
+          "changes"
+        ],
+        "properties": {
+          "changes": {
+            "$ref": "#/components/schemas/PageChanges"
           },
           "version": {
             "type": [
@@ -5316,6 +6660,28 @@
               "string",
               "null"
             ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "PatchWords": {
+        "type": "object",
+        "required": [
+          "words"
+        ],
+        "properties": {
+          "words": {
+            "type": "object",
+            "description": "`null` returns the text of the theme. Keys that are not mentioned stay as they are.",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "propertyNames": {
+              "type": "string"
+            }
           }
         },
         "additionalProperties": false
@@ -5837,6 +7203,82 @@
           }
         }
       },
+      "ProductSource": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "newest"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Those that have an old price.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "discounted"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "With everything deeper.",
+            "required": [
+              "id",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "category"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "In this order.",
+            "required": [
+              "ids",
+              "kind"
+            ],
+            "properties": {
+              "ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "chosen"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "ProductText": {
         "type": "object",
         "properties": {
@@ -5914,6 +7356,72 @@
           }
         }
       },
+      "Publish": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PutDraft": {
+        "type": "object",
+        "properties": {
+          "slots": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "`null` throws the draft away.",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Block"
+              }
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PutMenu": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/MenuLine"
+            },
+            "description": "`null` forgets it, and the menu is as the theme has it."
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "From the last read; 0 if there was no menu."
+          }
+        },
+        "additionalProperties": false
+      },
       "PutSettings": {
         "type": "object",
         "required": [
@@ -5979,6 +7487,50 @@
           }
         },
         "additionalProperties": false
+      },
+      "Revert": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "`null`: as the theme has it."
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Revision": {
+        "type": "object",
+        "required": [
+          "number",
+          "published_at"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "published_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "published_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` if this person is not here any more."
+          }
+        }
       },
       "Role": {
         "type": "object",
@@ -6148,6 +7700,65 @@
             "description": "Ask for the code from the app next."
           }
         }
+      },
+      "Slide": {
+        "type": "object",
+        "required": [
+          "media_id"
+        ],
+        "properties": {
+          "alt": {
+            "type": "object",
+            "description": "What the picture says to those who do not see it. Not needed if the title says the same.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "link": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LinkTarget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "media_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "narrow_media_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "For narrow screens, if the wide one is not readable there."
+          },
+          "text": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
       },
       "StaffView": {
         "type": "object",
@@ -6669,6 +8280,34 @@
           }
         },
         "additionalProperties": false
+      },
+      "Word": {
+        "type": "object",
+        "required": [
+          "key",
+          "theme",
+          "theme_locale"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "own": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the owner has written instead."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The text of the theme."
+          },
+          "theme_locale": {
+            "type": "string",
+            "description": "The language that it is really in: the theme may not speak the one that has been asked for."
+          }
+        }
       }
     }
   }

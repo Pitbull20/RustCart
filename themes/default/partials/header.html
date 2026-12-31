@@ -1,18 +1,18 @@
 <header class="top">
   <a class="name" href="{{ store.url }}">{{ store.name }}</a>
-  {% if menu %}
+  {% for m in menus.header if m.kind == "categories" %}
   <details class="drop catalog">
-    <summary>{{ t("catalog") }}</summary>
+    <summary{% if m.lang %} lang="{{ m.lang }}"{% endif %}>{{ m.text or t("catalog") }}</summary>
     <nav class="panel" aria-label="{{ t("catalog") }}">
       <ul class="tree">
-        {% for m in menu %}
+        {% for root in m.children %}
         <li>
-          <a class="strong" href="{{ m.url }}"{% if m.lang %} lang="{{ m.lang }}"{% endif %}{% if m.here %} aria-current="true"{% endif %}>{{ m.name }}</a>
-          {% if m.children %}
+          <a class="strong" href="{{ root.url }}"{% if root.lang %} lang="{{ root.lang }}"{% endif %}{% if root.here %} aria-current="true"{% endif %}>{{ root.text }}</a>
+          {% if root.children %}
           <ul>
-            {% for c in m.children %}<li><a href="{{ c.url }}"{% if c.lang %} lang="{{ c.lang }}"{% endif %}>{{ c.name }}</a></li>
+            {% for c in root.children %}<li><a href="{{ c.url }}"{% if c.lang %} lang="{{ c.lang }}"{% endif %}>{{ c.text }}</a></li>
             {% endfor %}
-            {% if m.more %}<li><a href="{{ m.url }}" aria-label="{{ t("all-of", name=m.name) }}">{{ t("all") }}</a></li>{% endif %}
+            {% if root.more %}<li><a href="{{ root.url }}" aria-label="{{ t("all-of", name=root.text) }}">{{ t("all") }}</a></li>{% endif %}
           </ul>
           {% endif %}
         </li>
@@ -20,7 +20,7 @@
       </ul>
     </nav>
   </details>
-  {% endif %}
+  {% endfor %}
   {% include "partials/search.html" %}
   {% if languages or currencies %}
   <details class="drop choose" data-swap="choose">
@@ -43,5 +43,29 @@
       {% endif %}
     </div>
   </details>
+  {% endif %}
+  {% set lines = menus.header|rejectattr("kind", "equalto", "categories")|list %}
+  {% if lines %}
+  <nav class="lines" aria-label="{{ t("menu") }}">
+    <ul>
+      {% for m in lines %}
+      <li>
+        {% if m.children %}
+        <details class="drop">
+          <summary{% if m.lang %} lang="{{ m.lang }}"{% endif %}>{{ m.text or t("home") }}</summary>
+          <ul class="panel">
+            {% if m.url %}<li>{% include "partials/line.html" %}</li>{% endif %}
+            {% for c in m.children %}
+            <li>{% set m = c %}{% include "partials/line.html" %}
+              {% if c.children %}<ul>{% for d in c.children %}<li>{% set m = d %}{% include "partials/line.html" %}</li>{% endfor %}</ul>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+        </details>
+        {% else %}{% include "partials/line.html" %}{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </nav>
   {% endif %}
 </header>

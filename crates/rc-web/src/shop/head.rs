@@ -1,6 +1,6 @@
 //! What search engines and social networks read: titles, the one right address, other languages, structured data.
 
-use rc_app::storefront::{CategoryPage, Look, Picture, Price, PriceTag, ProductPage, SortBy, Visit};
+use rc_app::storefront::{CategoryPage, Look, Picture, Price, PriceTag, ProductPage, SortBy, TextPage, Visit};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -114,6 +114,17 @@ pub fn category(v: &Visit, site: &Site, p: &CategoryPage, look: &Look) -> Head {
         noindex: filtered || look.sort != SortBy::default(),
         picture: p.picture.as_ref().map(|x| site.picture(x)),
         structured: graph(vec![crumbs(v, site, &p.tree.crumbs)]),
+    }
+}
+
+pub fn text_page(v: &Visit, site: &Site, p: &TextPage) -> Head {
+    Head {
+        title: title(v, &p.meta_title, &p.name),
+        description: p.meta_description.clone(),
+        canonical: Some(site.full(canonical(v, &p.url, &p.languages))),
+        languages: translations(v, site, &p.languages),
+        noindex: p.draft,
+        ..Default::default()
     }
 }
 

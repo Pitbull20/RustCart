@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from page_layout l where l.entity_id is not null and not exists (select from category where id = l.entity_id)\n           and not exists (select from product where id = l.entity_id) and not exists (select from content_entry where id = l.entity_id)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "9937dc3185ddb2f81a55ad034a7f5a55a4b5d17457ffdf63ae023ad5f6749e7d"
+}

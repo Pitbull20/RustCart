@@ -8,7 +8,6 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgExecutor};
-use std::collections::HashMap;
 use uuid::Uuid;
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -242,19 +241,4 @@ impl Command for SetPricesIncludeTax {
         let of = |yes: bool| json!({ "prices_include_tax": yes });
         record(ctx, Self::NAME, ("price_list", self.currency.clone()), &of(old), &of(self.include)).await
     }
-}
-
-/// The sum of rates for each class in this country, for people whose address is not known.
-pub(crate) async fn percents(db: impl PgExecutor<'_>, country: Option<&str>) -> Result<HashMap<Uuid, Decimal>> {
-    Ok(sqlx::query!(
-        "select t.tax_class_id, sum(r.percent) as \"percent!: Decimal\" from tax_rule t join tax_rate r on r.id = t.tax_rate_id
-         where exists (select from zone_rule z where z.zone_id = r.zone_id and z.country = $1 and z.region_id is null and z.postcode_from is null and not z.is_exclusion)
-         group by 1",
-        country as _
-    )
-    .fetch_all(db)
-    .await?
-    .into_iter()
-    .map(|r| (r.tax_class_id, r.percent))
-    .collect())
 }

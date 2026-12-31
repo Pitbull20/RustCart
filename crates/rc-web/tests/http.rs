@@ -191,7 +191,11 @@ async fn description_matches_the_router() {
                 .replace("{id}", "01890a5d-ac96-774b-bcce-b302099a8057")
                 .replace("{namespace}", "core.backup")
                 .replace("{key}", "k")
-                .replace("{source}", "s");
+                .replace("{source}", "s")
+                .replace("{store}", "01890a5d-ac96-774b-bcce-b302099a8057")
+                .replace("{slot}", "header")
+                .replace("{kind}", "home")
+                .replace("{locale}", "uk");
             let body = match short {
                 "/auth/confirm" => json!({ "password": "x" }),
                 "/auth/password" => json!({ "old": "x", "new": "0123456789" }),
@@ -213,6 +217,11 @@ async fn description_matches_the_router() {
                 {
                     json!({})
                 }
+                "/pages" if method == "post" => json!({}),
+                "/pages/{id}" if method == "patch" => json!({ "changes": {} }),
+                "/stores/{store}/menus/{slot}" | "/stores/{store}/layouts/{kind}" if method == "put" => json!({}),
+                "/stores/{store}/layouts/{kind}/publish" | "/stores/{store}/layouts/{kind}/revert" => json!({}),
+                "/stores/{store}/words/{locale}" if method == "patch" => json!({ "words": { "nema": "x" } }),
                 "/options/{id}/values" | "/attributes/{id}/choices" => json!({ "label": "x" }),
                 "/taxes/prices" => json!({ "currency": "UAH", "include_tax": true }),
                 "/taxes/classes" | "/taxes/classes/{id}" if method != "delete" => json!({ "name": "x" }),

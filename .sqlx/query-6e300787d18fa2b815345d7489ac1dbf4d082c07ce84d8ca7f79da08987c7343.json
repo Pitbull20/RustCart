@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into page_layout_revision (layout_id, number, blocks, published_at, published_by)\n             select $1, coalesce(max(number), 0) + 1, $2, $3, $4 from page_layout_revision where layout_id = $1 returning number",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "number",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "page_layout_revision",
+            "name": "number"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb",
+        "Timestamptz",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "6e300787d18fa2b815345d7489ac1dbf4d082c07ce84d8ca7f79da08987c7343"
+}

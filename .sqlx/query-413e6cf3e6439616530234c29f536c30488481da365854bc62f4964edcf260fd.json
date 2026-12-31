@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select store_id from content_store where entry_id = $1 order by 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "store_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "content_store",
+            "name": "store_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "413e6cf3e6439616530234c29f536c30488481da365854bc62f4964edcf260fd"
+}

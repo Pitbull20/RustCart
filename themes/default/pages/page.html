@@ -1,0 +1,10 @@
+{% extends "layouts/page.html" %}
+{% block main %}
+{% set trail = [] %}{% include "partials/crumbs.html" %}
+{% if page.draft %}<p class="notice">{{ t("hidden-draft") }}</p>{% endif %}
+<article class="text"{% if page.lang %} lang="{{ page.lang }}"{% endif %}>
+  <h1>{{ page.name }}</h1>
+  <div class="prose">{{ page.body_html|safe }}</div>
+</article>
+{% set slot = "bottom" %}{% include "partials/blocks.html" %}
+{% endblock %}

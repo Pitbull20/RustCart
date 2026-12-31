@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from content_store where entry_id = $1 and store_id <> all($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "aca6111253ddde0127c3fd811a3fbaef34ee88c323f9f886053809b0b1b20aa8"
+}

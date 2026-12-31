@@ -57,6 +57,7 @@ pub async fn mend(app: &App, who: &Who) -> Result<usize> {
     // Numbers of transactions begin anew in a database that has been restored from a copy. Those of the old one are of
     // the future here, and would look like news forever.
     sqlx::query!("delete from product_change where changed >= pg_snapshot_xmax(pg_current_snapshot())").execute(&app.db).await?;
+    crate::content::layout::forget_orphans(&app.db).await?;
     // Nobody waits for it, so it does not need all processors. Besides, processes that share the work need shared
     // memory, and in a container there may be too little of it.
     let mut quiet = app.db.begin().await?;
