@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select p.settings_schema from module m join module_package p on p.module_id = m.id and p.version = m.version where m.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "settings_schema",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "module_package",
+            "name": "settings_schema"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "8a162293e625dde250a0ff38bb0fe5bfb449bb78cda6688f06796eca76f58920"
+}

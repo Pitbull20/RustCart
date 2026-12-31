@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from store_domain where store_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "72c16580645e7e7a86d8ae72eb5f95ef6dd0e7ccfa2e3f73616dff8cbda1743e"
+}

@@ -1,0 +1,6 @@
+#!/bin/bash
+# Run a command in the development container: dev/d cargo test
+# Only the sqlx macros need DATABASE_URL: they check queries against the schema at build time.
+cd "$(dirname "$0")" && MSYS_NO_PATHCONV=1 exec docker compose -f compose.yaml exec -T dev bash -c '
+  export DATABASE_URL="postgres://rustcart:$(cat /secrets/db_password)@db/rustcart" PATH="/t/tools/bin:$PATH"
+  exec "$@"' -- "$@"

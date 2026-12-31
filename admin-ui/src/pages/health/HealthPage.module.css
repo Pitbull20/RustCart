@@ -1,0 +1,27 @@
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+.numbers dt {
+  color: var(--text-soft);
+  font-size: 0.875rem;
+}
+.numbers dd {
+  font-size: 1.75rem;
+  font-weight: 560;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 30rem) {
+  .numbers dd {
+    font-size: 1.25rem;
+  }
+}
+.error {
+  display: block;
+  max-height: 8rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

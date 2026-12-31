@@ -1,0 +1,7 @@
+{
+  "currency": "UAH",
+  "zones": [
+    { "countries": ["UA"], "price_minor": 7000, "min_days": 1, "max_days": 3, "free_from_minor": 150000 },
+    { "countries": ["PL", "DE"], "price_minor": 25000, "min_days": 5, "max_days": 10 }
+  ]
+}

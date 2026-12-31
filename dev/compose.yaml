@@ -1,0 +1,41 @@
+# Development stack. The database is the same image as in production, so hardening and limits match.
+# Start: docker compose -f dev/compose.yaml up -d --build
+name: rustcart-dev
+services:
+  secrets:
+    build: ../deploy/postgres
+    image: rustcart/postgres:18
+    entrypoint: [make-secrets.sh]
+    environment: { APP_UID: "0" }
+    network_mode: none
+    volumes: [db-secrets:/secrets/db, app-secrets:/secrets/app]
+  db:
+    image: rustcart/postgres:18
+    depends_on: { secrets: { condition: service_completed_successfully } }
+    environment:
+      POSTGRES_PASSWORD_FILE: /secrets/postgres
+      RUSTCART_DB_PASSWORD_FILE: /secrets/rustcart
+    # Tests create many temporary databases; there is no need to flush them to disk.
+    command: [postgres, -c, fsync=off, -c, synchronous_commit=off, -c, full_page_writes=off, -c, max_connections=300]
+    mem_limit: 2g
+    volumes: [db:/var/lib/postgresql, db-secrets:/secrets:ro]
+    healthcheck: { test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, rustcart], interval: 2s, retries: 30 }
+  dev:
+    build: .
+    image: rustcart-dev
+    depends_on: { db: { condition: service_healthy } }
+    working_dir: /w
+    command: [sleep, infinity]
+    init: true
+    cpus: 10
+    mem_limit: 7g
+    environment:
+      CARGO_TARGET_DIR: /t
+      RUSTCART_TEST_DB: /secrets/db_password
+    volumes:
+      - ..:/w
+      - target:/t
+      - cargo:/usr/local/cargo/registry
+      - node:/w/admin-ui/node_modules
+      - app-secrets:/secrets:ro
+volumes: { db: , db-secrets: , app-secrets: , target: , cargo: , node: }

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from schedule where kind = 'core.backup' and module_id is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "5d8872bb01ffb3fcb9d524365dd77866bbf3569c76b94ca335be980efe0786ca"
+}

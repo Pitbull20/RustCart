@@ -1,0 +1,68 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update job set status = 'running', attempts = attempts + 1, locked_by = $1, locked_until = now() + $2 * interval '1 second'\n               where id in (\n                   select id from job j where status = 'queued' and run_at <= now() and kind = any($3)\n                     and ($5::text is null or payload->>'module' = $5)\n                     and (unique_key is null or not exists (\n                         select from job r where r.kind = j.kind and r.unique_key = j.unique_key and r.status = 'running'))\n                   order by priority, run_at limit $4 for update skip locked)\n               returning id, kind, payload, attempts",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "payload",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "payload"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "attempts",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "job",
+            "name": "attempts"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Float8",
+        "TextArray",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "c6ce4f87caa28f9bd094b7a483da3cb39831677e04487a5f7e1b07865a68edd8"
+}

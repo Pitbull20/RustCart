@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select max(blocked_until) from (select blocked_until from auth_throttle where key = any($1) order by key for update) t",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "max",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "466418e0ca14032f55514a9a597ae5c4af86d6e7f4722e57e8d0a2076d6319a8"
+}

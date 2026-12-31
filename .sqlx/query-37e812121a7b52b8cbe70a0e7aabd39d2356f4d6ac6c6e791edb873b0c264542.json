@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select sha256 from module_package where module_id = $1 and version = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sha256",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "module_package",
+            "name": "sha256"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "37e812121a7b52b8cbe70a0e7aabd39d2356f4d6ac6c6e791edb873b0c264542"
+}

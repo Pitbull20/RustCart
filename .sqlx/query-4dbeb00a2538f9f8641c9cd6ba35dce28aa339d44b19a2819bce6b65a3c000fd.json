@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update currency set enabled = true where code = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4dbeb00a2538f9f8641c9cd6ba35dce28aa339d44b19a2819bce6b65a3c000fd"
+}

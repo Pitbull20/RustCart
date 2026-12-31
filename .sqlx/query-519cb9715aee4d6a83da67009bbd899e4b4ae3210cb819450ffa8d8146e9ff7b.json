@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update event_delivery set status = 'done', finished_at = now(), last_error = 'the module is uninstalled' where subscriber = 'module:' || $1::text and status = 'pending'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "519cb9715aee4d6a83da67009bbd899e4b4ae3210cb819450ffa8d8146e9ff7b"
+}

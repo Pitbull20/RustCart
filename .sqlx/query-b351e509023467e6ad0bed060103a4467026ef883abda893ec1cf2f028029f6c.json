@@ -1,0 +1,107 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id, code, name, status, default_locale as \"default_locale: String\", default_currency as \"default_currency: String\", timezone,\n                    array(select host from store_domain d where d.store_id = s.id order by is_primary desc, host) as \"domains!\"\n             from store s where $1::uuid[] is null or id = any($1) order by code",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "code",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "code"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "default_locale: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "default_locale"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "default_currency: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "default_currency"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "timezone",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "timezone"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "domains!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "b351e509023467e6ad0bed060103a4467026ef883abda893ec1cf2f028029f6c"
+}

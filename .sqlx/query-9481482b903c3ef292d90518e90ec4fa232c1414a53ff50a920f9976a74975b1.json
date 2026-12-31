@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from secret where namespace = $1 and key = $2 and store_id is not distinct from $3 and vendor_id is not distinct from $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9481482b903c3ef292d90518e90ec4fa232c1414a53ff50a920f9976a74975b1"
+}

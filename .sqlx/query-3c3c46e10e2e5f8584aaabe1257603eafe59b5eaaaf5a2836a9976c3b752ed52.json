@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from metafield where namespace = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3c3c46e10e2e5f8584aaabe1257603eafe59b5eaaaf5a2836a9976c3b752ed52"
+}

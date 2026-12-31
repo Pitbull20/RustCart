@@ -1,0 +1,138 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with due as (\n                select c.event_id, c.subscriber from event_delivery c\n                where c.status = 'pending' and c.next_attempt_at <= now() and c.subscriber = any($1)\n                  and not exists (select from event_delivery p\n                                  where p.subscriber = c.subscriber and p.aggregate_id = c.aggregate_id\n                                    and p.status = 'pending' and p.sequence < c.sequence)\n                  and not exists (select from event_outbox o\n                                  where o.aggregate_id = c.aggregate_id and o.sequence < c.sequence and o.dispatched_at is null)\n                order by c.next_attempt_at limit $2 for update of c skip locked\n            )\n            update event_delivery d set attempts = d.attempts + 1, next_attempt_at = now() + $3 * interval '1 second'\n            from due, event_outbox e\n            where d.event_id = due.event_id and d.subscriber = due.subscriber and e.id = d.event_id\n            returning d.subscriber, d.attempts, e.id, e.kind, e.version, e.aggregate_id, e.sequence, e.store_id, e.payload, e.occurred_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "subscriber",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "event_delivery",
+            "name": "subscriber"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "attempts",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "event_delivery",
+            "name": "attempts"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "event_outbox",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "event_outbox",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "version",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "event_outbox",
+            "name": "version"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "aggregate_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "event_outbox",
+            "name": "aggregate_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "sequence",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "event_outbox",
+            "name": "sequence"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "store_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "event_outbox",
+            "name": "store_id"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "payload",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "event_outbox",
+            "name": "payload"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "occurred_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "event_outbox",
+            "name": "occurred_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int8",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "26a76f582e91137ad8f255d088ad15a9bac4d4d96d3cf3baf20aee5fac7642f0"
+}

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update module set state = $3, last_error = left($4, 2000) where id = $1 and state = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7d17e191bdf908402ee1f6c135d0f0a87281636970275aac50c6d63398aa1213"
+}

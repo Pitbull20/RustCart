@@ -1,0 +1,65 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+exclude = ["spikes", "sdk", "modules"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MPL-2.0"
+publish = false
+
+[workspace.dependencies]
+rc-kernel = { path = "crates/rc-kernel" }
+rc-db = { path = "crates/rc-db" }
+rc-infra = { path = "crates/rc-infra" }
+rc-app = { path = "crates/rc-app" }
+rc-modules = { path = "crates/rc-modules" }
+rc-web = { path = "crates/rc-web" }
+argon2 = "0.6"
+axum = { version = "0.8.9", features = ["macros", "multipart"] }
+bytes = "1"
+futures = "0.3"
+hex = "0.4"
+jiff = { version = "1.1", features = ["serde", "tzdb-bundle-always"] }
+rand = "0.10"
+reqwest = { version = "0.13.6", default-features = false, features = ["rustls", "json"] }
+rust_decimal = { version = "1", features = ["serde-str"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+ipnetwork = { version = "0.21", features = ["serde"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls-ring-webpki", "macros", "migrate", "uuid", "json", "rust_decimal", "ipnetwork", "sqlx-toml"] }
+thiserror = "2"
+tokio = { version = "1.55", features = ["full"] }
+toml = "0.9"
+tracing = "0.1"
+uuid = { version = "1", features = ["v4", "v7", "serde"] }
+
+[workspace.lints.cargo]
+unused_workspace_dependencies = "allow"
+
+[workspace.lints.rust]
+unsafe_code = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+dbg_macro = "deny"
+todo = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+# Without optimization, cryptography and wasmtime make the tests unbearably slow.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+strip = "debuginfo"
+
+# For measurements: as fast as a release, but does not take minutes to link.
+[profile.measure]
+inherits = "release"
+lto = false
+codegen-units = 16

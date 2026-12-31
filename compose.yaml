@@ -1,0 +1,46 @@
+# RustCart with everything it needs:
+#
+#   docker compose up -d
+#
+# Then open the link from `docker compose logs app` to create the owner.
+# Passwords are generated on the first start and never leave their volumes.
+name: rustcart
+
+services:
+  secrets:
+    image: rustcart/postgres:18
+    build: deploy/postgres
+    entrypoint: [make-secrets.sh]
+    network_mode: none
+    volumes: [db-secrets:/secrets/db, app-secrets:/secrets/app]
+
+  db:
+    image: rustcart/postgres:18
+    depends_on: { secrets: { condition: service_completed_successfully } }
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD_FILE: /secrets/postgres
+      RUSTCART_DB_PASSWORD_FILE: /secrets/rustcart
+      # A limit for every PostgreSQL process. Without it one query of a module could restart the whole
+      # database. Raise it together with shared_buffers.
+      PG_PROCESS_MEMORY_MB: ${PG_PROCESS_MEMORY_MB:-800}
+    volumes: [db:/var/lib/postgresql, db-secrets:/secrets:ro]
+    healthcheck: { test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, rustcart], interval: 3s, retries: 40 }
+
+  app:
+    image: rustcart/rustcart:${RUSTCART_VERSION:-latest}
+    build: .
+    depends_on: { db: { condition: service_healthy } }
+    restart: unless-stopped
+    stop_grace_period: 40s
+    environment:
+      RUSTCART__PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080/}
+      # The network of the proxy in front, for example 172.16.0.0/12 if it runs on the same machine.
+      # Without it all visitors look like one address.
+      RUSTCART__TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      RUSTCART__DATABASE__HOST: db
+      RUSTCART__DATABASE__PASSWORD_FILE: /secrets/db_password
+    ports: ["${LISTEN:-127.0.0.1:8080}:8080"]
+    volumes: [data:/data, app-secrets:/secrets:ro]
+
+volumes: { db: , db-secrets: , app-secrets: , data: }

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["sender_city_ref", "sender_ref", "sender_address_ref", "sender_contact_ref", "sender_phone"],
+  "properties": {
+    "api_key": { "type": "string", "x-secret": true, "title": "API key", "x-title": { "uk": "Ключ API" } },
+    "sender_city_ref": { "type": "string", "minLength": 1, "title": "Sender's city", "x-title": { "uk": "Місто відправника" } },
+    "sender_ref": { "type": "string", "minLength": 1, "title": "Sender", "x-title": { "uk": "Відправник" } },
+    "sender_address_ref": { "type": "string", "minLength": 1, "title": "Sender's branch", "x-title": { "uk": "Відділення відправника" } },
+    "sender_contact_ref": { "type": "string", "minLength": 1, "title": "Contact person", "x-title": { "uk": "Контактна особа" } },
+    "sender_phone": { "type": "string", "pattern": "^380[0-9]{9}$", "title": "Sender's phone", "x-title": { "uk": "Телефон відправника" } },
+    "default_weight_g": { "type": "number", "exclusiveMinimum": 0, "default": 500, "title": "Weight for goods without one, g", "x-title": { "uk": "Вага для товарів без ваги, г" } }
+  }
+}

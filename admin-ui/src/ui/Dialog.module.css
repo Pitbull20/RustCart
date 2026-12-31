@@ -1,0 +1,40 @@
+.dialog {
+  width: min(32rem, calc(100vw - 1.5rem));
+  max-width: none;
+  max-height: min(46rem, calc(100dvh - 1.5rem));
+  padding: 0;
+  border: 0;
+  border-top: 4px solid var(--rust);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-high);
+  overflow: auto;
+}
+.wide {
+  width: min(52rem, calc(100vw - 1.5rem));
+}
+.dialog::backdrop {
+  background: rgb(10 16 21 / 0.55);
+}
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.125rem 1.25rem 0;
+}
+.head h2 {
+  padding-top: 0.25rem;
+  font-size: 1.1875rem;
+}
+.body {
+  padding: 0.75rem 1.25rem 1.25rem;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.625rem;
+  margin-top: 1.25rem;
+}

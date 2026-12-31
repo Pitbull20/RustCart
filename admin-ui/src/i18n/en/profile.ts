@@ -1,0 +1,33 @@
+export default {
+  title: "Profile",
+  passwordTitle: "Password",
+  passwordAbout: "After the change you will be signed out on all other devices.",
+  oldPassword: "Current password",
+  newPassword: "New password",
+  changePassword: "Change the password",
+  passwordChanged: "The password has been changed",
+
+  mfaTitle: "Two-factor sign-in",
+  mfaAbout: "Besides the password you will enter a code from your phone. Even a stolen password will not let a stranger in.",
+  mfaOn: "On",
+  mfaOff: "Off",
+  mfaStart: "Set up",
+  mfaReplace: "Move to another phone",
+  mfaReplaceHint: "The old app and the old recovery codes will stop working as soon as you confirm the new code.",
+  mfaScan: "Open an authenticator app on your phone (Google Authenticator, 2FAS, 1Password or any other) and scan the code.",
+  mfaQr: "QR code for the authenticator app",
+  mfaManual: "Cannot scan? Enter this key into the app by hand",
+  mfaEnter: "Then enter the 6 digits that the app shows",
+  mfaConfirm: "Turn on",
+  codesTitle: "Recovery codes",
+  codesText:
+    "Each of them lets you in once if you lose the phone. Save them now, separately from the phone: they will not be shown again.",
+  codesCopy: "Copy all",
+  codesSaved: "I have saved them",
+  mfaTurnedOn: "Two-factor sign-in is on",
+  mfaTurnOff: "Turn off",
+  mfaTurnOffTitle: "Turn two-factor sign-in off?",
+  mfaTurnOffText:
+    "A password alone will be enough to sign in, and the recovery codes will stop working. If the shop demands a second factor, you will not be able to manage employees, keys and modules.",
+  mfaTurnedOff: "Two-factor sign-in is off",
+};

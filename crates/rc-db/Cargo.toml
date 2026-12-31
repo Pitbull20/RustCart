@@ -1,0 +1,27 @@
+[package]
+name = "rc-db"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Тимчасові бази для тестів інших крейтів.
+testing = []
+
+[dependencies]
+jiff.workspace = true
+serde.workspace = true
+utoipa = "6"
+sqlx.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+rc-db = { path = ".", features = ["testing"] }
+
+[lints]
+workspace = true

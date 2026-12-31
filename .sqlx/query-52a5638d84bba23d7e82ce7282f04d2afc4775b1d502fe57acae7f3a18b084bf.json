@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update module m set version = $2, api_version = $3, state = $4, manifest = $5, granted_permissions = $6, last_error = $7, updated_at = clock_timestamp(),\n                previous_version = case when $8 and m.version <> $2 then m.version when m.version <> $2 then null else m.previous_version end,\n                publisher_key = coalesce(m.publisher_key, (select signed_by from module_package p where p.module_id = m.id and p.version = $2))\n             where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Jsonb",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "52a5638d84bba23d7e82ce7282f04d2afc4775b1d502fe57acae7f3a18b084bf"
+}

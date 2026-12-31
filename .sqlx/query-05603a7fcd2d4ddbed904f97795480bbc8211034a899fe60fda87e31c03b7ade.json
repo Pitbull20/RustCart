@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from module_kv where module_id = $1 and store_id is not distinct from $2 and key = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "05603a7fcd2d4ddbed904f97795480bbc8211034a899fe60fda87e31c03b7ade"
+}

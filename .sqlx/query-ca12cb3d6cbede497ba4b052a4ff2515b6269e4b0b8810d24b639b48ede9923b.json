@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select version, state, granted_permissions, publisher_key, previous_version from module where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "version",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "module",
+            "name": "version"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "state",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "module",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "granted_permissions",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "module",
+            "name": "granted_permissions"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "publisher_key",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "module",
+            "name": "publisher_key"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "previous_version",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "module",
+            "name": "previous_version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "ca12cb3d6cbede497ba4b052a4ff2515b6269e4b0b8810d24b639b48ede9923b"
+}

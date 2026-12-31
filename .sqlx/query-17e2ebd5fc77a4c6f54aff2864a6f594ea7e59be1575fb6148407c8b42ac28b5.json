@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from auth_throttle where key = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "17e2ebd5fc77a4c6f54aff2864a6f594ea7e59be1575fb6148407c8b42ac28b5"
+}

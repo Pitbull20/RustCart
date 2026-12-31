@@ -1,0 +1,124 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select m.id, m.version, m.state, m.manifest, p.settings_schema, m.previous_version, m.publisher_key is not null as \"signed!\", m.last_error, m.updated_at,\n                (select coalesce(sum(pg_total_relation_size(c.oid)), 0)::bigint from pg_class c join pg_namespace n on n.oid = c.relnamespace\n                 where c.relkind = 'r' and n.nspname = 'mod_' || replace(replace(m.id, '.', '__'), '-', '_')) as \"tables_bytes!\"\n             from module m join module_package p on p.module_id = m.id and p.version = m.version order by m.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "module",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "version",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "module",
+            "name": "version"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "state",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "module",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "manifest",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "module",
+            "name": "manifest"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "settings_schema",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "module_package",
+            "name": "settings_schema"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "previous_version",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "module",
+            "name": "previous_version"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "signed!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "last_error",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "module",
+            "name": "last_error"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "module",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "tables_bytes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      null,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "39b76c863a63b7167f1cebe5cc27ab7afd0aa18664773350476e2db4de0074ab"
+}

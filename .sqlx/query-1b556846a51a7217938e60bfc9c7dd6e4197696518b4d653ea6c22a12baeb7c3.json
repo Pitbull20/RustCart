@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select (select count(*) from event_outbox where dispatched_at is null) + (select count(*) from event_delivery where status = 'pending') as \"n!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "1b556846a51a7217938e60bfc9c7dd6e4197696518b4d653ea6c22a12baeb7c3"
+}

@@ -1,0 +1,71 @@
+package rustcart:module@0.2.0;
+
+/// Shared types. NOTE: after 1.0 records, variants and enums never change: a new field or case
+/// breaks binary compatibility. So records are small, and everything that will grow is a host
+/// resource, where a new method breaks nothing.
+interface types {
+  /// UUIDv7 as text.
+  type id = string;
+  /// Decimal string such as "12.350000". Never a float.
+  type decimal = string;
+  /// RFC 3339, UTC.
+  type timestamp = string;
+  /// A JSON document; its schema is described where the field is.
+  type json = string;
+
+  record money {
+    /// Smallest units: 7000 is 70.00 UAH.
+    minor: s64,
+    currency: string,
+  }
+
+  /// Who calls the module and where from. Passed to every call.
+  record call-context {
+    store-id: id,
+    /// Whose product, shipment or key this is. In an ordinary shop, the house vendor.
+    vendor-id: option<id>,
+    locale: string,
+    currency: string,
+    request-id: string,
+    /// true in preview and in the test mode of the module.
+    sandbox: bool,
+  }
+
+  record address {
+    country: string,
+    region: option<string>,
+    city: string,
+    postcode: string,
+    line1: string,
+    line2: string,
+    recipient: string,
+    phone: option<string>,
+    /// Fields added by the module or the owner, e.g. the code of a pick-up point.
+    extra: json,
+  }
+
+  record parcel-line {
+    line-id: id,
+    variant-id: id,
+    sku: string,
+    name: string,
+    quantity: decimal,
+    unit-price: money,
+    weight-g: option<decimal>,
+    /// Length, width, height in millimetres.
+    dimensions-mm: option<tuple<decimal, decimal, decimal>>,
+  }
+
+  variant module-error {
+    /// The request is wrong: retrying is useless, the text may be shown to the user.
+    invalid-input(string),
+    /// The owner has not finished the settings.
+    not-configured(string),
+    /// The outside service refused for good.
+    rejected(string),
+    /// A temporary failure: the host retries according to its policy.
+    temporary(string),
+    /// A bug in the module.
+    internal(string),
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from audit_log where at < $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "68b5e4dbf72cbf4fd277030f8c5636b297dfe0f14b7c189fa4a7f56b704811f6"
+}

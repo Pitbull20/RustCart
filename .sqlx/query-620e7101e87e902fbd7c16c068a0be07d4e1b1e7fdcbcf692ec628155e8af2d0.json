@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from module_log where at < $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "620e7101e87e902fbd7c16c068a0be07d4e1b1e7fdcbcf692ec628155e8af2d0"
+}

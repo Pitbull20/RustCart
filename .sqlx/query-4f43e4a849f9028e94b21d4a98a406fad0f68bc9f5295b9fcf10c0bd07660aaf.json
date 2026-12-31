@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update api_client set revoked_at = $2 where id = $1 and revoked_at is null returning name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "api_client",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4f43e4a849f9028e94b21d4a98a406fad0f68bc9f5295b9fcf10c0bd07660aaf"
+}

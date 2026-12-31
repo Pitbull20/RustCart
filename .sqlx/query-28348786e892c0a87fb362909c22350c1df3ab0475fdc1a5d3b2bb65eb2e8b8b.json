@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select r.permissions, g.store_id, g.vendor_id from staff_grant g join staff_role r on r.id = g.role_id where g.user_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "permissions",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "staff_role",
+            "name": "permissions"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "store_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "staff_grant",
+            "name": "store_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "vendor_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "staff_grant",
+            "name": "vendor_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "28348786e892c0a87fb362909c22350c1df3ab0475fdc1a5d3b2bb65eb2e8b8b"
+}

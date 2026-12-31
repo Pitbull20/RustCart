@@ -1,0 +1,3 @@
+# Moments are read and written as our own type, see crates/rc-db/src/time.rs.
+[macros.type-overrides]
+"TIMESTAMPTZ" = "rc_db::Time"

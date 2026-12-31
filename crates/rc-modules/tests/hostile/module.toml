@@ -1,0 +1,20 @@
+id = "evil.hostile"
+version = "6.6.6"
+api = "0.2"
+name = { en = "Hostile" }
+
+[provides]
+admin-source = {}
+scheduled-task = {}
+event-handler = { events = ["store.updated"], on_error = "retry" }
+
+[permissions]
+net = ["api.novaposhta.ua", "internal.example.com"]
+kv = true
+db = true
+shipments = "read"
+events = true
+
+[[schedule]]
+task = "tick"
+cron = "*/5 * * * *"

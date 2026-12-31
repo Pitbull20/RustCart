@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from module_hook where module_id = $1 and capability <> all($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "63c6f32aceb96e133cf4e6b6a5df90267eb14edcfecb30d71fc7b5ca9c924591"
+}

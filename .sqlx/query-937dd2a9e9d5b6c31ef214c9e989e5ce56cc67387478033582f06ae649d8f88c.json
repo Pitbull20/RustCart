@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into setting (namespace, key, store_id, vendor_id, value, updated_at, updated_by) values ($1, $2, $3, $4, $5, $6, $7)\n                 on conflict (store_id, vendor_id, namespace, key) do update\n                 set value = excluded.value, version = setting.version + 1, updated_at = excluded.updated_at, updated_by = excluded.updated_by",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid",
+        "Uuid",
+        "Jsonb",
+        "Timestamptz",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "937dd2a9e9d5b6c31ef214c9e989e5ce56cc67387478033582f06ae649d8f88c"
+}

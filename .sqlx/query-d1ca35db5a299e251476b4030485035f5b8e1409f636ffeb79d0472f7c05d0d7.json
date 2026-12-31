@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update staff_user set status = case when $2 then 'disabled' when password_hash is null then 'invited' else 'active' end\n                 where id = $1 returning status",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "staff_user",
+            "name": "status"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d1ca35db5a299e251476b4030485035f5b8e1409f636ffeb79d0472f7c05d0d7"
+}

@@ -1,0 +1,100 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select namespace, key, store_id, vendor_id, key_id, nonce, ciphertext from secret where key_id <> $1 for update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "namespace",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "secret",
+            "name": "namespace"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "secret",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "store_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "secret",
+            "name": "store_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "vendor_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "secret",
+            "name": "vendor_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "key_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "secret",
+            "name": "key_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "nonce",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "secret",
+            "name": "nonce"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "ciphertext",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "secret",
+            "name": "ciphertext"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "e1a248060190b2eec535782c86bb23ba2bab2f33190732528bd44affa47076bc"
+}

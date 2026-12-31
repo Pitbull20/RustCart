@@ -1,0 +1,16 @@
+id = "acme.nova-post"
+version = "1.2.0"
+api = "0.2"
+name = { en = "Nova Post", uk = "Нова пошта" }
+
+[provides]
+shipping-rates = { on_error = "skip", timeout_ms = 4000 }
+shipping-suggest = {}
+shipping-labels = {}
+shipping-tracking = {}
+
+[permissions]
+net = ["api.novaposhta.ua", "my.novaposhta.ua"]
+kv = true
+shipments = "read"
+"customers.pii" = "the recipient's name and phone are printed on the label"

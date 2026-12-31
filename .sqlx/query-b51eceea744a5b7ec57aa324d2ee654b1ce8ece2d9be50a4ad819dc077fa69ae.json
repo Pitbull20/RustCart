@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update staff_user set password_hash = $2, status = 'active' where id = $1 and status <> 'disabled'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b51eceea744a5b7ec57aa324d2ee654b1ce8ece2d9be50a4ad819dc077fa69ae"
+}

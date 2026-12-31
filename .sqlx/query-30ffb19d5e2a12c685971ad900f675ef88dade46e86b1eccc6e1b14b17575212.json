@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update module set updated_at = clock_timestamp() where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "30ffb19d5e2a12c685971ad900f675ef88dade46e86b1eccc6e1b14b17575212"
+}

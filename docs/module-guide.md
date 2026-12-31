@@ -1,0 +1,208 @@
+# Writing a module
+
+A module is a WebAssembly component that the shop runs in a sandbox. It has no files, environment or sockets: everything it needs, it asks the shop for through the SDK, and only within the permissions the owner has agreed to.
+
+The contract is version **0.2** and may still change before RustCart 1.0.
+
+## A complete module
+
+```
+my-module/
+  Cargo.toml
+  module.toml               what it can do and what it may touch
+  settings.schema.json      the settings form, optional
+  src/lib.rs
+```
+
+`Cargo.toml`:
+
+```toml
+[package]
+name = "my-module"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+rustcart-sdk = { path = "../../sdk/rust" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true
+
+[workspace]
+```
+
+`module.toml`:
+
+```toml
+id = "acme.my-module"       # publisher.name
+version = "0.1.0"
+api = "0.2"
+name = { en = "My shipping", uk = "Моя доставка" }
+
+[provides]
+shipping-rates = {}
+```
+
+`settings.schema.json` is ordinary JSON Schema. The admin UI draws a form from it, and the shop never passes wrong settings to the module:
+
+```json
+{
+  "type": "object",
+  "required": ["price_minor"],
+  "properties": {
+    "price_minor": { "type": "integer", "minimum": 0, "title": "Price, minor units", "x-title": { "uk": "Ціна, копійки" } }
+  }
+}
+```
+
+`src/lib.rs`:
+
+```rust
+use rustcart_sdk::shipping::{Rate, RateRequest, ShippingRates};
+use rustcart_sdk::{CallContext, Lifecycle, ModuleError, Money, Result, module, read_settings, read_store_settings};
+
+struct MyModule;
+module!(MyModule: shipping_rates);
+
+#[derive(serde::Deserialize)]
+struct Settings { price_minor: i64 }
+
+impl Lifecycle for MyModule {
+    // The owner reads this text when checking the settings.
+    fn health(store_id: String) -> Result<String> {
+        let _: Settings = read_store_settings(&store_id)?;
+        Ok("ok".into())
+    }
+}
+
+impl ShippingRates for MyModule {
+    fn rates(ctx: CallContext, req: RateRequest) -> Result<Vec<Rate>> {
+        if req.destination.country != "UA" {
+            return Ok(vec![]); // "we do not deliver there" is not an error
+        }
+        let s: Settings = read_settings(&ctx)?;
+        Ok(vec![Rate {
+            code: "flat".into(),
+            title: "Courier".into(),
+            price: Money::new(s.price_minor, "UAH"),
+            includes_tax: true,
+            eta_days: Some((1, 3)),
+            input_schema: None,
+        }])
+    }
+
+    fn validate(_ctx: CallContext, rate_code: String, _req: RateRequest, _values: String) -> Result<()> {
+        if rate_code == "flat" { Ok(()) } else { Err(ModuleError::InvalidInput(format!("unknown rate {rate_code}"))) }
+    }
+}
+```
+
+Build, pack and install:
+
+```
+rustup target add wasm32-wasip2
+cargo build --release --target wasm32-wasip2
+rustcart module pack . --wasm target/wasm32-wasip2/release/my_module.wasm --out my-module.rcm
+rustcart module install my-module.rcm --allow-unsigned
+```
+
+The same file can be uploaded in the admin UI, which first shows the owner what the module asks for.
+
+## Capabilities
+
+| `[provides]` | `module!` | Trait | Called |
+|---|---|---|---|
+| `shipping-rates` | `shipping_rates` | `shipping::ShippingRates` | at checkout |
+| `shipping-suggest` | `shipping_suggest` | `shipping::ShippingSuggest` | while filling in a field |
+| `shipping-labels` | `shipping_labels` | `shipping::ShippingLabels` | in the background |
+| `shipping-tracking` | `shipping_tracking` | `shipping::ShippingTracking` | in the background |
+| `event-handler = { events = ["store.updated"] }` | `event_handler` | `events::EventHandler` | after every such event, in order |
+| `scheduled-task` | `scheduled_task` | `tasks::ScheduledTask` | by `[[schedule]]` or `background::enqueue` |
+| `admin-source` | `admin_source` | `admin::AdminSource` | for `[[admin.page]]` |
+
+The full list, including payments, taxes and prices, is in [`wit/capabilities.wit`](../wit/capabilities.wit). The shop does not call the rest yet. Shipping is called from stage E3, when checkout appears; until then only `rustcart` itself and tests call it.
+
+## Permissions
+
+```toml
+[permissions]
+net = ["api.example.com"]      # https to exactly these domains
+kv = true                      # up to 16 MB of keys and values
+db = true                      # own tables, created by migrations/*.sql of the package
+events = true                  # publishing events and queueing own tasks
+shipments = "read"
+"customers.pii" = "the recipient's name and phone are printed on the label"
+```
+
+Ask only for what you need: every line is shown to the owner. If an update asks for more, it waits for consent, and the old version keeps working.
+
+## Types
+
+Decimal numbers come as strings, so that nothing is rounded on the way. Money is an integer in the smallest units: `Money::new(7000, "UAH")` is 70 hryvnias.
+
+| Type | Fields |
+|---|---|
+| `CallContext` | `store_id: String`, `vendor_id: Option<String>`, `locale: String` (`"uk"`, `"pt-BR"`), `currency: String`, `request_id: String`, `sandbox: bool` |
+| `RateRequest` | `origin: Option<Address>`, `destination: Address`, `lines: Vec<ParcelLine>`, `subtotal: Money` |
+| `Address` | `country` (`"UA"`), `region: Option<String>`, `city`, `postcode`, `line1`, `line2`, `recipient`, `phone: Option<String>`, `extra: String` (JSON) |
+| `ParcelLine` | `line_id`, `variant_id`, `sku`, `name`, `quantity`, `unit_price: Money`, `weight_g: Option<String>`, `dimensions_mm: Option<(String, String, String)>` |
+| `Rate` | `code`, `title`, `price: Money`, `includes_tax: bool`, `eta_days: Option<(u16, u16)>`, `input_schema: Option<String>` (JSON Schema of extra fields) |
+
+## Errors
+
+| `ModuleError` | Means | What the shop does |
+|---|---|---|
+| `InvalidInput` | the request is wrong; the customer may see the text | does not retry |
+| `NotConfigured` | the owner has not finished the settings | tells the owner |
+| `Rejected` | the outside service has refused | does not retry |
+| `Temporary` | a passing failure | retries later |
+| `Internal` | a bug in the module | counts it as a failure |
+
+After five failures in a row the module is switched off for half a minute, and the owner sees why. The text of a panic is in the module's log.
+
+## Limits
+
+Each call starts with clean memory: global variables do not survive. 128 MB of memory, 4 s in total and 100 ms of processor time at checkout, more in the background. 10,000 requests to the host per call; each one that reaches the database counts as 20.
+
+Some things add up over time:
+
+| | At once | After that |
+|---|---|---|
+| Log | 128 KB | 1 KB a second; the rest is dropped and counted |
+| Events and tasks, 1 KB each plus the payload | 4 MB | 8 KB a second; `publish` and `enqueue` return an error |
+| Size of one payload | 64 KB | |
+| Time of queries to own tables | 2 minutes | one connection may be busy all the time, the others wait |
+| Own tables | 1 GB, the owner may change it | reading only |
+
+One call holds at most 4,000 things of the host, such as shipments. All modules together get half of the background workers, one module a quarter.
+
+Handlers of events and tasks may be called again after a failure, so repeating them must be harmless. `create` of shipping labels gets an `idempotency_key` for that.
+
+## Own tables
+
+Migrations are plain SQL in `migrations/0001_init.sql`, run in order as the module's own PostgreSQL user. A schema may hold tables, indexes, views, sequences, enums and domains. Functions, triggers, materialized views, range types, casts and row security are not available. An applied migration must never be changed; add a new one. The previous version of the module must keep working after the migration, otherwise rollback is not possible.
+
+Applied migrations are remembered in the table `_applied_migration` of your schema. Backups save and restore your tables separately, under a user with another name, so do not write the name of the current user into a constraint: such tables will not restore.
+
+At run time `db::query` and `db::execute` accept `select`, `insert`, `update`, `delete`, `merge` and `with`.
+
+## Signing
+
+```
+rustcart module keygen publisher.key
+rustcart module pack . --wasm … --key publisher.key --out my-module.rcm
+```
+
+Keep the key: updates of an installed module must be signed by the same one.
+
+## TypeScript
+
+Works, but there is no SDK yet. Components built by `jco componentize` with the QuickJS backend are accepted as they are. Expect about 2 MB per module and roughly 20 times more processor time than Rust, which is fine for shipping and payments and too much for prices.

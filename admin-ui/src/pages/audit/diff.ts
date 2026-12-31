@@ -1,0 +1,30 @@
+import { same } from "../../lib/same";
+
+/** One line of what an audit record says about the change. */
+export type Line =
+  | { field: string; kind: "changed"; from: unknown; to: unknown }
+  | { field: string; kind: "list"; added: unknown[]; removed: unknown[] }
+  | { field: string; kind: "value"; value: unknown };
+
+const isPair = (v: unknown): v is { from: unknown; to: unknown } =>
+  typeof v === "object" && v !== null && !Array.isArray(v) && Object.keys(v).length === 2 && "from" in v && "to" in v;
+
+function pair(field: string, from: unknown, to: unknown): Line {
+  if (!Array.isArray(from) || !Array.isArray(to)) return { field, kind: "changed", from, to };
+  const without = (a: unknown[], b: unknown[]) => a.filter((x) => !b.some((y) => same(x, y)));
+  return { field, kind: "list", added: without(to, from), removed: without(from, to) };
+}
+
+/**
+ * Commands of the server describe changes in a few ways: `{field: {from, to}}`, `{field: value}`, and for roles
+ * `{from: [...], to: [...]}` about the rights themselves.
+ */
+export function readDiff(diff: Record<string, unknown>): Line[] {
+  const { from, to, ...rest } = diff;
+  const lines = Object.entries(rest).map(
+    ([field, v]): Line => (isPair(v) ? pair(field, v.from, v.to) : { field, kind: "value", value: v }),
+  );
+  if ("from" in diff && "to" in diff) lines.push(pair(Array.isArray(to) ? "permissions" : "version", from, to));
+  else if ("from" in diff || "to" in diff) lines.push({ field: "to" in diff ? "to" : "from", kind: "value", value: to ?? from });
+  return lines;
+}

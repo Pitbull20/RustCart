@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from setting where namespace = $1 and key = $2 and store_id is not distinct from $3 and vendor_id is not distinct from $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "40a14637703cf093703aa78514bec21de8f514861ee55960512f432c5707e443"
+}

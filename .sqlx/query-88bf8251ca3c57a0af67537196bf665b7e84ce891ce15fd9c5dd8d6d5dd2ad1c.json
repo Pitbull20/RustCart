@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from job where status = 'done' and finished_at < $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "88bf8251ca3c57a0af67537196bf665b7e84ce891ce15fd9c5dd8d6d5dd2ad1c"
+}

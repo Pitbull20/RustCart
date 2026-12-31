@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update module set last_error = left($2, 2000) where id = $1 and last_error is distinct from left($2, 2000)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "645ef419c4c8d840691a4a6b1bee89db21fdfac4e5919c71324d643df53f8ae0"
+}

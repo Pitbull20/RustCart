@@ -1,0 +1,206 @@
+@import "@fontsource-variable/ibm-plex-sans/wght.css";
+
+/* Steel and rust: cool greys do the work, rust marks only where you are and what is active. Buttons are not rust-coloured,
+   so that nothing is mistaken for the red of dangerous actions. */
+:root {
+  color-scheme: light dark;
+
+  --canvas: light-dark(#edf0f2, #10161a);
+  --surface: light-dark(#ffffff, #182026);
+  --sunken: light-dark(#f5f7f8, #131a1f);
+  --line: light-dark(#d3dade, #2c3840);
+  --line-strong: light-dark(#7c8a94, #71828e);
+  --text: light-dark(#152029, #e6ecef);
+  --text-soft: light-dark(#4b5a65, #a7b5be);
+
+  --rust: light-dark(#a83c0c, #f2895a);
+  --rust-soft: light-dark(#fbeae1, #38231a);
+  --strong: light-dark(#1b2932, #dde5e9);
+  --strong-hover: light-dark(#31444f, #ffffff);
+  --on-strong: light-dark(#ffffff, #10161a);
+
+  --good: light-dark(#17663f, #6fcf9b);
+  --good-soft: light-dark(#e2f3ea, #16301f);
+  --warn: light-dark(#7a4f00, #eebc5c);
+  --warn-soft: light-dark(#fdf1d8, #362a10);
+  --bad: light-dark(#a8123a, #ff8ea6);
+  --bad-soft: light-dark(#fce7ec, #3d1822);
+  --info: light-dark(#1c5a82, #86c3ea);
+  --info-soft: light-dark(#e4f0f8, #15293a);
+
+  /* The side panel is a steel plate in both themes. */
+  --plate: #16212a;
+  --plate-line: #2b3b46;
+  --plate-text: #dbe4e9;
+  --plate-soft: #9fb0bb;
+  --plate-active: #24343f;
+
+  --radius: 4px;
+  --control: 2.375rem;
+  --shadow: 0 1px 2px rgb(16 24 32 / 0.06);
+  --shadow-high: 0 12px 40px rgb(8 14 20 / 0.32);
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  /* A focused field must not hide behind the bars at the top and at the bottom. */
+  scroll-padding-block: 5rem;
+}
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--text);
+  font:
+    0.9375rem / 1.5 "IBM Plex Sans Variable",
+    system-ui,
+    sans-serif;
+  font-synthesis: none;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+fieldset,
+legend,
+figure {
+  margin: 0;
+  padding: 0;
+}
+fieldset {
+  min-width: 0;
+  border: 0;
+}
+h1 {
+  font-size: 1.625rem;
+  font-weight: 640;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+h2 {
+  font-size: 1.0625rem;
+  font-weight: 620;
+  line-height: 1.35;
+}
+h3 {
+  font-size: 0.9375rem;
+  font-weight: 620;
+}
+ul,
+ol {
+  list-style: none;
+}
+button,
+input,
+select,
+textarea {
+  color: inherit;
+  font: inherit;
+}
+a {
+  color: var(--rust);
+  text-underline-offset: 0.2em;
+}
+a:hover {
+  text-decoration-thickness: 2px;
+}
+svg {
+  flex: none;
+}
+code,
+kbd,
+.mono {
+  font-family: var(--mono);
+  font-size: 0.875em;
+}
+p,
+dd,
+li {
+  overflow-wrap: anywhere;
+}
+td,
+th {
+  /* Unlike `anywhere`, does not let a column shrink to one letter. */
+  overflow-wrap: break-word;
+}
+time {
+  white-space: nowrap;
+}
+:focus-visible {
+  outline: 2px solid var(--rust);
+  outline-offset: 2px;
+}
+h1:focus-visible,
+main:focus-visible {
+  outline: none;
+}
+[hidden] {
+  display: none !important;
+}
+
+/* The few helpers that are used everywhere. Anything more specific belongs to the component. */
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.stack-s {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.375rem;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.spread {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.soft {
+  color: var(--text-soft);
+}
+.small {
+  font-size: 0.8125rem;
+}
+.strong {
+  font-weight: 600;
+}
+.nums {
+  font-variant-numeric: tabular-nums;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

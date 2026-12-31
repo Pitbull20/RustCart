@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update staff_user set recovery_codes = array_remove(recovery_codes, $2) where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "73b836bf972ae2925fb063bc9ace4c1bbc3f2754db00f8a21a0f4bdcb7bad100"
+}

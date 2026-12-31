@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from auth_throttle where updated_at < case when key like 'known:%' then $2::timestamptz else $1::timestamptz end",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9a60f8095f34a6c0dad5e5662aa87654fca84a77fc077fec6e03689301868bee"
+}

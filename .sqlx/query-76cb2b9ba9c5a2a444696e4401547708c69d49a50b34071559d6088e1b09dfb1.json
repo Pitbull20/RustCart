@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from module_package p where module_id = $1 and version = $2\n                     and not exists (select from module m where m.id = p.module_id and $2 in (m.version, m.previous_version)) returning storage_key",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "storage_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "module_package",
+            "name": "storage_key"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "76cb2b9ba9c5a2a444696e4401547708c69d49a50b34071559d6088e1b09dfb1"
+}

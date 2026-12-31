@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select storage_key from module_package where module_id = $1 and version = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "storage_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "module_package",
+            "name": "storage_key"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "14272b6b4494b67af3423b0b995422f3e9c15d7504f4b9106ddb7ed5c6531ba2"
+}

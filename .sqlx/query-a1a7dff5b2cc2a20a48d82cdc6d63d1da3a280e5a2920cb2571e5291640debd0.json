@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into store_domain (host, store_id, is_primary) values ($1, $2, $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a1a7dff5b2cc2a20a48d82cdc6d63d1da3a280e5a2920cb2571e5291640debd0"
+}

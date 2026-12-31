@@ -1,0 +1,72 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  # Rust formatting, lints and tests against the same PostgreSQL image that shops run.
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: mkdir -p admin-ui/dist
+      - run: cargo fmt --all --check
+      - run: node tools/check-layers.mjs
+      - name: PostgreSQL
+        run: |
+          docker compose -f dev/compose.yaml up -d --build --wait db
+          docker compose -f dev/compose.yaml cp db:/secrets/rustcart "$RUNNER_TEMP/db_password"
+          echo "RUSTCART_TEST_DB=$RUNNER_TEMP/db_password" >> "$GITHUB_ENV"
+          echo "RUSTCART_TEST_DB_HOST=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' rustcart-dev-db-1)" >> "$GITHUB_ENV"
+      - name: Queries match the schema
+        run: |
+          cargo install sqlx-cli --version 0.9.1 --no-default-features --features postgres,rustls --locked
+          export DATABASE_URL="postgres://rustcart:$(cat "$RUSTCART_TEST_DB")@$RUSTCART_TEST_DB_HOST/rustcart"
+          cargo sqlx migrate run --source crates/rc-db/migrations
+          cargo sqlx prepare --workspace --check -- --all-targets --all-features
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+        env: { SQLX_OFFLINE: "true" }
+      - run: sudo apt-get install -y postgresql-client-18 || (sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y && sudo apt-get install -y postgresql-client-18)
+      - run: sh crates/rc-modules/tests/build.sh "$RUNNER_TEMP/wasm"
+      - run: sh tools/check-guide.sh
+        env: { SQLX_OFFLINE: "true" }
+      - run: cargo test --workspace --no-fail-fast
+        env: { SQLX_OFFLINE: "true", RUSTCART_WASM: "${{ runner.temp }}/wasm" }
+      - name: Upgrade and return without Docker
+        run: |
+          cargo build -p rustcart && cp target/debug/rustcart "$RUNNER_TEMP/old"
+          RUSTCART_BUILD_VERSION=9.0.0 cargo build -p rustcart && cp target/debug/rustcart "$RUNNER_TEMP/new"
+          tests/upgrade.sh "$RUNNER_TEMP/old" "$RUNNER_TEMP/new"
+        env: { SQLX_OFFLINE: "true" }
+
+  supply-chain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: EmbarkStudios/cargo-deny-action@v2
+
+  admin-ui:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: admin-ui } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: admin-ui/package-lock.json }
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+
+  # The whole thing as an owner gets it: clean installation, browser, backup, restore, upgrade.
+  acceptance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: tests/acceptance/run.sh

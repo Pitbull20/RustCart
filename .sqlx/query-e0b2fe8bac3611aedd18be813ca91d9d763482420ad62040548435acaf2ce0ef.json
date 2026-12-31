@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into event_sequence (aggregate_id, last) values ($1, 1)\n             on conflict (aggregate_id) do update set last = event_sequence.last + 1 returning last",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "last",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "event_sequence",
+            "name": "last"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e0b2fe8bac3611aedd18be813ca91d9d763482420ad62040548435acaf2ce0ef"
+}

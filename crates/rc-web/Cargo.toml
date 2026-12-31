@@ -1,0 +1,37 @@
+[package]
+name = "rc-web"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rc-app.workspace = true
+rc-infra.workspace = true
+rc-modules.workspace = true
+axum.workspace = true
+bytes.workspace = true
+jiff.workspace = true
+futures.workspace = true
+ipnetwork.workspace = true
+rust-embed = "8"
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tower = "0.5"
+tower-http = { version = "0.7", features = ["catch-panic", "compression-gzip", "limit", "timeout", "trace"] }
+tracing.workspace = true
+url = "2"
+utoipa = { version = "6", features = ["uuid", "axum_extras"] }
+utoipa-axum = "0.3"
+uuid.workspace = true
+
+[dev-dependencies]
+http-body-util = "0.1"
+sqlx.workspace = true
+rc-app = { workspace = true, features = ["testing"] }
+rc-modules = { workspace = true, features = ["testing"] }
+
+[lints]
+workspace = true

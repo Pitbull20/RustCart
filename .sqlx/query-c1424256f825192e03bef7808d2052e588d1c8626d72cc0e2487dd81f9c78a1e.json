@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from secret where namespace = $1 or namespace = 'module-db.' || $2::text",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c1424256f825192e03bef7808d2052e588d1c8626d72cc0e2487dd81f9c78a1e"
+}

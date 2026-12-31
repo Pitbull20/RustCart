@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from schedule where module_id = $1 and kind <> all($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "71fb000be5bdde3d4f4a5a94b776a42ee8d3c56520daeee4da8d129b7488e9c9"
+}

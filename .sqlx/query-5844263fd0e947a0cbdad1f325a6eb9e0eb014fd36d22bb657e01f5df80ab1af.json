@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "lock table staff_grant in share row exclusive mode",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "5844263fd0e947a0cbdad1f325a6eb9e0eb014fd36d22bb657e01f5df80ab1af"
+}

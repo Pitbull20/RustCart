@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select totp_secret, totp_last_step, recovery_codes from staff_user where id = $1 for update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "totp_secret",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "staff_user",
+            "name": "totp_secret"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "totp_last_step",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "staff_user",
+            "name": "totp_last_step"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "recovery_codes",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "staff_user",
+            "name": "recovery_codes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "1c50150773ff218b41a04fcdf407a7829a943a2f8fc63f73ed1d1c65842708bf"
+}

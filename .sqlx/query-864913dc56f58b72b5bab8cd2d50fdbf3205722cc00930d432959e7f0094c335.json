@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select exists (select from staff_grant g join staff_role r on r.id = g.role_id join staff_user u on u.id = g.user_id\n                        where u.status = 'active' and g.store_id is null and g.vendor_id is null and $1 = any(r.permissions)) as \"e!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "e!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "864913dc56f58b72b5bab8cd2d50fdbf3205722cc00930d432959e7f0094c335"
+}

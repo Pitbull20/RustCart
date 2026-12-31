@@ -1,0 +1,12 @@
+*
+!admin-ui
+admin-ui/node_modules
+admin-ui/dist
+!crates
+!wit
+!.sqlx
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!sdk
+!modules

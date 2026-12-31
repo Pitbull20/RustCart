@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update event_delivery set status = 'dead', finished_at = now(), last_error = coalesce(last_error, 'the worker disappeared')\n         where status = 'pending' and attempts >= $1 and next_attempt_at < now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4b81860b0e63f6912c0c165a9f4ed097237c89bd8661bef4cb4f9e804d422e54"
+}

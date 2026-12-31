@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update staff_user set totp_secret = $2 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3669ab568a2f3f767ba735654b4028a35ca42b3d42be1e1a3f7635396e7586e8"
+}

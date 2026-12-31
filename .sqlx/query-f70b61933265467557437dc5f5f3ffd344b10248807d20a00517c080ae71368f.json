@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update module_kv set value = $4 where module_id = $1 and store_id is not distinct from $2 and key = $3 and value = $5\n                     and (expires_at is null or expires_at > now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Text",
+        "Bytea",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f70b61933265467557437dc5f5f3ffd344b10248807d20a00517c080ae71368f"
+}

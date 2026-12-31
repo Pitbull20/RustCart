@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["currency", "zones"],
+  "properties": {
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$", "title": "Currency", "x-title": { "uk": "Валюта" } },
+    "zones": {
+      "type": "array",
+      "title": "Zones", "x-title": { "uk": "Зони" },
+      "items": {
+        "type": "object",
+        "required": ["countries", "price_minor", "min_days", "max_days"],
+        "properties": {
+          "countries": { "type": "array", "items": { "type": "string", "pattern": "^[A-Z]{2}$" }, "title": "Countries", "x-title": { "uk": "Країни" } },
+          "price_minor": { "type": "integer", "minimum": 0, "title": "Price, minor units", "x-title": { "uk": "Ціна, копійки" } },
+          "min_days": { "type": "integer", "minimum": 0, "maximum": 365, "title": "Days, from", "x-title": { "uk": "Днів, від" } },
+          "max_days": { "type": "integer", "minimum": 0, "maximum": 365, "title": "Days, to", "x-title": { "uk": "Днів, до" } },
+          "free_from_minor": { "type": "integer", "minimum": 0, "title": "Free from, minor units", "x-title": { "uk": "Безкоштовно від, копійки" } }
+        }
+      }
+    }
+  }
+}

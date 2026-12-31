@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update auth_throttle t set failures = c.n, updated_at = $3::timestamptz,\n                blocked_until = case when c.n >= c.free then $3::timestamptz + least(3600, 30 * 2 ^ least(c.n - c.free, 10)) * interval '1 second' end\n         from (select l.key, l.free, case when a.updated_at < $3::timestamptz - interval '1 day' then 1 else a.failures + 1 end as n\n               from unnest($1::text[], $2::int[]) l(key, free) join auth_throttle a on a.key = l.key) c\n         where t.key = c.key",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int4Array",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9b3956092bd51f9df928e587d42f45d152c2a1dcf30c3d78c3c1c8b2ee9b4207"
+}

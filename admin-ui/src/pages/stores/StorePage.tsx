@@ -1,0 +1,138 @@
+import { useQuery } from "@tanstack/react-query";
+import { ArrowUpToLine, Plus, X } from "lucide-react";
+import * as api from "../../api/client.gen";
+import { Cancelled } from "../../api/http";
+import { storesQuery } from "../../api/queries";
+import { useCanSomewhere } from "../../app/access";
+import type { PageProps } from "../../app/sections";
+import { useI18n } from "../../i18n";
+import { useForm } from "../../lib/form";
+import { changed } from "../../lib/same";
+import { Facts, Tag } from "../../ui/Bits";
+import { Button, IconButton } from "../../ui/Button";
+import { ask } from "../../ui/Dialog";
+import { FieldError, SelectField, TextField } from "../../ui/Field";
+import { Card, Form, Loaded, NotFound, PageHeader } from "../../ui/Page";
+import { toast } from "../../ui/Toasts";
+import { HistoryLink } from "../audit/HistoryLink";
+import { StoreStatus } from "./StoreList";
+import css from "./StorePage.module.css";
+import { TimezoneField } from "./TimezoneField";
+
+const STATUSES = ["draft", "live", "maintenance", "closed"] as const;
+
+export default function StorePage({ params }: PageProps) {
+  const { t } = useI18n();
+  const stores = useQuery(storesQuery);
+  return (
+    <Loaded query={stores}>
+      {(list) => {
+        const store = list.find((s) => s.id === params.id);
+        if (!store) return <NotFound />;
+        return (
+          <>
+            <PageHeader title={store.name} back={{ to: "/stores", label: t.shop.stores.title }}>
+              <StoreStatus status={store.status} />
+              <HistoryLink kind="store" id={store.id} />
+            </PageHeader>
+            <StoreForm store={store} />
+          </>
+        );
+      }}
+    </Loaded>
+  );
+}
+
+function StoreForm({ store }: { store: api.StoreView }) {
+  const { t, f } = useI18n();
+  const editable = useCanSomewhere("store.write");
+  const { name, status, timezone, domains } = store;
+  const form = useForm({
+    initial: { name, status, timezone, domains },
+    required: ["name"],
+    async submit(v, base) {
+      const closing = base.status === "live" && v.status !== "live";
+      const question = {
+        title: t.shop.stores.closeTitle(base.name),
+        text: t.shop.stores.closeText,
+        action: t.shop.stores.closeAction,
+      };
+      if (closing && !(await ask({ ...question, danger: true }))) throw new Cancelled();
+      await api.updateStore({ id: store.id, body: changed({ ...v, domains: v.domains.filter((d) => d.trim()) }, base) });
+    },
+    done: () => toast({ kind: "ok", text: t.shop.stores.saved }),
+  });
+  return (
+    <div className="stack">
+      <Card>
+        <fieldset disabled={!editable}>
+          <Form form={form} action={t.common.save}>
+            <TextField label={t.shop.stores.name} hint={t.shop.stores.nameHint} autoComplete="off" {...form.field("name")} />
+            <SelectField
+              label={t.shop.stores.status}
+              hint={t.shop.stores.statusAbout[form.values.status]}
+              {...form.field("status")}
+            >
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {t.shop.stores.statuses[s]}
+                </option>
+              ))}
+            </SelectField>
+            <TimezoneField {...form.field("timezone")} />
+            <Domains {...form.field("domains")} />
+          </Form>
+        </fieldset>
+      </Card>
+      <Card>
+        <div className="stack">
+          <Facts
+            rows={[
+              [t.shop.stores.code, <Tag key="code">{store.code}</Tag>],
+              [t.shop.stores.language, f.language(store.default_locale)],
+              [t.shop.stores.currency, `${store.default_currency} — ${f.currency(store.default_currency)}`],
+            ]}
+          />
+          <p className="small soft">{t.shop.stores.fixedHint}</p>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function Domains({ value, onChange, error }: { value: string[]; onChange: (v: string[]) => void; error?: string }) {
+  const { t } = useI18n();
+  return (
+    <fieldset className="stack">
+      <legend className="strong">{t.shop.stores.domains}</legend>
+      <p className="small soft">{t.shop.stores.domainsHint}</p>
+      {value.map((d, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the lines have no identity besides their place
+        <div key={i} className={css.domain}>
+          <TextField
+            label={t.shop.stores.domain(i)}
+            value={d}
+            inputMode="url"
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(v) => onChange(value.map((x, j) => (j === i ? v : x)))}
+          />
+          <IconButton label={t.shop.stores.removeDomain(d)} icon={X} onClick={() => onChange(value.filter((_, j) => j !== i))} />
+          {i > 0 && (
+            <IconButton
+              label={t.shop.stores.makeMain}
+              icon={ArrowUpToLine}
+              onClick={() => onChange([d, ...value.filter((_, j) => j !== i)])}
+            />
+          )}
+        </div>
+      ))}
+      <FieldError>{error}</FieldError>
+      <div>
+        <Button icon={Plus} onClick={() => onChange([...value, ""])}>
+          {t.shop.stores.addDomain}
+        </Button>
+      </div>
+    </fieldset>
+  );
+}

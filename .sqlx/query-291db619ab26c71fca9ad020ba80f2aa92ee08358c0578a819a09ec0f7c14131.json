@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select totp_secret is not null as \"t!\" from staff_user where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "t!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "291db619ab26c71fca9ad020ba80f2aa92ee08358c0578a819a09ec0f7c14131"
+}

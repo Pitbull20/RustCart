@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update job j set status = c.status, finished_at = case when c.status <> 'queued' then now() end,\n            run_at = now() + $5 * interval '1 second', last_error = left($4, 2000), locked_by = null, locked_until = null\n         from (select id, case when $3 or attempts >= max_attempts then 'dead'\n                               when exists (select from job q where q.kind = w.kind and q.unique_key = w.unique_key and q.status = 'queued') then 'done'\n                               else 'queued' end as status\n               from job w where id = $1) c\n         where j.id = c.id and j.attempts = $2 and j.status = 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Bool",
+        "Text",
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1796bab387512aa03ad4f1e3eeb6f16e6874f092db088918fbffe6a26eb3472f"
+}

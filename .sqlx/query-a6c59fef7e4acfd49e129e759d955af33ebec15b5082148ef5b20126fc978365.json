@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from auth_token where token_hash = $1 and expires_at > $2 returning kind, user_id, issued_by",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "auth_token",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "auth_token",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "issued_by",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "auth_token",
+            "name": "issued_by"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "a6c59fef7e4acfd49e129e759d955af33ebec15b5082148ef5b20126fc978365"
+}

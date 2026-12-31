@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into auth_throttle (key, updated_at) values ($1, $2) on conflict (key) do update set updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b1f53c065196d6429dc2febf5d5ff24e88c573ffd352dd39528d802eab068250"
+}

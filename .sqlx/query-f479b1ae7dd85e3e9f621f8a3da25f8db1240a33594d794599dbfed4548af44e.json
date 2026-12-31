@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into schedule (id, kind, module_id, cron, timezone, next_run_at) values ($1, $2, $3, $4, $5, $6)\n         on conflict (kind, module_id) do update set cron = excluded.cron, timezone = excluded.timezone, next_run_at = excluded.next_run_at, enabled = true\n         where (schedule.cron, schedule.timezone) is distinct from (excluded.cron, excluded.timezone)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f479b1ae7dd85e3e9f621f8a3da25f8db1240a33594d794599dbfed4548af44e"
+}

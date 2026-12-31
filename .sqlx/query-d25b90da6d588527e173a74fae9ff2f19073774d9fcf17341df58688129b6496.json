@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into staff_role (id, name, permissions) values ($1, $2, $3)\n             on conflict (id) do update set name = excluded.name, permissions = excluded.permissions",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d25b90da6d588527e173a74fae9ff2f19073774d9fcf17341df58688129b6496"
+}

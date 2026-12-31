@@ -1,0 +1,7 @@
+id = "acme.flat-rate"
+version = "0.1.0"
+api = "0.2"
+name = { en = "Flat rate", uk = "Фіксована ціна" }
+
+[provides]
+shipping-rates = { on_error = "skip" }

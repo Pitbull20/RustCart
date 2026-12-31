@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from event_outbox e where dispatched_at < $1 and not exists (select from event_delivery d where d.event_id = e.id and d.status <> 'done')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ed493a3696659e6b12277b6b287cfcb8f0a0b16b51611b8588a7629d7757765c"
+}

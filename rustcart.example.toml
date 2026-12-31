@@ -1,0 +1,23 @@
+# Everything else is configured in the admin UI. Any value may come from the environment instead:
+# RUSTCART__DATABASE__HOST=db
+
+# Where people open the admin UI.
+public_url = "https://shop.example.com/"
+listen = "0.0.0.0:8080"
+# Files, the master key, backups, compiled modules.
+data_dir = "/var/lib/rustcart"
+# Addresses or networks of proxies whose X-Forwarded-For may be believed. Without the proxy here all
+# visitors look like one address, and wrong passwords of one of them block everybody.
+trusted_proxies = ["127.0.0.1"]
+
+[database]
+host = "127.0.0.1"
+name = "rustcart"
+user = "rustcart"
+password_file = "/etc/rustcart/db_password"
+
+[storage]
+kind = "local"
+# kind = "s3"
+# bucket = "my-shop"
+# region = "eu-central-1"

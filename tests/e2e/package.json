@@ -1,0 +1,14 @@
+{
+  "name": "rustcart-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test --project=shop",
+    "screens": "playwright test --project=screens"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "fflate": "0.8.4"
+  }
+}

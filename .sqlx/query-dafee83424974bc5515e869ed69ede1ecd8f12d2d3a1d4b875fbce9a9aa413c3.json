@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into module_hook (module_id, capability, failure_policy) values ($1, $2, $3) on conflict do nothing",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dafee83424974bc5515e869ed69ede1ecd8f12d2d3a1d4b875fbce9a9aa413c3"
+}

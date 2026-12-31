@@ -1,0 +1,48 @@
+package rustcart:module@0.2.0;
+
+/// Everything the host gives. A separate world, because the SDK assembles a module from parts:
+/// imports are connected once, and every capability adds its own export.
+world host {
+  import log;
+  import i18n;
+  import settings;
+  import access;
+  import http-client;
+  import kv;
+  import db;
+  import catalog;
+  import orders;
+  import shipments;
+  import background;
+}
+
+/// The basis of every module: all abilities of the host and the life cycle.
+world base {
+  include host;
+  export lifecycle;
+}
+
+/// All capabilities at once. Real modules export only some of them: the host looks up every
+/// interface separately. Used for generating bindings and checking the contract.
+world everything {
+  include base;
+  export shipping-rates;
+  export shipping-suggest;
+  export shipping-labels;
+  export shipping-tracking;
+  export payment-checkout;
+  export payment-operations;
+  export payment-webhooks;
+  export tax-provider;
+  export price-adjuster;
+  export checkout-guard;
+  export event-handler;
+  export scheduled-task;
+  export data-feed;
+  export rates-source;
+  export http-handler;
+  export storefront-block;
+  export admin-source;
+  export notification-channel;
+  export human-check;
+}

@@ -1,0 +1,97 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id, key_hash, permissions, store_id, vendor_id, last_used_at, ip_allow = '{}' or $3 <<= any(ip_allow) as \"from_allowed_ip\"\n         from api_client where key_prefix = $1 and revoked_at is null and (expires_at is null or expires_at > $2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "api_client",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "key_hash",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "api_client",
+            "name": "key_hash"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "permissions",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "api_client",
+            "name": "permissions"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "store_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "api_client",
+            "name": "store_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "vendor_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "api_client",
+            "name": "vendor_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "last_used_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "api_client",
+            "name": "last_used_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "from_allowed_ip",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Inet"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "e9a640588d08601164edf0bf2301ab59bd36cb5596c163da537685fe52221153"
+}

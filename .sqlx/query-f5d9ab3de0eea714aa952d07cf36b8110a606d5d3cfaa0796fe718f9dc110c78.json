@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from auth_token where kind = $1 and user_id is not distinct from $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f5d9ab3de0eea714aa952d07cf36b8110a606d5d3cfaa0796fe718f9dc110c78"
+}

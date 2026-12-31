@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into event_outbox (id, kind, aggregate_kind, aggregate_id, sequence, store_id, payload, occurred_at)\n             values ($1, $2, $3, $4, $5, $6, $7, $8)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid",
+        "Int8",
+        "Uuid",
+        "Jsonb",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dfbb2b5e800313d9dff3c02ec0ed5b1d58d21d01ac291ea40b75a8384437b3f6"
+}

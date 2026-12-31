@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update auth_throttle set failures = greatest(failures - 1, 0), blocked_until = case when failures > $2 then blocked_until end\n                 where key = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d464c926d023cfa0a688c834dbd75c02547a028b1201bafb8f6916c6b2335941"
+}

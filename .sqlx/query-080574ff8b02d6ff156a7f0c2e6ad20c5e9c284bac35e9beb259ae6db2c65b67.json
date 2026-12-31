@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with batch as (\n                select id, kind, aggregate_id, sequence, store_id from event_outbox\n                where dispatched_at is null order by id limit 200 for update skip locked\n            ), wanted as (\n                select b.id, s.name, b.aggregate_id, b.sequence\n                from batch b join unnest($1::text[], $2::text[]) s(name, kind) on s.kind = b.kind\n                union\n                select b.id, 'module:' || h.module_id, b.aggregate_id, b.sequence\n                from batch b\n                join module_hook h on h.capability = 'event-handler:' || b.kind and h.enabled\n                     and (h.store_id is null or h.store_id = b.store_id)\n                join module m on m.id = h.module_id and m.state in ('active', 'degraded')\n            ), copied as (\n                insert into event_delivery (event_id, subscriber, aggregate_id, sequence) select * from wanted\n            )\n            update event_outbox o set dispatched_at = now() from batch b where o.id = b.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "080574ff8b02d6ff156a7f0c2e6ad20c5e9c284bac35e9beb259ae6db2c65b67"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update session set mfa_passed = true where token_hash = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cc01ed8394d8c818cfaa8c4182b0a4683fcd2e1ce56e525cc8e6af7cd33876e9"
+}

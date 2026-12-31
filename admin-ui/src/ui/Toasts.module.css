@@ -1,0 +1,44 @@
+.region {
+  position: fixed;
+  inset: auto 1rem 1rem auto;
+  z-index: 10;
+  display: grid;
+  gap: 0.5rem;
+  width: min(24rem, calc(100vw - 2rem));
+}
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.875rem;
+  border-radius: var(--radius);
+  background: var(--plate);
+  color: var(--plate-text);
+  box-shadow: var(--shadow-high);
+  animation: rise 0.18s ease-out;
+}
+.toast > svg {
+  margin-top: 0.5rem;
+}
+.toast p {
+  flex: 1;
+  padding: 0.375rem 0;
+}
+.ok > svg {
+  color: #6fcf9b;
+}
+.error > svg {
+  color: #ff8ea6;
+}
+.toast button {
+  color: inherit;
+}
+.toast button:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}

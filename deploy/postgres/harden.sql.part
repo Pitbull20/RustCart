@@ -1,0 +1,21 @@
+-- Protects the database from modules. Function privileges are stored separately in each database,
+-- so this runs in template1 before the working database is created.
+revoke all on schema public from public;
+revoke usage on language plpgsql, sql from public;
+grant usage on language plpgsql, sql to rustcart;
+do $$
+declare f regprocedure;
+begin
+  for f in
+    select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'pg_catalog' and (
+      p.proname in ('set_config', 'pg_notify', 'pg_logical_emit_message')
+      or p.proname ~ '^(pg_sleep|lo_|lowrite|loread)'
+      or p.proname ~ 'advisory')
+  loop
+    execute format('revoke execute on function %s from public', f);
+    execute format('grant execute on function %s to rustcart', f);
+  end loop;
+  -- pg_restore needs this one, and tables of a module are restored by the module's own user.
+  grant execute on function pg_catalog.set_config(text, text, boolean) to rustcart with grant option;
+end $$;

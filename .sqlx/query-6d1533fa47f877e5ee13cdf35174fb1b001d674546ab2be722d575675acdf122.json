@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update event_delivery set status = case when $4 then 'dead' else 'pending' end, last_error = left($5, 2000),\n                        next_attempt_at = now() + $6 * interval '1 second', finished_at = case when $4 then now() end\n                 where event_id = $1 and subscriber = $2 and status = 'pending' and attempts = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int4",
+        "Bool",
+        "Text",
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6d1533fa47f877e5ee13cdf35174fb1b001d674546ab2be722d575675acdf122"
+}

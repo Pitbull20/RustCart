@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from session where subject_kind = 'staff' and subject_id = $1 and token_hash is distinct from $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5b305dc63570b6fd3a61c6a008a7fd07efb742dc719d278afb0947a089ff8243"
+}

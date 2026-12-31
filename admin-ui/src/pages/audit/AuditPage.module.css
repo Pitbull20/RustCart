@@ -1,0 +1,58 @@
+.day {
+  padding: 0.5rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--sunken);
+  color: var(--text-soft);
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+.day:first-child {
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.record {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0.125rem 1rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+.record > time {
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+.diff {
+  margin-top: 0.375rem;
+  font-size: 0.875rem;
+}
+.diff summary {
+  width: fit-content;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+.diff ul {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.375rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--line);
+}
+.from {
+  color: var(--bad);
+}
+.to {
+  color: var(--good);
+}
+.more {
+  display: flex;
+  justify-content: center;
+  padding: 1rem;
+}
+@media (max-width: 30rem) {
+  .day {
+    padding-inline: 1rem;
+  }
+  .record {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 1rem;
+  }
+}

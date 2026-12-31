@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update staff_user set totp_secret = null, totp_last_step = null, recovery_codes = '{}' where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ee3f6803a2a0d81354673207c632a1f2edc7e395b807fa354bba781bb3e5a912"
+}

@@ -1,0 +1,55 @@
+[package]
+name = "rc-modules"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Fake network for tests and measurements.
+testing = []
+
+[dependencies]
+rc-app.workspace = true
+rc-db.workspace = true
+rc-infra.workspace = true
+bytes.workspace = true
+jiff.workspace = true
+ed25519-dalek = "3"
+fluent-bundle = "0.16"
+futures.workspace = true
+hex.workspace = true
+jsonschema = { version = "0.68", default-features = false }
+libc = "0.2"
+rand.workspace = true
+reqwest.workspace = true
+rust_decimal = { workspace = true, features = ["db-tokio-postgres"] }
+semver = "1"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util = "0.7"
+tokio-postgres = { version = "0.7.19", features = ["with-serde_json-1", "with-uuid-1", "with-jiff-1"] }
+toml.workspace = true
+tracing.workspace = true
+unic-langid = "0.9"
+url = "2"
+utoipa = { version = "6", features = ["uuid"] }
+uuid.workspace = true
+wasmtime = { version = "48.0.12", default-features = false, features = ["runtime", "std", "cranelift", "component-model", "async", "pooling-allocator", "parallel-compilation"] }
+wasmtime-wasi = { version = "48.0.12", default-features = false, features = ["p2"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+rc-modules = { path = ".", features = ["testing"] }
+axum.workspace = true
+hdrhistogram = { version = "7.6", default-features = false }
+rc-app = { workspace = true, features = ["testing"] }
+tempfile = "3"
+
+[lints]
+workspace = true

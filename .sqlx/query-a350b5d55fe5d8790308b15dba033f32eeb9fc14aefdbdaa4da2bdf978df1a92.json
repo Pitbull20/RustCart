@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select count(*) as \"n!\", coalesce(extract(epoch from now() - min(run_at)), 0)::bigint as \"age!\" from job j where status = 'queued' and run_at <= now()\n               and (kind <> 'module.task' or exists (select from module m where m.id = j.payload->>'module' and m.state in ('active', 'degraded')))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "age!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "a350b5d55fe5d8790308b15dba033f32eeb9fc14aefdbdaa4da2bdf978df1a92"
+}

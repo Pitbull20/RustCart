@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select permissions from staff_role where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "permissions",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "staff_role",
+            "name": "permissions"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a4723f751b7e608d89043c4757d1c8e684c7f519cc3df54404009283755bc539"
+}

@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select value from module_kv where module_id = $1 and store_id is not distinct from $2 and key = $3 and (expires_at is null or expires_at > now())",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "value",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "module_kv",
+            "name": "value"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "6d5874c1917d93913ab14fa31150293513d998f16f5bea4ca2c1623a9a510470"
+}

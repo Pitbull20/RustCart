@@ -1,0 +1,39 @@
+[package]
+name = "rc-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+testing = ["rc-db/testing"]
+
+[dependencies]
+rc-db.workspace = true
+rc-infra.workspace = true
+rc-kernel.workspace = true
+base64 = "0.22"
+bytes.workspace = true
+jiff.workspace = true
+croner = { version = "5", default-features = false, features = ["jiff"] }
+futures.workspace = true
+hex.workspace = true
+infer = "0.22"
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util = "0.7"
+tracing.workspace = true
+utoipa = { version = "6", features = ["uuid"] }
+uuid.workspace = true
+
+[dev-dependencies]
+rc-app = { path = ".", features = ["testing"] }
+
+[lints]
+workspace = true

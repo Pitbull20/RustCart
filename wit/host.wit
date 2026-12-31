@@ -1,0 +1,175 @@
+package rustcart:module@0.2.0;
+
+// What the host gives to a module. Everything except log, i18n, settings and access needs a permission
+// in module.toml. Without it the call returns an error instead of crashing the module.
+
+interface log {
+  enum level { debug, info, warn, error }
+  write: func(level: level, message: string, fields: list<tuple<string, string>>);
+}
+
+interface i18n {
+  /// A message from locales/*.ftl of the module. Returns the key if there is no such message.
+  text: func(locale: string, key: string, args: list<tuple<string, string>>) -> string;
+  format-money: func(locale: string, minor: s64, currency: string) -> string;
+}
+
+interface settings {
+  /// Settings of the module, already checked against settings.schema.json.
+  /// A vendor's value overrides the store's, the store's overrides the common one.
+  get: func(store-id: string, vendor-id: option<string>) -> string;
+  /// A decrypted secret. Reading is recorded in the audit log.
+  secret: func(store-id: string, vendor-id: option<string>, key: string) -> option<string>;
+}
+
+/// Who is behind the call. When a module is called from the admin UI, the host itself limits
+/// catalog, orders and shipments to what both the module and this person may see.
+interface access {
+  /// JSON: kind and id. none means a background call.
+  actor: func() -> option<string>;
+  allows: func(permission: string, store-id: option<string>, vendor-id: option<string>) -> bool;
+}
+
+interface http-client {
+  record request {
+    method: string,
+    url: string,
+    headers: list<tuple<string, string>>,
+    body: option<list<u8>>,
+    timeout-ms: u32,
+  }
+  record response {
+    status: u16,
+    headers: list<tuple<string, string>>,
+    body: list<u8>,
+  }
+  variant http-error {
+    /// The domain is not in the module's permissions, or the address is internal.
+    denied(string),
+    timeout,
+    network(string),
+    too-large,
+  }
+  /// https only, and only to domains from permissions.net. Redirects are returned, not followed.
+  send: func(req: request) -> result<response, http-error>;
+}
+
+interface kv {
+  get: func(store-id: option<string>, key: string) -> option<list<u8>>;
+  set: func(store-id: option<string>, key: string, value: list<u8>, ttl-seconds: option<u32>) -> result<_, string>;
+  /// Atomic: succeeds only if the current value equals expected.
+  compare-and-set: func(store-id: option<string>, key: string, expected: option<list<u8>>, value: list<u8>) -> result<bool, string>;
+  delete: func(store-id: option<string>, key: string);
+}
+
+/// The module's own PostgreSQL schema. Tables of the core are not visible from here.
+/// At run time only select, insert, update, delete, merge, with and values are accepted;
+/// tables are created by migrations/*.sql of the package.
+interface db {
+  variant sql-value {
+    null,
+    boolean(bool),
+    integer(s64),
+    decimal(string),
+    text(string),
+    bytes(list<u8>),
+    json(string),
+    timestamp(string),
+    uuid(string),
+  }
+  record rows {
+    columns: list<string>,
+    rows: list<list<sql-value>>,
+  }
+  variant db-error {
+    denied,
+    unique-violation(string),
+    constraint(string),
+    timeout,
+    other(string),
+  }
+  query: func(sql: string, params: list<sql-value>) -> result<rows, db-error>;
+  /// All statements in one transaction; returns the number of changed rows for each.
+  execute: func(statements: list<tuple<string, list<sql-value>>>) -> result<list<u64>, db-error>;
+}
+
+interface catalog {
+  variant access-error { denied, not-found }
+
+  resource product {
+    id: func() -> string;
+    kind: func() -> string;
+    vendor-id: func() -> string;
+    name: func(locale: string) -> string;
+    url: func(locale: string) -> option<string>;
+    category-ids: func() -> list<string>;
+    variants: func() -> list<variant-item>;
+    metafield: func(key: string) -> option<string>;
+  }
+  resource variant-item {
+    id: func() -> string;
+    sku: func() -> string;
+    code: func(kind: string) -> option<string>;
+    available: func() -> string;
+    /// Price for the current context in minor units; none if prices are hidden.
+    price: func(currency: string) -> option<s64>;
+  }
+  get-products: func(ids: list<string>) -> result<list<product>, access-error>;
+  record page { items: list<product>, next-cursor: option<string> }
+  /// filter is JSON of the ProductFilter schema from the Admin API.
+  list-products: func(filter: string, cursor: option<string>, limit: u32) -> result<page, access-error>;
+  set-metafield: func(owner-kind: string, owner-id: string, key: string, value: option<string>) -> result<_, access-error>;
+}
+
+interface orders {
+  variant access-error { denied, not-found, conflict(string) }
+
+  resource order {
+    id: func() -> string;
+    number: func() -> string;
+    state: func() -> string;
+    payment-status: func() -> string;
+    currency: func() -> string;
+    total-minor: func() -> s64;
+    /// The whole order by the OrderV1 schema.
+    /// Personal fields are empty without the customers.pii permission.
+    document: func() -> string;
+  }
+  get: func(id: string) -> result<order, access-error>;
+  add-event: func(order-id: string, message: string, customer-visible: bool) -> result<_, access-error>;
+}
+
+interface shipments {
+  use types.{address, parcel-line, money};
+  variant access-error { denied, not-found, conflict(string) }
+
+  resource shipment {
+    id: func() -> string;
+    order-id: func() -> string;
+    vendor-id: func() -> string;
+    state: func() -> string;
+    origin: func() -> option<address>;
+    /// none without the customers.pii permission.
+    destination: func() -> option<address>;
+    lines: func() -> list<parcel-line>;
+    /// The rate code and the fields chosen by the customer (branch, parcel locker).
+    rate-code: func() -> string;
+    rate-values: func() -> string;
+    /// How much the recipient pays on delivery.
+    cash-on-delivery: func() -> option<money>;
+    tracking-no: func() -> option<string>;
+  }
+  get: func(id: string) -> result<shipment, access-error>;
+  set-tracking: func(id: string, tracking-no: string, url: option<string>) -> result<_, access-error>;
+  set-state: func(id: string, state: string, note: string) -> result<_, access-error>;
+}
+
+interface background {
+  /// Queues a task for the module's own scheduled-task export. While a task with the same
+  /// unique-key is waiting, another one is not added.
+  enqueue: func(task: string, payload: string, delay-seconds: u32, unique-key: option<string>) -> result<_, string>;
+  /// An event named "<module id>/<kind>". Other modules may subscribe to it.
+  publish: func(kind: string, payload: string) -> result<_, string>;
+  /// Drops cached pages marked with this tag of the module.
+  invalidate: func(tag: string);
+}

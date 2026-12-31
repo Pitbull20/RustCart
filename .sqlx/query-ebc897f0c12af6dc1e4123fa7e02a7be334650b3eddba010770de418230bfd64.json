@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update staff_user set name = $2 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ebc897f0c12af6dc1e4123fa7e02a7be334650b3eddba010770de418230bfd64"
+}

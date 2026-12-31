@@ -1,0 +1,305 @@
+package rustcart:module@0.2.0;
+
+// What a module can do. A module exports one or more of these interfaces and lists them
+// in [provides] of module.toml.
+//
+// After 1.0 these interfaces are FROZEN COMPLETELY, even for adding functions: the host looks up every
+// function of an interface, so an old module without the new one would not load. A new ability is
+// a new interface. That is why they are small.
+
+interface lifecycle {
+  use types.{module-error};
+  /// After installing and after every update. May be called again, so it must be idempotent.
+  setup: func(previous-version: option<string>) -> result<_, module-error>;
+  /// Checks the settings and the outside service; the owner reads the text.
+  health: func(store-id: string) -> result<string, module-error>;
+}
+
+// ---------- Shipping ----------
+
+interface shipping-rates {
+  use types.{call-context, address, parcel-line, money, json, module-error};
+
+  record rate-request {
+    origin: option<address>,
+    destination: address,
+    lines: list<parcel-line>,
+    subtotal: money,
+  }
+  record rate {
+    code: string,
+    title: string,
+    price: money,
+    /// Whether price contains tax. The tax itself is calculated by the core.
+    includes-tax: bool,
+    eta-days: option<tuple<u16, u16>>,
+    /// JSON Schema of additional fields to fill in (branch, parcel locker).
+    input-schema: option<json>,
+  }
+  /// An empty list means "we do not deliver there".
+  rates: func(ctx: call-context, req: rate-request) -> result<list<rate>, module-error>;
+  /// Checks the chosen rate and the fields before the order is placed.
+  validate: func(ctx: call-context, rate-code: string, req: rate-request, values: json) -> result<_, module-error>;
+}
+
+/// Hints for fields of input-schema: finding a city, a branch.
+interface shipping-suggest {
+  use types.{call-context, json, module-error};
+  /// Returns a JSON array of {"value", "label"}.
+  suggest: func(ctx: call-context, field: string, query: string, values: json) -> result<json, module-error>;
+}
+
+interface shipping-labels {
+  use types.{call-context, id, module-error};
+  record label {
+    tracking-no: string,
+    tracking-url: option<string>,
+    mime: string,
+    document: list<u8>,
+  }
+  /// Address, lines and cash on delivery come from host.shipments.
+  /// A repeated call with the same key must return the same label.
+  create: func(ctx: call-context, shipment-id: id, idempotency-key: string) -> result<label, module-error>;
+  cancel: func(ctx: call-context, tracking-no: string) -> result<_, module-error>;
+}
+
+interface shipping-tracking {
+  use types.{call-context, timestamp, module-error};
+  record tracking { state: string, note: string, at: timestamp }
+  track: func(ctx: call-context, tracking-no: string) -> result<list<tracking>, module-error>;
+}
+
+// ---------- Payment ----------
+
+interface payment-types {
+  use types.{money, id, json, timestamp};
+
+  enum operation-kind { authorize, capture, refund, void, chargeback, chargeback-reversal }
+  enum operation-state { pending, succeeded, failed }
+  /// One operation at the provider. Totals are calculated by the core, so an outdated message
+  /// cannot erase a newer one.
+  record operation {
+    kind: operation-kind,
+    state: operation-state,
+    amount: money,
+    /// Id of this very operation at the provider.
+    provider-ref: string,
+    /// Our key, if the core has started the operation.
+    idempotency-key: option<string>,
+    occurred-at: timestamp,
+    note: string,
+  }
+  record report {
+    payment-id: id,
+    provider-ref: option<string>,
+    operations: list<operation>,
+    /// Token and description of the card, if it was saved.
+    saved-method: option<tuple<string, json>>,
+  }
+}
+
+interface payment-checkout {
+  use types.{call-context, money, id, json, module-error};
+  use payment-types.{report};
+
+  flags features { redirect, embedded, manual-capture, partial-refund, saved-methods, split }
+  record method { code: string, title: string, icon: option<string>, features: features }
+
+  enum intent {
+    /// An ordinary payment.
+    charge,
+    /// Pay and save the card (first payment of a subscription).
+    charge-and-save,
+    /// Only save the card, the amount is zero (trial period).
+    save,
+    /// Charge a saved card without the customer.
+    off-session,
+  }
+  /// The vendor's share, if the provider can split payments.
+  record recipient { vendor-id: id, account: string, amount: money }
+  record start-request {
+    payment-id: id,
+    order-id: id,
+    method: string,
+    amount: money,
+    intent: intent,
+    saved-token: option<string>,
+    recipients: list<recipient>,
+    return-url: string,
+    webhook-url: string,
+    idempotency-key: string,
+  }
+  variant next-step {
+    /// Nothing is needed from the customer. Whether the money has come is told by operations.
+    none,
+    redirect(string),
+    /// A form the browser sends to the provider: address and fields.
+    post-form(tuple<string, list<tuple<string, string>>>),
+    /// The provider's widget: key of a script allowed in the manifest and public parameters.
+    widget(tuple<string, json>),
+    /// Instructions for the customer (bank details).
+    instructions(string),
+  }
+  record started { step: next-step, report: report }
+
+  methods: func(ctx: call-context, total: money, country: string) -> result<list<method>, module-error>;
+  start: func(ctx: call-context, req: start-request) -> result<started, module-error>;
+  /// All operations of the payment at the provider. Called when the webhook has not come.
+  fetch: func(ctx: call-context, payment-id: id, provider-ref: option<string>) -> result<report, module-error>;
+}
+
+interface payment-operations {
+  use types.{call-context, money, id, module-error};
+  use payment-types.{report};
+  capture: func(ctx: call-context, payment-id: id, provider-ref: string, amount: money, idempotency-key: string) -> result<report, module-error>;
+  refund: func(ctx: call-context, payment-id: id, provider-ref: string, amount: money, idempotency-key: string) -> result<report, module-error>;
+  void: func(ctx: call-context, payment-id: id, provider-ref: string, idempotency-key: string) -> result<report, module-error>;
+}
+
+interface payment-webhooks {
+  use types.{call-context, module-error};
+  use payment-types.{report};
+  record webhook { headers: list<tuple<string, string>>, query: string, body: list<u8> }
+  /// Checks the signature and extracts the id of the event. No side effects.
+  verify: func(ctx: call-context, hook: webhook) -> result<string, module-error>;
+  handle: func(ctx: call-context, hook: webhook) -> result<list<report>, module-error>;
+}
+
+// ---------- Prices and checkout ----------
+
+interface tax-provider {
+  use types.{call-context, address, money, id, decimal, module-error};
+  record tax-line { line-id: id, tax-code: string, quantity: decimal, net: money }
+  record tax-request {
+    seller: address,
+    ship-to: address,
+    bill-to: address,
+    customer-tax-number: option<string>,
+    lines: list<tax-line>,
+  }
+  record tax { line-id: id, name: string, jurisdiction: string, percent: decimal, amount: money }
+  calculate: func(ctx: call-context, req: tax-request) -> result<list<tax>, module-error>;
+}
+
+/// Changes of prices and fees. The module only proposes; the core applies and sums up.
+interface price-adjuster {
+  use types.{call-context, id, decimal, json, module-error};
+  record price-line { line-id: id, variant-id: id, quantity: decimal, unit-price: decimal, currency: string }
+  variant adjustment {
+    /// A new unit price for the line.
+    unit-price(tuple<id, decimal, string>),
+    /// A discount on the line in minor units, with an explanation.
+    line-discount(tuple<id, s64, string>),
+    /// A discount on the whole order; the core spreads it over the lines.
+    order-discount(tuple<s64, string>),
+    /// A separate fee: code, amount, whether it contains tax, explanation.
+    fee(tuple<string, s64, bool, string>),
+  }
+  /// Called in batches of up to 200 lines (a cart or a catalog page).
+  adjust: func(ctx: call-context, customer: json, lines: list<price-line>) -> result<list<adjustment>, module-error>;
+}
+
+/// Forbids placing an order and explains why: limits, age, fraud.
+interface checkout-guard {
+  use types.{call-context, json, module-error};
+  record objection { code: string, message: string, field: option<string> }
+  /// document is CheckoutV1.
+  check: func(ctx: call-context, document: json) -> result<list<objection>, module-error>;
+}
+
+// ---------- Background ----------
+
+interface event-handler {
+  use types.{call-context, id, json, timestamp, module-error};
+  record event {
+    id: id,
+    kind: string,
+    version: u16,
+    aggregate-id: id,
+    /// Number within the entity. The host delivers in order; a gap means a lost event.
+    sequence: u64,
+    occurred-at: timestamp,
+    payload: json,
+  }
+  /// At least once: a repeated call with the same id must be harmless.
+  handle: func(ctx: call-context, event: event) -> result<_, module-error>;
+}
+
+interface scheduled-task {
+  use types.{json, module-error};
+  run: func(task: string, payload: json) -> result<_, module-error>;
+}
+
+/// Exports in chunks: Google Merchant, YML, sitemap, price list.
+interface data-feed {
+  use types.{call-context, module-error};
+  record chunk { data: list<u8>, next-cursor: option<string> }
+  mime: func(feed: string) -> string;
+  next: func(ctx: call-context, feed: string, cursor: option<string>) -> result<chunk, module-error>;
+}
+
+interface rates-source {
+  use types.{decimal, module-error};
+  fetch: func(base: string, quotes: list<string>) -> result<list<tuple<string, decimal>>, module-error>;
+}
+
+// ---------- Pages ----------
+
+interface http-handler {
+  use types.{call-context};
+  enum audience { storefront, admin, public-api }
+  record request {
+    audience: audience,
+    method: string,
+    path: string,
+    query: string,
+    headers: list<tuple<string, string>>,
+    body: list<u8>,
+    customer-id: option<string>,
+    staff-id: option<string>,
+  }
+  variant body {
+    json(string),
+    /// A template from the package and its data; rendered and escaped by the core.
+    template(tuple<string, string>),
+    file(tuple<string, list<u8>>),
+    redirect(string),
+  }
+  record response { status: u16, headers: list<tuple<string, string>>, body: body }
+  handle: func(ctx: call-context, req: request) -> response;
+}
+
+interface storefront-block {
+  use types.{call-context, json, module-error};
+  record block-output {
+    /// A template from the package; a theme may override it.
+    template: string,
+    data: json,
+    /// How long it may be cached; 0 means never.
+    cache-seconds: u32,
+    cache-tags: list<string>,
+  }
+  /// block is its code from the manifest, page is PageV1.
+  render: func(ctx: call-context, block: string, settings: json, page: json) -> result<block-output, module-error>;
+}
+
+/// Data for admin pages described in the manifest (tables, forms, actions).
+interface admin-source {
+  use types.{call-context, json, module-error};
+  fetch: func(ctx: call-context, source: string, query: json) -> result<json, module-error>;
+  submit: func(ctx: call-context, action: string, payload: json) -> result<json, module-error>;
+}
+
+// ---------- Other ----------
+
+interface notification-channel {
+  use types.{call-context, module-error};
+  record message { to: string, subject: string, text: string, html: option<string>, idempotency-key: string }
+  send: func(ctx: call-context, message: message) -> result<_, module-error>;
+}
+
+interface human-check {
+  use types.{call-context, json, module-error};
+  widget: func(ctx: call-context) -> result<json, module-error>;
+  verify: func(ctx: call-context, token: string, ip: string) -> result<bool, module-error>;
+}

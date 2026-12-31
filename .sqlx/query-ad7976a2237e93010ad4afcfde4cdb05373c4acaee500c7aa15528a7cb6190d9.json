@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update event_delivery set status = 'done', finished_at = now(), last_error = null\n                     where event_id = $1 and subscriber = $2 and status = 'pending' and attempts = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ad7976a2237e93010ad4afcfde4cdb05373c4acaee500c7aa15528a7cb6190d9"
+}

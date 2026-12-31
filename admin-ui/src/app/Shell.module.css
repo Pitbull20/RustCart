@@ -1,0 +1,248 @@
+.layout {
+  display: grid;
+  grid-template-columns: 15.5rem minmax(0, 1fr);
+  min-height: 100dvh;
+}
+.side {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+}
+.plate {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--plate);
+  color: var(--plate-text);
+}
+.plate :focus-visible {
+  outline-color: #f2895a;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.125rem 0.75rem;
+}
+.brand a {
+  color: inherit;
+  text-decoration: none;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0.875rem 0.5rem;
+  padding: 0.4375rem 0.625rem;
+  border: 1px solid #5d707d;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--plate-soft);
+  cursor: pointer;
+}
+.search:hover {
+  border-color: var(--plate-text);
+  color: var(--plate-text);
+}
+.search kbd {
+  margin-left: auto;
+  font-size: 0.75rem;
+}
+.nav {
+  display: grid;
+  gap: 1rem;
+  padding: 0.625rem 0;
+}
+.nav h2 {
+  padding: 0 1.125rem 0.25rem;
+  color: var(--plate-soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.nav a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6875rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 1.125rem;
+  color: var(--plate-text);
+  font-weight: 500;
+  text-decoration: none;
+}
+.nav a svg {
+  color: var(--plate-soft);
+}
+.nav a:hover {
+  background: var(--plate-active);
+}
+.nav a:focus-visible,
+.foot :focus-visible {
+  outline-offset: -2px;
+}
+.nav a[aria-current] {
+  background: var(--plate-active);
+  color: #ffffff;
+}
+.nav a[aria-current] svg {
+  color: #f2895a;
+}
+.nav a[aria-current]::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: #e2662f;
+  content: "";
+}
+.foot {
+  display: grid;
+  gap: 0.375rem;
+  margin-top: auto;
+  padding: 0.75rem 0.875rem 0.875rem;
+  border-top: 1px solid var(--plate-line);
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.375rem 0.25rem;
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+}
+.person:hover,
+.person[aria-current] {
+  background: var(--plate-active);
+}
+.person svg {
+  color: var(--plate-soft);
+}
+.person > span {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+.person > span > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.person small {
+  color: var(--plate-soft);
+  font-size: 0.8125rem;
+}
+.footRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.footRow button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+  padding: 0 0.375rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--plate-text);
+  cursor: pointer;
+}
+.footRow button:hover {
+  background: var(--plate-active);
+}
+.lang {
+  min-height: 2rem;
+  padding: 0 0.25rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.lang option {
+  background: var(--surface);
+  color: var(--text);
+}
+.main {
+  width: 100%;
+  max-width: 68rem;
+  padding: 2rem 2.25rem 5rem;
+}
+.bar {
+  display: none;
+}
+.skip {
+  border: 0;
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 20;
+  padding: 0.625rem 1rem;
+  border-radius: var(--radius);
+  background: var(--strong);
+  color: var(--on-strong);
+}
+.skip:not(:focus) {
+  clip-path: inset(50%);
+}
+.drawer {
+  width: min(19rem, 86vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  animation: slide 0.16s ease-out;
+}
+.drawer::backdrop {
+  background: rgb(10 16 21 / 0.55);
+}
+@keyframes slide {
+  from {
+    transform: translateX(-2rem);
+    opacity: 0.4;
+  }
+}
+
+@media (max-width: 56rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .side {
+    display: none;
+  }
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.375rem 0.625rem;
+    background: var(--plate);
+    color: var(--plate-text);
+  }
+  .bar a {
+    display: flex;
+    margin-right: auto;
+    color: inherit;
+    text-decoration: none;
+  }
+  .bar button {
+    color: inherit;
+  }
+  .bar button:hover {
+    background: var(--plate-active);
+  }
+  .bar :focus-visible {
+    outline-color: #f2895a;
+  }
+  .main {
+    padding: 1.25rem 1rem 4rem;
+  }
+}

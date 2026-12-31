@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into staff_user (id, email, name, status) values ($1, $2, $3, 'invited')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5279ce6fbf385c3fb41ef71ab6912621f85b6668dc6ca0a484b5114ec6ba838f"
+}

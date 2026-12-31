@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": { "includes": ["**", "!dist", "!public", "!openapi.json", "!src/api/client.gen.ts"] },
+  "formatter": { "indentStyle": "space", "lineWidth": 130 },
+  "css": { "parser": { "cssModules": true } },
+  "linter": {
+    "domains": { "react": "recommended" },
+    "rules": {
+      "preset": "recommended",
+      "complexity": { "noImportantStyles": "off" },
+      "style": { "noDescendingSpecificity": "off" }
+    }
+  }
+}

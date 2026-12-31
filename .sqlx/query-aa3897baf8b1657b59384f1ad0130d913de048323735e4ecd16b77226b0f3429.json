@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into vendor (id, code, name, is_house, status) values ($1, 'house', $2, true, 'active') on conflict do nothing",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "aa3897baf8b1657b59384f1ad0130d913de048323735e4ecd16b77226b0f3429"
+}

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select status = 'active' as \"a!\" from staff_user where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "a!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "aa97c2e1d2cf712ec34036eea4e2a57b85be38b5abd8e7dd3a8621a21a150f44"
+}
