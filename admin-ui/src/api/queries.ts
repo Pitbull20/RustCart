@@ -21,6 +21,7 @@ export const rolesQuery = queryOptions({ queryKey: ["roles"], queryFn: ({ signal
 export const permissionsQuery = queryOptions({ queryKey: ["permissions"], queryFn: ({ signal }) => api.listPermissions(signal) });
 export const apiClientsQuery = queryOptions({ queryKey: ["api-clients"], queryFn: ({ signal }) => api.listApiClients(signal) });
 export const storesQuery = queryOptions({ queryKey: ["stores"], queryFn: ({ signal }) => api.listStores(signal) });
+export const taxesQuery = queryOptions({ queryKey: ["taxes"], queryFn: ({ signal }) => api.getTaxes(signal) });
 export const modulesQuery = queryOptions({ queryKey: ["modules"], queryFn: ({ signal }) => api.listModules(signal) });
 export const catalogQuery = queryOptions({
   queryKey: ["catalog"],

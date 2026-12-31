@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select prices_include_tax from price_list where kind = 'base' and currency = $1 for update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "prices_include_tax",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "price_list",
+            "name": "prices_include_tax"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "662892bd56d2bf5df3daefd5aadf1fd282d811374ee78949faf27b3aab35d268"
+}

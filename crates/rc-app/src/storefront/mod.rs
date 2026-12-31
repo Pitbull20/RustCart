@@ -1,0 +1,42 @@
+//! What a visitor sees. These are plain reads: nobody has to sign in, and every query itself shows only what is
+//! on sale in this store now. The number of queries of a page does not depend on how much there is on it.
+
+mod card;
+mod category;
+mod home;
+mod price;
+mod product;
+mod sitemap;
+mod tree;
+mod visit;
+
+pub use card::{Card, Picture};
+pub use category::{CategoryPage, PER_PAGE, Paging, SortBy, category};
+pub use home::{HomePage, home, menu};
+pub use price::{Price, PriceTag};
+pub use product::{AttributeLine, AttributeText, Choice, ChoiceValue, Chosen, Found, ProductPage, product};
+pub use sitemap::{SitemapEntry, SitemapPart, sitemap, sitemap_part};
+pub use tree::{Crumb, MenuItem, Tile, Tree};
+pub use visit::{Front, Language, Offered, Said, Visit, encode, find};
+
+use crate::error::Result;
+use crate::exec::App;
+use uuid::Uuid;
+
+/// What an address leads to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Target {
+    Product(Uuid),
+    Category(Uuid),
+}
+/// `path` is without the prefix of the language, in lower case.
+pub async fn resolve(app: &App, store: Uuid, path: &str) -> Result<Option<Target>> {
+    let found = sqlx::query!("select entity_kind, entity_id from url_path where store_id = $1 and path = $2", store, path)
+        .fetch_optional(&app.db)
+        .await?;
+    Ok(found.and_then(|f| match f.entity_kind.as_str() {
+        crate::catalog::address::PRODUCT => Some(Target::Product(f.entity_id)),
+        crate::catalog::address::CATEGORY => Some(Target::Category(f.entity_id)),
+        _ => None,
+    }))
+}

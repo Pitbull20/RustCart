@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update tax_rate set name = $2, percent = $3, zone_id = $4 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Numeric",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "137573cbe536bd312d20323bfe15f98dd3696ffd032c15043a9e9e0ccfdea1e3"
+}

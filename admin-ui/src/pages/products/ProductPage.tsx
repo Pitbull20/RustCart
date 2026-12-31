@@ -16,6 +16,7 @@ import { toast } from "../../ui/Toasts";
 import { StaleNotice, useVersionedForm } from "../../ui/versioned";
 import { HistoryLink } from "../audit/HistoryLink";
 import { CatalogGate, useCatalog, useTextLanguage } from "../catalog/Catalog";
+import { OpenInStore } from "../catalog/OpenInStore";
 import { namesIn, wrongLanguage } from "../catalog/texts";
 import { checkProduct } from "./check";
 import { changesOf, mergeProducts, readProduct } from "./draft";
@@ -61,6 +62,7 @@ function ProductForm({ product }: { product: api.Product }) {
     <>
       <PageHeader title={name} back={{ to: "/products", label: t.products.title }}>
         <ProductStatus status={base.status} />
+        <OpenInStore stores={base.stores} addresses={base.addresses} language={lang} />
         <HistoryLink kind="product" id={id} />
         {editable && <Actions id={id} name={name} dirty={form.dirty} />}
       </PageHeader>

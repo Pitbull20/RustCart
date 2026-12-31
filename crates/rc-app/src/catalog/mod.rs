@@ -1,11 +1,13 @@
 //! What the shop sells: categories, brands, options, attributes, products.
 
+pub mod address;
 pub mod attribute;
 pub mod brand;
 pub mod category;
 pub mod option;
 pub mod price;
 pub mod product;
+pub mod ready;
 pub mod transfer;
 
 use crate::access::{Permission, Scope};
@@ -78,18 +80,22 @@ impl Query for GetMeta {
         Ok(CatalogMeta {
             main_language: l.main,
             languages: l.all,
-            currencies: sqlx::query_as!(
-                BaseCurrency,
-                "select p.currency as \"code!: String\", c.exponent, p.prices_include_tax from price_list p join currency c on c.code = p.currency
-                 where p.kind = 'base' order by p.currency <> (select default_currency from store order by id limit 1), p.currency"
-            )
-            .fetch_all(&mut *db)
-            .await?,
-            tax_classes: sqlx::query_as!(TaxClass, "select id, name from tax_class order by code <> 'standard', name")
-                .fetch_all(&mut *db)
-                .await?,
+            currencies: base_currencies(&mut db).await?,
+            tax_classes: tax_classes(&mut db).await?,
         })
     }
+}
+pub(crate) async fn base_currencies(db: &mut PgConnection) -> Result<Vec<BaseCurrency>> {
+    Ok(sqlx::query_as!(
+        BaseCurrency,
+        "select p.currency as \"code!: String\", c.exponent, p.prices_include_tax from price_list p join currency c on c.code = p.currency
+         where p.kind = 'base' order by p.currency <> (select default_currency from store order by id limit 1), p.currency"
+    )
+    .fetch_all(db)
+    .await?)
+}
+pub(crate) async fn tax_classes(db: &mut PgConnection) -> Result<Vec<TaxClass>> {
+    Ok(sqlx::query_as!(TaxClass, "select id, name from tax_class order by code <> 'standard', name").fetch_all(db).await?)
 }
 
 // ---------- Checking what people type ----------
@@ -163,9 +169,16 @@ impl Languages {
 }
 /// The API description of a map where `null` removes an entry: utoipa has no words for it.
 pub(crate) fn removable<T: utoipa::ToSchema>() -> utoipa::openapi::Schema {
+    map_of(utoipa::openapi::Ref::from_schema_name(T::name()).into())
+}
+/// The same for plain texts.
+pub(crate) fn removable_text() -> utoipa::openapi::Schema {
+    use utoipa::openapi::schema::{ObjectBuilder, Type};
+    map_of(ObjectBuilder::new().schema_type(Type::String).into())
+}
+fn map_of(item: utoipa::openapi::RefOr<utoipa::openapi::Schema>) -> utoipa::openapi::Schema {
     use utoipa::openapi::schema::{ObjectBuilder, OneOfBuilder, Schema, SchemaType, Type};
-    let value =
-        OneOfBuilder::new().item(ObjectBuilder::new().schema_type(Type::Null)).item(utoipa::openapi::Ref::from_schema_name(T::name()));
+    let value = OneOfBuilder::new().item(ObjectBuilder::new().schema_type(Type::Null)).item(item);
     ObjectBuilder::new()
         .schema_type(SchemaType::from_iter([Type::Object, Type::Null]))
         .additional_properties(Some(Schema::OneOf(value.build())))
@@ -226,7 +239,7 @@ pub(crate) fn html(field: impl Into<String>, v: &str) -> Result<String> {
 }
 
 /// In a partial update a missing field means "leave it", and `null` means "remove".
-pub(crate) fn given<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<Option<Option<T>>, D::Error> {
+pub fn given<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<Option<Option<T>>, D::Error> {
     Option::<T>::deserialize(d).map(Some)
 }
 

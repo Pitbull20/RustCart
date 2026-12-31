@@ -1,0 +1,159 @@
+//! What search engines and social networks read: titles, the one right address, other languages, structured data.
+
+use rc_app::storefront::{CategoryPage, Picture, Price, PriceTag, ProductPage, SortBy, Visit};
+use serde::Serialize;
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use url::Url;
+
+/// Where the store lives.
+pub struct Site {
+    /// `https://shop.example.com`, without a slash at the end.
+    pub origin: String,
+}
+impl Site {
+    /// All stores stand behind one proxy, so the scheme and the port are the same for all of them.
+    pub fn new(public: &Url, domain: Option<&str>) -> Self {
+        let origin = match domain {
+            Some(d) => format!("{}://{d}{}", public.scheme(), public.port().map(|p| format!(":{p}")).unwrap_or_default()),
+            None => public.origin().ascii_serialization(),
+        };
+        Site { origin }
+    }
+    pub fn full(&self, link: &str) -> String {
+        format!("{}{link}", self.origin)
+    }
+    fn picture(&self, p: &Picture) -> String {
+        self.full(&format!("/files/{}?w=960", p.id))
+    }
+}
+
+#[derive(Debug, Default, Serialize)]
+pub struct Head {
+    pub title: String,
+    pub description: String,
+    /// The one right address of this page. `null` for pages that should not be found.
+    pub canonical: Option<String>,
+    pub languages: Vec<Translation>,
+    pub noindex: bool,
+    pub picture: Option<String>,
+    /// JSON-LD.
+    pub structured: Option<Value>,
+}
+#[derive(Debug, Serialize)]
+pub struct Translation {
+    pub locale: String,
+    pub url: String,
+}
+
+fn or<'a>(first: &'a str, second: &'a str) -> &'a str {
+    if first.is_empty() { second } else { first }
+}
+/// `Чорна футболка — My shop`, unless the owner has written the whole title.
+fn title(v: &Visit, meta: &str, name: &str) -> String {
+    match (meta, name) {
+        ("", name) => format!("{name} — {}", v.front.name),
+        (meta, _) => meta.into(),
+    }
+}
+/// A page that is shown in another language for want of a translation is the same page as the original.
+fn canonical<'a>(v: &Visit, url: &'a str, languages: &'a BTreeMap<String, String>) -> &'a str {
+    let best = languages.get(&v.locale).or_else(|| languages.get(v.default_locale())).or_else(|| languages.values().next());
+    best.map_or(url, String::as_str)
+}
+fn translations(v: &Visit, site: &Site, languages: &BTreeMap<String, String>) -> Vec<Translation> {
+    if languages.len() < 2 {
+        return vec![];
+    }
+    let one = |locale: &str, url: &str| Translation { locale: locale.into(), url: site.full(url) };
+    let default = languages.get(v.default_locale()).map(|url| one("x-default", url));
+    languages.iter().map(|(l, url)| one(l, url)).chain(default).collect()
+}
+fn crumbs(v: &Visit, site: &Site, all: &[rc_app::storefront::Crumb]) -> Value {
+    let first = (v.front.name.clone(), site.full(&v.link("")));
+    let all = std::iter::once(first).chain(all.iter().map(|c| (c.name.clone(), site.full(&c.url)))).enumerate();
+    let items: Vec<Value> =
+        all.map(|(n, (name, url))| json!({ "@type": "ListItem", "position": n + 1, "name": name, "item": url })).collect();
+    json!({ "@type": "BreadcrumbList", "itemListElement": items })
+}
+fn graph(all: Vec<Value>) -> Option<Value> {
+    Some(json!({ "@context": "https://schema.org", "@graph": all }))
+}
+
+/// For pages that have nothing to be found by. Templates give them titles.
+pub fn plain(v: &Visit) -> Head {
+    Head { title: v.front.name.clone(), noindex: true, ..Default::default() }
+}
+
+pub fn home(v: &Visit, site: &Site) -> Head {
+    let links = v.front.languages.iter().map(|l| (l.locale.clone(), v.link_in(&l.locale, ""))).collect();
+    let url = site.full(&v.link(""));
+    Head {
+        title: v.front.name.clone(),
+        languages: translations(v, site, &links),
+        structured: graph(vec![
+            json!({ "@type": "WebSite", "name": v.front.name, "url": url }),
+            json!({ "@type": "Organization", "name": v.front.name, "url": site.full("/") }),
+        ]),
+        canonical: Some(url),
+        ..Default::default()
+    }
+}
+
+pub fn category(v: &Visit, site: &Site, p: &CategoryPage, sort: SortBy) -> Head {
+    let number = p.paging.page;
+    let page = if number > 1 { format!("?page={number}") } else { String::new() };
+    Head {
+        title: title(v, &p.meta_title, &p.name),
+        description: p.meta_description.clone(),
+        canonical: Some(site.full(canonical(v, &p.url, &p.languages)) + &page),
+        languages: if number > 1 { vec![] } else { translations(v, site, &p.languages) },
+        // The same products in another order are not another page.
+        noindex: sort != SortBy::default(),
+        picture: p.picture.as_ref().map(|x| site.picture(x)),
+        structured: graph(vec![crumbs(v, site, &p.tree.crumbs)]),
+    }
+}
+
+pub fn product(v: &Visit, site: &Site, p: &ProductPage) -> Head {
+    let url = site.full(canonical(v, &p.url, &p.languages));
+    Head {
+        title: title(v, &p.meta_title, &p.name),
+        description: or(&p.meta_description, &p.summary).into(),
+        languages: translations(v, site, &p.languages),
+        noindex: p.hidden.is_some(),
+        picture: p.pictures.first().map(|x| site.picture(x)),
+        structured: graph(vec![thing(site, p, &url), crumbs(v, site, p.crumbs())]),
+        canonical: Some(url),
+    }
+}
+fn thing(site: &Site, p: &ProductPage, url: &str) -> Value {
+    let mut t = json!({ "@type": "Product", "name": p.name, "url": url });
+    let mut set = |key: &str, value: Option<Value>| {
+        if let (Some(o), Some(v)) = (t.as_object_mut(), value) {
+            o.insert(key.into(), v);
+        }
+    };
+    set("description", Some(or(&p.meta_description, &p.summary)).filter(|d| !d.is_empty()).map(Into::into));
+    set("brand", p.brand.as_ref().map(|b| json!({ "@type": "Brand", "name": b })));
+    set("image", Some(p.pictures.iter().take(10).map(|x| site.picture(x)).collect::<Vec<_>>()).filter(|a| !a.is_empty()).map(Into::into));
+    if let Some(c) = &p.chosen {
+        set("sku", Some(c.sku.clone().into()));
+        let code = |kind: &str| c.codes.get(kind).cloned();
+        let gtin = ["gtin", "ean", "upc", "jan"].into_iter().find_map(code);
+        set("gtin", gtin.filter(|g| matches!(g.len(), 8 | 12..=14) && g.bytes().all(|b| b.is_ascii_digit())).map(Into::into));
+        set("mpn", code("mpn").map(Into::into));
+    }
+    set("offers", p.price.as_ref().map(|t| offers(t, p.variants, url)));
+    t
+}
+fn offers(t: &PriceTag, variants: usize, url: &str) -> Value {
+    let text = |p: &Price| p.text();
+    match &t.up_to {
+        None => json!({ "@type": "Offer", "url": url, "price": text(&t.price), "priceCurrency": t.price.currency() }),
+        Some(max) => json!({
+            "@type": "AggregateOffer", "url": url, "lowPrice": text(&t.price), "highPrice": text(max),
+            "priceCurrency": t.price.currency(), "offerCount": variants,
+        }),
+    }
+}

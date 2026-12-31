@@ -25,6 +25,9 @@ pub struct StoreView {
     pub locales: Vec<String>,
     /// Currencies of the store, the default one goes first.
     pub currencies: Vec<String>,
+    /// Where the store sells from. Its taxes are in the prices that strangers see.
+    pub country: Option<String>,
+    pub show_prices_with_tax: bool,
 }
 
 /// Only stores the reader has access to.
@@ -42,7 +45,8 @@ impl Query for ListStores {
             "select id, code, name, status, default_locale as \"default_locale: String\", default_currency as \"default_currency: String\", timezone,
                     array(select host from store_domain d where d.store_id = s.id order by is_primary desc, host) as \"domains!\",
                     array(select locale from store_locale l where l.store_id = s.id order by locale <> s.default_locale, position, locale) as \"locales!: Vec<String>\",
-                    array(select currency from store_currency c where c.store_id = s.id order by currency <> s.default_currency, currency) as \"currencies!: Vec<String>\"
+                    array(select currency from store_currency c where c.store_id = s.id order by currency <> s.default_currency, currency) as \"currencies!: Vec<String>\",
+                    country as \"country: String\", show_prices_with_tax
              from store s where $1::uuid[] is null or id = any($1) order by code",
             visible.as_deref()
         )
@@ -66,6 +70,7 @@ pub struct CreateStore {
     pub locale: String,
     pub currency: String,
     pub timezone: String,
+    pub country: Option<String>,
 }
 impl Command for CreateStore {
     type Output = Uuid;
@@ -87,19 +92,25 @@ impl Command for CreateStore {
         if known.rows_affected() == 0 {
             return Err(AppError::invalid("bad_currency", "currency", "for example UAH"));
         }
-        sqlx::query("insert into store (id, code, name, default_locale, default_currency, timezone) values ($1, $2, $3, $4, $5, $6)")
-            .bind(id)
-            .bind(code)
-            .bind(&name)
-            .bind(locale.as_str())
-            .bind(&self.currency)
-            .bind(&self.timezone)
-            .execute(&mut *ctx.db)
-            .await
-            .map_err(|e| match violated(&e) {
-                Some("store_code_key") => AppError::invalid("code_taken", "code", "a store with this code exists"),
-                _ => e.into(),
-            })?;
+        if let Some(c) = &self.country {
+            crate::tax::check_country(&mut *ctx.db, c).await?;
+        }
+        sqlx::query(
+            "insert into store (id, code, name, default_locale, default_currency, timezone, country) values ($1, $2, $3, $4, $5, $6, $7)",
+        )
+        .bind(id)
+        .bind(code)
+        .bind(&name)
+        .bind(locale.as_str())
+        .bind(&self.currency)
+        .bind(&self.timezone)
+        .bind(&self.country)
+        .execute(&mut *ctx.db)
+        .await
+        .map_err(|e| match violated(&e) {
+            Some("store_code_key") => AppError::invalid("code_taken", "code", "a store with this code exists"),
+            _ => e.into(),
+        })?;
         sqlx::query("insert into store_locale (store_id, locale) values ($1, $2)")
             .bind(id)
             .bind(locale.as_str())
@@ -138,6 +149,9 @@ pub struct UpdateStore {
     pub locales: Option<Vec<String>>,
     /// Replaces the whole list; the default one cannot be removed.
     pub currencies: Option<Vec<String>>,
+    /// `Some(None)` forgets it, and prices are shown as they are written.
+    pub country: Option<Option<String>>,
+    pub show_prices_with_tax: Option<bool>,
 }
 impl Command for UpdateStore {
     type Output = ();
@@ -147,7 +161,7 @@ impl Command for UpdateStore {
         Scope::Store(self.id)
     }
     async fn run(&self, ctx: &mut Ctx<'_>) -> Result<()> {
-        let old = sqlx::query!("select name, status, timezone, default_locale as \"locale: String\", default_currency as \"currency: String\" from store where id = $1 for update", self.id)
+        let old = sqlx::query!("select name, status, timezone, default_locale as \"locale: String\", default_currency as \"currency: String\", country as \"country: String\", show_prices_with_tax from store where id = $1 for update", self.id)
             .fetch_optional(&mut *ctx.db)
             .await?
             .ok_or(AppError::NotFound("store"))?;
@@ -168,6 +182,17 @@ impl Command for UpdateStore {
             TimeZone::get(t).map_err(|_| AppError::invalid("bad_timezone", "timezone", "for example Europe/Kyiv"))?;
             sqlx::query!("update store set timezone = $2 where id = $1", self.id, t).execute(&mut *ctx.db).await?;
             diff.insert("timezone".into(), json!({ "from": old.timezone, "to": t }));
+        }
+        if let Some(c) = &self.country {
+            if let Some(c) = c {
+                crate::tax::check_country(&mut *ctx.db, c).await?;
+            }
+            sqlx::query!("update store set country = $2 where id = $1", self.id, c.as_deref() as _).execute(&mut *ctx.db).await?;
+            diff.insert("country".into(), json!({ "from": old.country, "to": c }));
+        }
+        if let Some(yes) = self.show_prices_with_tax {
+            sqlx::query!("update store set show_prices_with_tax = $2 where id = $1", self.id, yes).execute(&mut *ctx.db).await?;
+            diff.insert("show_prices_with_tax".into(), json!({ "from": old.show_prices_with_tax, "to": yes }));
         }
         if let Some(domains) = &self.domains {
             sqlx::query!("delete from store_domain where store_id = $1", self.id).execute(&mut *ctx.db).await?;
@@ -226,6 +251,23 @@ async fn set_locales(ctx: &mut Ctx<'_>, id: Uuid, default: &str, all: &[String])
     crate::catalog::no_repeats("locales", &all.iter().map(String::as_str).collect::<Vec<_>>())?;
     if let Some(bad) = all.iter().find(|l| l.parse::<Locale>().is_err()) {
         return Err(AppError::invalid("bad_locale", "locales", format!("{bad}: for example uk or pt-BR")));
+    }
+    let prefixes: Vec<String> = all.iter().filter(|l| *l != default).map(|l| l.to_lowercase()).collect();
+    let busy = sqlx::query_scalar!(
+        "select c.path from url_canonical c join page_store s on s.entity_id = c.entity_id and s.store_id = c.store_id
+         where c.store_id = $1 and split_part(c.path, '/', 1) = any($2) limit 1",
+        id,
+        &prefixes
+    )
+    .fetch_optional(&mut *ctx.db)
+    .await?;
+    if let Some(path) = busy {
+        return Err(AppError::invalid("prefix_taken", "locales", format!("/{path} is a page now: change its address first")));
+    }
+    // Nobody uses the rest any more, and the language would hide them anyway.
+    for table in ["url_canonical", "url_path"] {
+        let old = format!("delete from {table} where store_id = $1 and split_part(path, '/', 1) = any($2)");
+        sqlx::query(sqlx::AssertSqlSafe(old)).bind(id).bind(&prefixes).execute(&mut *ctx.db).await?;
     }
     sqlx::query!("delete from store_locale where store_id = $1 and locale::text <> all($2)", id, all).execute(&mut *ctx.db).await?;
     // The default language lives at the root, others under a prefix: /en/…

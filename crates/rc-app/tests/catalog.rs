@@ -2,140 +2,24 @@
 
 #![allow(clippy::unwrap_used)]
 
+mod shop;
+
 use rc_app::catalog::attribute::{AddAttributeChoice, AttributeChoiceInput, AttributeInput, SaveAttribute};
 use rc_app::catalog::brand::{BrandChanges, DeleteBrand, SaveBrand};
 use rc_app::catalog::category::*;
 use rc_app::catalog::option::{AddOptionValue, ListOptions, OptionInput, OptionValueInput, SaveOption};
 use rc_app::catalog::price::PriceView;
 use rc_app::catalog::product::*;
-use rc_app::catalog::transfer::{self, Export, GetImport, ListImportRows, StartImport};
-use rc_app::staff::{InviteStaff, RoleGrant, SaveRole};
-use rc_app::store::{CreateStore, UpdateStore};
-use rc_app::testing::{PASSWORD, TestApp};
+use rc_app::catalog::transfer::{self, Export, GetImport, StartImport};
+use rc_app::store::UpdateStore;
 use rc_app::worker::Worker;
-use rc_app::{AppError, Result, Who, auth, media, system};
+use rc_app::{Who, media, system};
 use serde_json::{Value, json};
+use shop::{Shop, code, field, from};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
-
-struct Shop {
-    t: TestApp,
-    owner: Who,
-    store: Uuid,
-}
-fn code<T>(r: Result<T>) -> &'static str {
-    r.map(|_| ()).unwrap_err().code()
-}
-fn field<T>(r: Result<T>) -> (&'static str, String) {
-    match r.map(|_| ()).unwrap_err() {
-        AppError::Invalid { code, field, .. } => (code, field.unwrap()),
-        e => panic!("{e}"),
-    }
-}
-fn from<T: serde::de::DeserializeOwned>(v: Value) -> T {
-    serde_json::from_value(v).unwrap()
-}
-
-impl Shop {
-    async fn new() -> Self {
-        let t = TestApp::new().await;
-        let owner = t.owner().await;
-        let new =
-            CreateStore { code: "main".into(), name: "Main".into(), locale: "uk".into(), currency: "UAH".into(), timezone: "UTC".into() };
-        let store = t.app.execute(&owner, &new).await.unwrap();
-        let more = UpdateStore {
-            id: store,
-            locales: Some(vec!["uk".into(), "en".into()]),
-            currencies: Some(vec!["UAH".into(), "USD".into()]),
-            ..Default::default()
-        };
-        t.app.execute(&owner, &more).await.unwrap();
-        Shop { t, owner, store }
-    }
-    async fn category(&self, name: &str, parent: Option<Uuid>) -> Uuid {
-        let changes = from(json!({ "translations": { "uk": { "name": name } } }));
-        self.t.app.execute(&self.owner, &CreateCategory { parent_id: parent, changes }).await.unwrap()
-    }
-    async fn create(&self, v: Value) -> Result<Uuid> {
-        self.t.app.execute(&self.owner, &CreateProduct { changes: from(v) }).await
-    }
-    async fn update(&self, id: Uuid, v: Value) -> Result<()> {
-        self.t.app.execute(&self.owner, &UpdateProduct { id, version: None, changes: from(v) }).await
-    }
-    async fn get(&self, id: Uuid) -> Product {
-        self.t.app.query(&self.owner, &GetProduct { id }).await.unwrap()
-    }
-    async fn count(&self, sql: &'static str) -> i64 {
-        sqlx::query_scalar(sql).fetch_one(&self.t.db.pool).await.unwrap()
-    }
-    async fn picture(&self) -> Uuid {
-        let png = [&b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"[..], &rand::random::<[u8; 8]>()].concat();
-        media::upload(&self.t.app, &self.owner, "x.png", false, png.into()).await.unwrap()
-    }
-    /// An option with the values S, M, L.
-    async fn sizes(&self) -> (Uuid, Vec<Uuid>) {
-        let value = |v: &str| OptionValueInput { label: [("uk".to_string(), v.to_string())].into(), ..Default::default() };
-        let input = OptionInput {
-            code: Some("size".into()),
-            label: [("uk".into(), "Розмір".into())].into(),
-            values: ["S", "M", "L"].map(value).into(),
-            ..Default::default()
-        };
-        let id = self.t.app.execute(&self.owner, &SaveOption { id: None, input }).await.unwrap();
-        let all = self.t.app.query(&self.owner, &ListOptions).await.unwrap();
-        (id, all.iter().find(|o| o.id == id).unwrap().values.iter().map(|v| v.id).collect())
-    }
-    async fn person(&self, email: &str, rights: &[&str]) -> Who {
-        let permissions = rights.iter().map(|s| s.to_string()).collect();
-        let role_id = self.t.app.execute(&self.owner, &SaveRole { id: None, name: email.into(), permissions }).await.unwrap();
-        let grants = vec![RoleGrant { role_id, store_id: None, vendor_id: None }];
-        let (_, link) = self.t.app.execute(&self.owner, &InviteStaff { email: email.into(), name: "P".into(), grants }).await.unwrap();
-        let s = auth::use_link(&self.t.app, &self.t.anyone(), &link, PASSWORD.into(), None, None).await.unwrap();
-        self.t.who(&s.token).await
-    }
-    /// A checked file of somebody else, so that the next one does not replace it.
-    async fn person_free(&self, file: &str) -> Uuid {
-        transfer::upload(&self.t.app, &Who::system(), "x.csv", file.to_string().into()).await.unwrap()
-    }
-    /// Reads the file, applies it with a real worker and returns the result.
-    async fn import(&self, file: &str) -> transfer::ImportView {
-        let id = transfer::upload(&self.t.app, &self.owner, "x.csv", file.to_string().into()).await.unwrap();
-        self.t.app.execute(&self.owner, &StartImport { id }).await.unwrap();
-        self.finish(id).await
-    }
-    async fn finish(&self, id: Uuid) -> transfer::ImportView {
-        let stop = CancellationToken::new();
-        let w = system::register(Worker::new(self.t.app.clone(), 4, Duration::from_secs(30)));
-        let run = tokio::spawn(w.first_pause(Duration::from_millis(5)).run(stop.clone()));
-        let began = Instant::now();
-        let v = loop {
-            let v = self.t.app.query(&self.owner, &GetImport { id }).await.unwrap();
-            if v.state != "running" {
-                break v;
-            }
-            assert!(began.elapsed() < Duration::from_secs(60), "the import is stuck at {}", v.processed);
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        };
-        stop.cancel();
-        run.await.unwrap();
-        v
-    }
-    async fn export(&self) -> String {
-        let mut e = Export::new(&self.t.app, &self.owner, ProductFilter::default(), false, true).await.unwrap();
-        let mut out = Vec::new();
-        while let Some(part) = e.next().await.unwrap() {
-            out.extend_from_slice(&part);
-        }
-        String::from_utf8(out).unwrap()
-    }
-    async fn errors(&self, id: Uuid) -> Vec<(i32, String, String)> {
-        let rows = self.t.app.query(&self.owner, &ListImportRows { id, only_errors: true, after: 0 }).await.unwrap();
-        let text = |e: &Value, k: &str| e[k].as_str().unwrap().to_string();
-        rows.into_iter().map(|r| (r.line, text(r.error.as_ref().unwrap(), "code"), text(r.error.as_ref().unwrap(), "column"))).collect()
-    }
-}
 
 // ---------- Categories ----------
 
@@ -900,4 +784,16 @@ async fn what_is_in_use_can_be_found_and_added_to() {
         let filter = ProductFilter { uses: Some(what), ..Default::default() };
         assert_eq!(s.t.app.query(&s.owner, &ProductIds { filter }).await.unwrap(), who);
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_product_with_options_can_be_deleted() {
+    let s = Shop::new().await;
+    let (size, v) = s.sizes().await;
+    let new = || json!({ "options": [size], "translations": { "uk": { "name": "Футболка" } }, "variants": v.iter().map(|x| json!({ "values": [x] })).collect::<Vec<_>>() });
+    let (a, b) = (s.create(new()).await.unwrap(), s.create(new()).await.unwrap());
+    s.t.app.execute(&s.owner, &DeleteProduct { id: a }).await.unwrap();
+    let many = BulkEdit { ids: vec![b], action: from(json!({ "do": "delete" })) };
+    let r = s.t.app.execute(&s.owner, &many).await.unwrap();
+    assert_eq!((r.changed, r.failed.len(), s.count("select count(*) from variant").await), (1, 0, 0));
 }

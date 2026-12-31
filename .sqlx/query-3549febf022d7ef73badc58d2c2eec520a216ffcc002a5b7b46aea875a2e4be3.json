@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update price_list set prices_include_tax = $2 where kind = 'base' and currency = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3549febf022d7ef73badc58d2c2eec520a216ffcc002a5b7b46aea875a2e4be3"
+}

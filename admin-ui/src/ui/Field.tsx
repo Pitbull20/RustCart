@@ -75,6 +75,8 @@ type TextProps = Common & {
   mono?: boolean;
   /** Enter does this instead of sending the form. */
   onEnter?: () => void;
+  /** What the value goes after: it is shown but cannot be changed. */
+  prefix?: string;
 } & Pick<
     InputHTMLAttributes<HTMLInputElement>,
     "name" | "type" | "autoComplete" | "inputMode" | "placeholder" | "disabled" | "maxLength" | "min"
@@ -95,26 +97,37 @@ export function TextField({
   onChange,
   mono,
   onEnter,
+  prefix,
   ...rest
 }: TextProps) {
   const readOnly = useReadOnly();
   return (
     <Field {...{ label, hint, error, required, optional, wide, hideLabel }}>
-      {(w) => (
-        <input
-          {...rest}
-          {...w}
-          disabled={rest.disabled || readOnly}
-          className={inputClass(mono)}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (!onEnter || e.key !== "Enter" || e.nativeEvent.isComposing) return;
-            e.preventDefault();
-            onEnter();
-          }}
-        />
-      )}
+      {(w) => {
+        const input = (
+          <input
+            {...rest}
+            {...w}
+            disabled={rest.disabled || readOnly}
+            className={inputClass(mono)}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (!onEnter || e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              onEnter();
+            }}
+          />
+        );
+        return prefix ? (
+          <div className={css.prefixed}>
+            <span>{prefix}</span>
+            {input}
+          </div>
+        ) : (
+          input
+        );
+      }}
     </Field>
   );
 }

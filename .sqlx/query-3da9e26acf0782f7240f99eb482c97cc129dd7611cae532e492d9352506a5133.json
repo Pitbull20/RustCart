@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into tax_class (id, code, name) values ($1, $1::uuid::text, $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3da9e26acf0782f7240f99eb482c97cc129dd7611cae532e492d9352506a5133"
+}

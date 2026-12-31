@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="{{ locale }}" dir="{{ direction }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ head.title }}{% endblock %}</title>
+  {% if head.description %}<meta name="description" content="{{ head.description }}">{% endif %}
+  {% if head.noindex %}<meta name="robots" content="noindex">{% endif %}
+  {% if head.canonical %}<link rel="canonical" href="{{ head.canonical }}">
+  <meta property="og:url" content="{{ head.canonical }}">{% endif %}
+  {% for l in head.languages %}<link rel="alternate" hreflang="{{ l.locale }}" href="{{ l.url }}">
+  {% endfor %}
+  <meta property="og:site_name" content="{{ store.name }}">
+  <meta property="og:title" content="{{ head.title }}">
+  {% if head.picture %}<meta property="og:image" content="{{ head.picture }}">{% endif %}
+  <link rel="icon" type="image/svg+xml" href="{{ asset("icon.svg") }}">
+  <link rel="stylesheet" href="{{ asset("shop.css") }}">
+  <script type="module" src="{{ asset("shop.js") }}"></script>
+  {% if head.structured %}<script type="application/ld+json">{{ head.structured|tojson }}</script>{% endif %}
+</head>
+<body>
+  <a class="skip" href="#main">{{ t("skip") }}</a>
+  {% block body %}{% endblock %}
+</body>
+</html>

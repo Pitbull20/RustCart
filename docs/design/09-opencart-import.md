@@ -37,7 +37,7 @@ rustcart import opencart sync      # донести нове перед пере
 | `customer_transaction`, `customer_reward`, `voucher` | Проводки | Початковий баланс однією проводкою, історія — у примітках |
 | `order*` | `sales_order` і знімки | `source = 'import'`, суми рядків як були. Ваучер і кредит — у платежі: в OpenCart вони зменшували `total` |
 | Телефон | `phone` і `phone_e164` | Зберігаємо як є, міжнародний формат — якщо вдалося розпізнати за країною |
-| `seo_url` | `url_route` і `url_redirect` | OpenCart 3 шукає адресу без мови, тому `/phone` і `/telefon` обидві жили в корені. Кожна веде на свою мову. `index.php?route=…` теж працює |
+| `seo_url` | `url_path`, `url_canonical` і `url_redirect` | OpenCart 3 шукає адресу без мови, тому `/phone` і `/telefon` обидві жили в корені. Кожна веде на свою мову. `index.php?route=…` теж працює |
 | `coupon` | Акція з кодом | Використання переносяться в лічильник |
 | `information`, `article` | `content_entry` | |
 | `review` | `feedback` | |

@@ -226,6 +226,15 @@ pub fn register(w: crate::worker::Worker) -> crate::worker::Worker {
             }
         })
     })
+    .job(catalog::ready::MEND, |app, _, lease| {
+        Box::pin(async move {
+            let mended = catalog::ready::mend(app, &crate::worker::who(lease)).await?;
+            if mended > 0 {
+                tracing::info!(mended, "the storefront had fallen behind the catalogue");
+            }
+            Ok(())
+        })
+    })
     .job(catalog::transfer::IMPORT, |app, job, lease| {
         Box::pin(async move {
             let Some(run) = job.payload["run"].as_str().and_then(|r| r.parse().ok()) else { return Ok(()) };

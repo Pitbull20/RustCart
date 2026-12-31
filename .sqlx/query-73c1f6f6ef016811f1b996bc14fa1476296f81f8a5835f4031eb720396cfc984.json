@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update store set show_prices_with_tax = $2 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "73c1f6f6ef016811f1b996bc14fa1476296f81f8a5835f4031eb720396cfc984"
+}

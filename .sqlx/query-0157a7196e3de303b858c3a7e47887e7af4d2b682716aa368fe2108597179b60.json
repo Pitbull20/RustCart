@@ -1,0 +1,137 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select c.id as \"id!\", c.parent_id, c.path as \"path!\", t.name as \"name!\", t.locale as \"locale!: String\", a.path as \"address?\",\n                    m.id as \"media?\", m.width, m.height, coalesce(m.alt->>$2::text, '') as \"alt!\"\n             from (select *, row_number() over (partition by cardinality(path), parent_id order by position, id) as n from category_on_show\n                   where store_id = $1 and (cardinality(path) <= 2 or id = any($4) or parent_id = $5)) c\n             cross join lateral (select name, locale from category_translation x where x.category_id = c.id\n                                 order by locale <> $2::text, locale <> $3::text, locale limit 1) t\n             left join lateral (select path from url_canonical x where x.entity_id = c.id and x.store_id = $1\n                                order by locale <> $2::text, locale <> $3::text, locale limit 1) a on true\n             left join media m on m.id = c.media_id\n             where c.id = any($4) or c.parent_id = $5 or c.n <= case cardinality(c.path) when 1 then $6 else $7 + 1 end\n             order by cardinality(c.path), c.position, c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "category_on_show",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "parent_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "category_on_show",
+            "name": "parent_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "path!",
+        "type_info": "UuidArray",
+        "origin": {
+          "Table": {
+            "table": "category_on_show",
+            "name": "path"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "category_translation",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "locale!: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "category_translation",
+            "name": "locale"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "address?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "url_canonical",
+            "name": "path"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "media?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "media",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "width",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "media",
+            "name": "width"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "height",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "media",
+            "name": "height"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "alt!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "UuidArray",
+        "Uuid",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "0157a7196e3de303b858c3a7e47887e7af4d2b682716aa368fe2108597179b60"
+}

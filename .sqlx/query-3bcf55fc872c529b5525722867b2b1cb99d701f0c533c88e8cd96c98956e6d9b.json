@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select url_prefix from store_locale where store_id = any($1) and url_prefix <> ''",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "url_prefix",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store_locale",
+            "name": "url_prefix"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3bcf55fc872c529b5525722867b2b1cb99d701f0c533c88e8cd96c98956e6d9b"
+}

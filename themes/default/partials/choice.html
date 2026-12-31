@@ -1,0 +1,18 @@
+{% set list %}
+  <ul class="values {{ c.display }}">
+    {% for v in c.values %}
+    <li><a href="{{ v.url }}" data-choice{% if v.chosen %} aria-current="true"{% endif %}{% if not v.exists %} class="apart"{% endif %}>
+      {% if c.display == "swatch" and v.swatch %}<svg class="dot" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="{{ v.swatch }}"/></svg>{% elif c.display == "image" and v.picture %}<img src="/files/{{ v.picture }}?w=160" alt="" width="48" height="48">{% endif %}
+      <span{% if v.name.lang %} lang="{{ v.name.lang }}"{% endif %}>{{ v.name.text }}</span>{% if not v.exists %}<span class="unseen"> ({{ t("other-options") }})</span>{% endif %}
+    </a></li>
+    {% endfor %}
+  </ul>
+{% endset %}
+<div class="choice" role="group" aria-label="{{ c.name.text }}">
+  {% if c.display == "select" %}
+  <details class="drop"><summary><span{% if c.name.lang %} lang="{{ c.name.lang }}"{% endif %}>{{ c.name.text }}</span>: <strong{% if c.chosen.lang %} lang="{{ c.chosen.lang }}"{% endif %}>{{ c.chosen.text }}</strong></summary><div class="panel">{{ list }}</div></details>
+  {% else %}
+  <p><span{% if c.name.lang %} lang="{{ c.name.lang }}"{% endif %}>{{ c.name.text }}</span>: <strong{% if c.chosen.lang %} lang="{{ c.chosen.lang }}"{% endif %}>{{ c.chosen.text }}</strong></p>
+  {{ list }}
+  {% endif %}
+</div>

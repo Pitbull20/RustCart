@@ -1,0 +1,46 @@
+<header class="top">
+  <a class="name" href="{{ store.url }}">{{ store.name }}</a>
+  {% if menu %}
+  <details class="drop catalog">
+    <summary>{{ t("catalog") }}</summary>
+    <nav class="panel" aria-label="{{ t("catalog") }}">
+      <ul class="tree">
+        {% for m in menu %}
+        <li>
+          <a class="strong" href="{{ m.url }}"{% if m.lang %} lang="{{ m.lang }}"{% endif %}{% if m.here %} aria-current="true"{% endif %}>{{ m.name }}</a>
+          {% if m.children %}
+          <ul>
+            {% for c in m.children %}<li><a href="{{ c.url }}"{% if c.lang %} lang="{{ c.lang }}"{% endif %}>{{ c.name }}</a></li>
+            {% endfor %}
+            {% if m.more %}<li><a href="{{ m.url }}" aria-label="{{ t("all-of", name=m.name) }}">{{ t("all") }}</a></li>{% endif %}
+          </ul>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </nav>
+  </details>
+  {% endif %}
+  {% if languages or currencies %}
+  <details class="drop choose" data-swap="choose">
+    <summary>
+      <span class="unseen">{{ t("language-and-currency") }}</span>
+      <span>{% for l in languages if l.current %}{{ l.code|upper }}{% endfor %}{% if languages and currencies %} · {% endif %}{% for c in currencies if c.current %}{{ c.name }}{% endfor %}</span>
+    </summary>
+    <div class="panel">
+      {% if languages %}
+      <ul>
+        {% for l in languages %}<li><a href="{{ l.url }}" lang="{{ l.code }}" hreflang="{{ l.code }}"{% if l.current %} aria-current="true"{% endif %}>{{ l.name }}</a></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if currencies %}
+      <ul>
+        {% for c in currencies %}<li><a href="{{ c.url }}" rel="nofollow"{% if c.current %} aria-current="true"{% endif %}>{{ c.name }}</a></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </details>
+  {% endif %}
+</header>

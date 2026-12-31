@@ -8,7 +8,8 @@ export function meaningOf(column: string, t: Messages, f: Format): string {
   const name = named(t.imports.meanings, kind);
   const last = rest.at(-1);
   if (!last) return name;
-  if (["name", "summary", "description", "meta_title", "meta_description"].includes(kind)) return `${name}, ${f.language(last)}`;
+  if (["name", "summary", "description", "meta_title", "meta_description", "address"].includes(kind))
+    return `${name}, ${f.language(last)}`;
   return `${name}, ${rest.join(", ")}`;
 }
 

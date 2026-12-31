@@ -6,8 +6,10 @@ use crate::net::Upstream;
 use crate::{Address, CallContext, InstallOptions, Modules, Money, Package, ParcelLine, RateRequest, Shares, pack};
 use bytes::Bytes;
 use futures::future::BoxFuture;
+use rc_app::App;
 use rc_app::testing::TestApp;
 use serde_json::{Value, json};
+use sqlx::postgres::PgConnectOptions;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -58,14 +60,19 @@ pub fn trust(p: &Bytes) -> InstallOptions {
 }
 
 pub async fn modules(t: &TestApp, upstream: Upstream, commerce: Arc<dyn Commerce>) -> Modules {
+    build(t.app.clone(), t.db.options.clone(), upstream, commerce).await
+}
+async fn build(app: App, db: PgConnectOptions, upstream: Upstream, commerce: Arc<dyn Commerce>) -> Modules {
     // Compiled code is shared by all tests, otherwise each of them would compile the same again.
     let cache = Cache::new(std::env::temp_dir().join("rustcart-test-cache"), Compiler::Here).expect("cache");
-    Modules::new(t.app.clone(), t.db.options.clone(), cache, upstream, commerce, Shares { memory: Some(256 << 20), tables: Some(TABLES) })
-        .await
-        .expect("modules")
+    Modules::new(app, db, cache, upstream, commerce, Shares { memory: Some(256 << 20), tables: Some(TABLES) }).await.expect("modules")
 }
 pub async fn plain(t: &TestApp) -> Modules {
-    modules(t, Upstream::canned(|_, b| nova_post_reply(b).to_string().into_bytes()), Arc::new(NoCommerce)).await
+    over(t.app.clone(), t.db.options.clone()).await
+}
+/// The same over any database.
+pub async fn over(app: App, db: PgConnectOptions) -> Modules {
+    build(app, db, Upstream::canned(|_, b| nova_post_reply(b).to_string().into_bytes()), Arc::new(NoCommerce)).await
 }
 
 pub fn ctx() -> CallContext {

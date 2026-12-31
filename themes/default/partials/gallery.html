@@ -1,0 +1,25 @@
+<div class="gallery">
+  {% set all = page.pictures|length + page.videos|length %}
+  {% if all %}
+  <ul class="stage"{% if all > 1 %} tabindex="0" aria-label="{{ t("photos") }}"{% endif %}>
+    {% for p in page.pictures %}
+    <li id="photo-{{ loop.index }}" class="wall">
+      <img src="/files/{{ p.id }}?w=960" srcset="/files/{{ p.id }}?w=480 480w, /files/{{ p.id }}?w=960 960w, /files/{{ p.id }}?w=1600 1600w" sizes="(min-width: 60rem) 50vw, 100vw" alt="{{ p.alt or page.name }}"{% if loop.first %} fetchpriority="high"{% else %} loading="lazy"{% endif %} decoding="async"{% if p.width and p.height %} width="{{ p.width }}" height="{{ p.height }}"{% endif %}>
+    </li>
+    {% endfor %}
+    {% for id in page.videos %}
+    <li id="video-{{ loop.index }}" class="wall"><video controls preload="metadata" playsinline src="/files/{{ id }}" aria-label="{{ t("video") }}: {{ page.name }}"></video></li>
+    {% endfor %}
+  </ul>
+  {% if all > 1 %}
+  <ul class="thumbs">
+    {% for p in page.pictures %}<li><a href="#photo-{{ loop.index }}"><img src="/files/{{ p.id }}?w=160" alt="{{ t("photo", number=loop.index) }}" width="72" height="72" loading="lazy"></a></li>
+    {% endfor %}
+    {% for id in page.videos %}<li><a class="film" href="#video-{{ loop.index }}">{{ t("video") }}</a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% else %}
+  <div class="wall"><span class="blank" aria-hidden="true">{{ page.name|first }}</span></div>
+  {% endif %}
+</div>

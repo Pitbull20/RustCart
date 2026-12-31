@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id from (select p.id, row_number() over (order by p.id) as n, count(*) over () as total from product p\n                         join product_store s on s.product_id = p.id and s.store_id = $1\n                         where p.status = 'active' and s.available_from <= $2 and (s.available_until is null or s.available_until > $2)) x\n         where n % $3 = 0 and n < total order by n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "product",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "13605a1f04b4c2688bfed53b848be6714f95b401822bf06f94b093968be0d36a"
+}

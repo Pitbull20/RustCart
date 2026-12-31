@@ -1,0 +1,7 @@
+<nav class="crumbs" aria-label="{{ t("you-are-here") }}">
+  <ol>
+    <li><a href="{{ store.url }}">{{ t("home") }}</a></li>
+    {% for c in trail %}<li><a href="{{ c.url }}"{% if c.lang %} lang="{{ c.lang }}"{% endif %}>{{ c.name }}</a></li>
+    {% endfor %}
+  </ol>
+</nav>

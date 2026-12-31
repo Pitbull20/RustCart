@@ -31,7 +31,8 @@ jobs:
           cargo install sqlx-cli --version 0.9.1 --no-default-features --features postgres,rustls --locked
           export DATABASE_URL="postgres://rustcart:$(cat "$RUSTCART_TEST_DB")@$RUSTCART_TEST_DB_HOST/rustcart"
           cargo sqlx migrate run --source crates/rc-db/migrations
-          cargo sqlx prepare --workspace --check -- --all-targets --all-features
+          cargo sqlx prepare --workspace -- --all-targets --all-features
+          node tools/check-queries.mjs
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
         env: { SQLX_OFFLINE: "true" }
       - run: sudo apt-get install -y postgresql-client-18 || (sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y && sudo apt-get install -y postgresql-client-18)

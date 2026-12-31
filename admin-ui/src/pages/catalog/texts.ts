@@ -27,8 +27,12 @@ export function checkNames(texts: Texts<{ name: string }>, main: string, require
   return Object.fromEntries(bad.map((l) => [`translations.${l}.name`, required]));
 }
 
+/** The language of the field that a mistake is in, if it is one that depends on the language. */
+const languageOf = (field: string) => /^(?:translations|addresses)\.([^.]+)/.exec(field)?.[1];
+export const isWrong = (errors: FieldErrors, language: string) => Object.keys(errors).some((k) => languageOf(k) === language);
+
 /** The language to open so that a mistake can be seen: the present one if it has any. */
 export function wrongLanguage(fields: FieldErrors, now: string): string {
-  const wrong = Object.keys(fields).flatMap((k) => (k.startsWith("translations.") ? [k.split(".")[1] ?? now] : []));
+  const wrong = Object.keys(fields).flatMap((k) => languageOf(k) ?? []);
   return wrong.includes(now) ? now : (wrong[0] ?? now);
 }

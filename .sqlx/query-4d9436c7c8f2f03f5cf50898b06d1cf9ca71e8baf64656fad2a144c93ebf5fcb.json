@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from url_canonical c using unnest($1::uuid[], $2::text[]) f(s, p) where c.store_id = f.s and c.path = f.p and c.entity_id <> $3\n               and not exists (select from page_store s where s.entity_id = c.entity_id and s.store_id = c.store_id)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4d9436c7c8f2f03f5cf50898b06d1cf9ca71e8baf64656fad2a144c93ebf5fcb"
+}

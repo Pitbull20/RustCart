@@ -12,10 +12,13 @@ import { Facts, Tag } from "../../ui/Bits";
 import { Button, IconButton } from "../../ui/Button";
 import { Chips, type Choice, Combo } from "../../ui/Combo";
 import { ask } from "../../ui/Dialog";
-import { FieldError, SelectField, TextField } from "../../ui/Field";
+import { CheckField, FieldError, SelectField, TextField } from "../../ui/Field";
 import { Card, Form, Loaded, NotFound, PageHeader } from "../../ui/Page";
 import { toast } from "../../ui/Toasts";
 import { HistoryLink } from "../audit/HistoryLink";
+import { StoreAnchor } from "../catalog/OpenInStore";
+import { canOpen, storeLink } from "../catalog/storeLink";
+import { CountryField } from "./CountryField";
 import { useKnown } from "./known";
 import { StoreStatus } from "./StoreList";
 import css from "./StorePage.module.css";
@@ -35,6 +38,7 @@ export default function StorePage({ params }: PageProps) {
           <>
             <PageHeader title={store.name} back={{ to: "/stores", label: t.shop.stores.title }}>
               <StoreStatus status={store.status} />
+              {canOpen(store, list) && <StoreAnchor href={storeLink(store, store.default_locale, "", location)} />}
               <HistoryLink kind="store" id={store.id} />
             </PageHeader>
             <StoreForm store={store} />
@@ -48,10 +52,10 @@ export default function StorePage({ params }: PageProps) {
 function StoreForm({ store }: { store: api.StoreView }) {
   const { t, f } = useI18n();
   const editable = useCanSomewhere("store.write");
-  const { name, status, timezone, domains, locales, currencies } = store;
+  const { name, status, timezone, country = null, show_prices_with_tax, domains, locales, currencies } = store;
   const known = useKnown();
   const form = useForm({
-    initial: { name, status, timezone, domains, locales, currencies },
+    initial: { name, status, timezone, country, show_prices_with_tax, domains, locales, currencies },
     required: ["name"],
     async submit(v, base) {
       const closing = base.status === "live" && v.status !== "live";
@@ -83,6 +87,8 @@ function StoreForm({ store }: { store: api.StoreView }) {
               ))}
             </SelectField>
             <TimezoneField {...form.field("timezone")} />
+            <CountryField {...form.field("country")} />
+            <CheckField label={t.shop.stores.withTax} hint={t.shop.stores.withTaxHint} {...form.field("show_prices_with_tax")} />
             <Domains {...form.field("domains")} />
             <ManyOf
               label={t.shop.stores.languages}

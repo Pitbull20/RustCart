@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update store set country = $2 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "country_code",
+            "kind": {
+              "Domain": "Text"
+            }
+          }
+        }
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "42931e450b20d8020fe7fe26bf36f1fc8379e05a71c5931c9dcd873d5c550cab"
+}

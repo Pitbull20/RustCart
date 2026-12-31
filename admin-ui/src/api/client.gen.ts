@@ -204,6 +204,8 @@ export interface CatalogMeta {
 }
 
 export interface Category {
+  /** Of its page, in every language that has a text. */
+  addresses: Record<string, string>;
   id: string;
   media_id?: string | null;
   parent_id?: string | null;
@@ -216,6 +218,8 @@ export interface Category {
 
 /** Missing fields stay as they are. */
 export interface CategoryChanges {
+  /** What is not mentioned stays as it is; `null` removes the entry. */
+  addresses?: Record<string, null | string> | null;
   media_id?: string | null;
   status?: string | null;
   stores?: string[] | null;
@@ -450,6 +454,8 @@ export interface NewLabel {
 
 export interface NewStore {
   code: string;
+  /** Two letters, for example `UA`. */
+  country?: string | null;
   currency: string;
   /** For example `uk` or `pt-BR`. */
   locale: string;
@@ -536,12 +542,15 @@ export interface PatchStaff {
 }
 
 export interface PatchStore {
+  /** `null` forgets it, and prices are shown as they are written. */
+  country?: string | null;
   /** The whole list; the default currency has to stay. */
   currencies?: string[] | null;
   domains?: string[] | null;
   /** The whole list; the default language has to stay. */
   locales?: string[] | null;
   name?: string | null;
+  show_prices_with_tax?: boolean | null;
   status?: string | null;
   timezone?: string | null;
 }
@@ -564,6 +573,11 @@ export interface PriceView {
   compare_at?: string | null;
 }
 
+export interface PricesTax {
+  currency: string;
+  include_tax: boolean;
+}
+
 export interface Problem {
   /** Stable; clients translate it. */
   code: string;
@@ -575,6 +589,8 @@ export interface Problem {
 }
 
 export interface Product {
+  /** Of its page, in every language that has a text. */
+  addresses: Record<string, string>;
   /** By the id of the attribute. */
   attributes: Record<string, AttributeValue>;
   brand_id?: string | null;
@@ -607,6 +623,8 @@ export interface Product {
 
 /** Missing fields stay as they are. */
 export interface ProductChanges {
+  /** What is not mentioned stays as it is; `null` removes the entry. */
+  addresses?: Record<string, null | string> | null;
   /** What is not mentioned stays as it is; `null` removes the entry. */
   attributes?: Record<string, null | AttributeValue> | null;
   brand_id?: string | null;
@@ -764,6 +782,8 @@ export interface StaffView {
 
 export interface StoreView {
   code: string;
+  /** Where the store sells from. Its taxes are in the prices that strangers see. */
+  country?: string | null;
   /** Currencies of the store, the default one goes first. */
   currencies: string[];
   default_currency: string;
@@ -774,6 +794,7 @@ export interface StoreView {
   /** Languages of the store, the default one goes first. */
   locales: string[];
   name: string;
+  show_prices_with_tax: boolean;
   /** `draft`, `live`, `maintenance` or `closed`. */
   status: string;
   timezone: string;
@@ -792,6 +813,35 @@ export interface TableForm {
 export interface TaxClass {
   id: string;
   name: string;
+}
+
+export interface TaxClassInput {
+  name: string;
+}
+
+export interface TaxRate {
+  /** What it is taken from. */
+  classes: string[];
+  country: string;
+  id: string;
+  /** As it is written in a receipt: `VAT 20%`. */
+  name: string;
+  percent: string;
+}
+
+export interface TaxRateInput {
+  classes: string[];
+  country: string;
+  name: string;
+  percent: string;
+}
+
+export interface Taxes {
+  /** The standard one goes first. Every product belongs to one of them. */
+  classes: TaxClass[];
+  /** How prices of the catalogue are written, for each currency. */
+  prices: BaseCurrency[];
+  rates: TaxRate[];
 }
 
 /** RFC 3339, UTC */
@@ -1120,3 +1170,30 @@ export const resolveFailed = (a: { body: Resolve }, signal?: AbortSignal) =>
 
 export const health = (signal?: AbortSignal) =>
   send<Health>("GET", "/system/health", { signal });
+
+export const getTaxes = (signal?: AbortSignal) =>
+  send<Taxes>("GET", "/taxes", { signal });
+
+export const createClass = (a: { body: TaxClassInput }, signal?: AbortSignal) =>
+  send<Created>("POST", "/taxes/classes", { body: a.body, signal });
+
+export const updateClass = (a: { id: string; body: TaxClassInput }, signal?: AbortSignal) =>
+  send<void>("PUT", `/taxes/classes/${encodeURIComponent(a.id)}`, { body: a.body, signal });
+
+/** The standard class stays: new products get it. */
+export const deleteClass = (a: { id: string }, signal?: AbortSignal) =>
+  send<void>("DELETE", `/taxes/classes/${encodeURIComponent(a.id)}`, { signal });
+
+/** Says how prices in this currency are written in the catalogue. Amounts themselves do not change. */
+export const setPrices = (a: { body: PricesTax }, signal?: AbortSignal) =>
+  send<void>("PUT", "/taxes/prices", { body: a.body, signal });
+
+/** Rates of one country add up if a class belongs to several of them. */
+export const createRate = (a: { body: TaxRateInput }, signal?: AbortSignal) =>
+  send<Created>("POST", "/taxes/rates", { body: a.body, signal });
+
+export const updateRate = (a: { id: string; body: TaxRateInput }, signal?: AbortSignal) =>
+  send<void>("PUT", `/taxes/rates/${encodeURIComponent(a.id)}`, { body: a.body, signal });
+
+export const deleteRate = (a: { id: string }, signal?: AbortSignal) =>
+  send<void>("DELETE", `/taxes/rates/${encodeURIComponent(a.id)}`, { signal });

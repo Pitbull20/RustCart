@@ -206,6 +206,7 @@ async fn store_manager_sees_one_store_and_disabled_sees_nothing() {
             locale: "uk".into(),
             currency: "UAH".into(),
             timezone: "UTC".into(),
+            country: None,
         };
         ids.push(t.app.execute(&owner, &c).await.unwrap());
     }

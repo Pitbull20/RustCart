@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select a.locale as \"locale: String\", a.path from category_on_show c join url_canonical a on a.entity_id = c.id and a.store_id = c.store_id\n                 where c.store_id = $1 and a.locale::text = any($2) order by c.id, a.locale",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "locale: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "url_canonical",
+            "name": "locale"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "path",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "url_canonical",
+            "name": "path"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "92a0a98ebfbb6a15417d367c387fde9c1757af96c5d5d55f7f4720416cfec6da"
+}

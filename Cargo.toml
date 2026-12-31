@@ -12,8 +12,10 @@ publish = false
 
 [workspace.dependencies]
 rc-kernel = { path = "crates/rc-kernel" }
+rc-domain = { path = "crates/rc-domain" }
 rc-db = { path = "crates/rc-db" }
 rc-infra = { path = "crates/rc-infra" }
+rc-theme = { path = "crates/rc-theme" }
 rc-app = { path = "crates/rc-app" }
 rc-modules = { path = "crates/rc-modules" }
 rc-web = { path = "crates/rc-web" }

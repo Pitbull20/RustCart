@@ -22,6 +22,7 @@ pub enum Column {
     Description(String),
     MetaTitle(String),
     MetaDescription(String),
+    Address(String),
     Option(String),
     Price(String),
     OldPrice(String),
@@ -61,6 +62,9 @@ const ALIASES: &[(&str, &str)] = &[
     ("mpn", "code:mpn"),
     ("товар", "product"),
     ("handle", "product"),
+    ("адреса", "address"),
+    ("seo url", "address"),
+    ("slug", "address"),
 ];
 
 impl Column {
@@ -85,6 +89,7 @@ impl Column {
             "description" => Column::Description(language()?),
             "meta_title" => Column::MetaTitle(language()?),
             "meta_description" => Column::MetaDescription(language()?),
+            "address" => Column::Address(language()?),
             "option" => Column::Option(a?.to_lowercase()),
             "price" => Column::Price(currency()),
             "old_price" => Column::OldPrice(currency()),
@@ -166,6 +171,7 @@ impl std::fmt::Display for Column {
             Column::Description(l) => write!(f, "description:{l}"),
             Column::MetaTitle(l) => write!(f, "meta_title:{l}"),
             Column::MetaDescription(l) => write!(f, "meta_description:{l}"),
+            Column::Address(l) => write!(f, "address:{l}"),
             Column::Option(o) => write!(f, "option:{o}"),
             Column::Price(c) => write!(f, "price:{c}"),
             Column::OldPrice(c) => write!(f, "old_price:{c}"),

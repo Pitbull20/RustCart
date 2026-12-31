@@ -1,0 +1,60 @@
+# Whole numbers are also given written in the way of the language: $count is for choosing the form,
+# $count_text is for showing.
+skip = Skip to content
+home = Home
+catalog = Catalogue
+all = All
+all-of = All: { $name }
+sections = Sections
+language-and-currency = Language and currency
+you-are-here = You are here
+newest = New arrivals
+empty-shop = Products will appear here soon.
+
+products = Products
+products-found = { $count ->
+    [one] { $count_text } product
+   *[other] { $count_text } products
+}
+empty-category = There is nothing in this section yet.
+inside = Subsections
+sort = Order
+sort-own = Featured
+sort-newest = Newest first
+sort-cheapest = Cheapest first
+sort-dearest = Dearest first
+sort-name = By name
+pages = Pages
+page = Page { $number_text }
+previous = Back
+next = Next
+
+old-price = Old price
+price-from = from { $price }
+no-price = Ask for the price
+tax-included = tax included
+tax-excluded = tax excluded
+no-variants = Not on sale now
+sku = SKU
+other-options = other options will change
+attributes = Specifications
+description = Description
+photos = Photos of the product
+photo = Photo { $number_text }
+video = Video
+yes = yes
+no = no
+
+preview-store = The shop is not open yet. Only people who work here can see this page.
+hidden-draft = This is a draft. Only people who work in the shop can see it.
+hidden-archived = This product is archived. Customers do not see it.
+hidden-dates = This product is not on sale now. Customers do not see it.
+
+missing = There is no such page
+missing-about = The address may have been copied only in part, or the page has been removed.
+to-home = To the first page
+gone = This product is not sold any more
+see-similar = See similar: { $name }
+closed-draft = We are getting ready to open. Please come back a little later.
+closed-maintenance = We are tidying up and will be back soon.
+closed-forever = The shop is closed.

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select r.zone_id from zone_rule r where r.country = $1 and r.region_id is null and r.postcode_from is null and not r.is_exclusion\n           and not exists (select from zone_rule x where x.zone_id = r.zone_id and x.id <> r.id) order by r.zone_id limit 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "zone_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "zone_rule",
+            "name": "zone_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "15bcc27b6f7508a7c7f7085b9580c9def8d0284a1cbc7cf5ede71e33fefee23f"
+}

@@ -95,28 +95,21 @@ CREATE TABLE privacy_request (
 );
 
 -- ---------- Податки ----------
-CREATE TABLE tax_rate (
-  id             uuid PRIMARY KEY,
-  zone_id        uuid NOT NULL REFERENCES zone,
-  name           text NOT NULL,
-  kind           text NOT NULL DEFAULT 'percent' CHECK (kind IN ('percent','fixed_per_unit')),
-  percent        numeric(9,6)  CHECK (percent >= 0),
-  fixed_amount   unit_amount   CHECK (fixed_amount >= 0),
-  fixed_currency currency_code REFERENCES currency,
-  priority       int NOT NULL DEFAULT 0,
-  compound       boolean NOT NULL DEFAULT false,        -- нараховується на базу з попередніми податками
-  valid_during   tstzrange NOT NULL DEFAULT tstzrange(NULL, NULL),
-  CHECK ((kind = 'percent') = (percent IS NOT NULL)),
-  CHECK ((kind = 'fixed_per_unit') = (fixed_amount IS NOT NULL AND fixed_currency IS NOT NULL))
-);
-CREATE TABLE tax_rule (
-  id                 uuid PRIMARY KEY,
-  tax_class_id       uuid NOT NULL REFERENCES tax_class ON DELETE CASCADE,
-  tax_rate_id        uuid NOT NULL REFERENCES tax_rate ON DELETE CASCADE,
-  based_on           text NOT NULL DEFAULT 'shipping' CHECK (based_on IN ('shipping','billing','store')),
-  customer_group_id  uuid REFERENCES customer_group ON DELETE CASCADE,
-  UNIQUE NULLS NOT DISTINCT (tax_class_id, tax_rate_id, based_on, customer_group_id)
-);
+-- Відсоткові ставки за країною вже в міграції 0004_storefront.sql. Тут — решта випадків.
+ALTER TABLE tax_rate ALTER COLUMN percent DROP NOT NULL,
+  ADD COLUMN kind           text NOT NULL DEFAULT 'percent' CHECK (kind IN ('percent','fixed_per_unit')),
+  ADD COLUMN fixed_amount   unit_amount   CHECK (fixed_amount >= 0),
+  ADD COLUMN fixed_currency currency_code REFERENCES currency,
+  ADD COLUMN priority       int NOT NULL DEFAULT 0,
+  ADD COLUMN compound       boolean NOT NULL DEFAULT false,  -- нараховується на базу з попередніми податками
+  ADD COLUMN valid_during   tstzrange NOT NULL DEFAULT tstzrange(NULL, NULL),
+  ADD CHECK ((kind = 'percent') = (percent IS NOT NULL)),
+  ADD CHECK ((kind = 'fixed_per_unit') = (fixed_amount IS NOT NULL AND fixed_currency IS NOT NULL));
+ALTER TABLE tax_rule DROP CONSTRAINT tax_rule_pkey,
+  ADD COLUMN id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  ADD COLUMN based_on           text NOT NULL DEFAULT 'shipping' CHECK (based_on IN ('shipping','billing','store')),
+  ADD COLUMN customer_group_id  uuid REFERENCES customer_group ON DELETE CASCADE,
+  ADD UNIQUE NULLS NOT DISTINCT (tax_class_id, tax_rate_id, based_on, customer_group_id);
 
 -- ---------- Прайси ----------
 -- Базові прайси, ціни й історія вже в міграції 0003_catalog.sql. Тут — акційні, гуртові й договірні.

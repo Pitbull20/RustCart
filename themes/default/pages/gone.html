@@ -1,0 +1,8 @@
+{% extends "layouts/page.html" %}
+{% block title %}{{ t("gone") }} — {{ store.name }}{% endblock %}
+{% block main %}
+<div class="alone">
+  <h1>{{ t("gone") }}</h1>
+  <p>{% if page.instead %}<a class="button" href="{{ page.instead.url }}">{{ t("see-similar", name=page.instead.name) }}</a>{% else %}<a class="button" href="{{ store.url }}">{{ t("to-home") }}</a>{% endif %}</p>
+</div>
+{% endblock %}

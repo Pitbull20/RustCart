@@ -48,6 +48,7 @@ permissions! {
     CatalogRead = "catalog.read",
     CatalogWrite = "catalog.write",
     PriceWrite = "price.write",
+    TaxWrite = "tax.write",
     SettingRead = "setting.read",
     SettingWrite = "setting.write",
     #[strong] SecretWrite = "secret.write",

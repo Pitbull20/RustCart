@@ -17,7 +17,7 @@ const { btree_gist } = await load('@electric-sql/pglite/contrib/btree_gist');
 const db = new PGlite({ extensions: { pg_trgm, btree_gist } });
 console.log((await db.query('select version()')).rows[0].version.split(' on ')[0]);
 // Платформа й основа каталогу вже стали міграціями, решта — проєкт майбутніх етапів.
-const migrated = ['0001_platform', '0003_catalog'].map((f) => join(here, `../crates/rc-db/migrations/${f}.sql`));
+const migrated = ['0001_platform', '0003_catalog', '0004_storefront'].map((f) => join(here, `../crates/rc-db/migrations/${f}.sql`));
 for (const f of [...migrated, ...readdirSync(here).filter((f) => f.endsWith('.sql')).sort().map((f) => join(here, f))]) {
   await db.exec(readFileSync(f, 'utf8'));
   console.log('ok   схема', f.split(/[\\/]/).pop());
@@ -183,10 +183,16 @@ await accepts('подвійне звільнення купона не збив�
   expect('використань', (await one(tx, `select used_total u from promotion where id=$1`, [p])).u, 0);
   await redeem(tx, p, 'a');
 });
-const route = (tx, path, canon, e = uuid()) => tx.query(`insert into url_route(id,store_id,locale,path,entity_kind,entity_id,is_canonical) values ($1,$2,'uk',$3,'product',$4,$5)`, [uuid(), S, path, e, canon]);
-await rejects('дві сутності на одному URL', /url_route_store_id_locale_path_key/, async (tx) => { await route(tx, 'telefon', true); await route(tx, 'telefon', true); });
-await rejects('два канонічні URL однієї сутності', /url_route_canonical/, async (tx) => { const e = uuid(); await route(tx, 'a', true, e); await route(tx, 'b', true, e); });
-await accepts('старий URL лишається для 301', async (tx) => { const e = uuid(); await route(tx, 'old', false, e); await route(tx, 'new', true, e); });
+const address = async (tx, path, e, locale) => {
+  await tx.query(`insert into url_path(store_id,path,entity_kind,entity_id) values ($1,$2,'product',$3)`, [S, path, e]);
+  if (locale) await tx.query(`insert into url_canonical(entity_id,store_id,locale,path) values ($1,$2,$3,$4)`, [e, S, locale, path]);
+};
+await rejects('дві сутності на одному URL, навіть у різних мовах', /url_path_pkey/, async (tx) => { await address(tx, 'telefon', uuid(), 'uk'); await address(tx, 'telefon', uuid(), 'en'); });
+await rejects('два канонічні URL однієї сутності', /url_canonical_pkey/, async (tx) => { const e = uuid(); await address(tx, 'a', e, 'uk'); await address(tx, 'b', e, 'uk'); });
+await rejects('канонічний URL, що належить іншій сутності', /url_canonical_path/, async (tx) => {
+  await address(tx, 'a', uuid(), 'uk'); await tx.query(`insert into url_canonical(entity_id,store_id,locale,path) values ($1,$2,'uk','a')`, [uuid(), S]);
+});
+await accepts('старий URL лишається для 301', async (tx) => { const e = uuid(); await address(tx, 'old', e); await address(tx, 'new', e, 'uk'); });
 await rejects('дві однакові комбінації опцій', /variant_product_id_option_signature_key/, (tx) => tx.query(`insert into variant(id,product_id,sku) values ($1,$2,'SKU-2')`, [uuid(), P]));
 await rejects('другий «домашній» продавець', /vendor_single_house/, (tx) => tx.query(`insert into vendor(id,code,name,is_house) values ($1,'h2','H2',true)`, [uuid()]));
 await rejects('два налаштування з одним ключем для всіх магазинів', /setting_/, async (tx) => {

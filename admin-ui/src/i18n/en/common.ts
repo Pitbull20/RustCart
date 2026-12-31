@@ -12,6 +12,7 @@ export default {
   loadMore: "Show more",
   loading: "Loading…",
   history: "History",
+  openInStore: "Open in store",
   yes: "Yes",
   no: "No",
   never: "never",

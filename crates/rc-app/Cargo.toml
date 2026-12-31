@@ -13,6 +13,7 @@ testing = ["rc-db/testing"]
 rc-db.workspace = true
 rc-infra.workspace = true
 rc-kernel.workspace = true
+rc-domain.workspace = true
 ammonia = "4.2"
 base64 = "0.22"
 bytes.workspace = true
@@ -38,6 +39,8 @@ utoipa = { version = "6", features = ["uuid"] }
 uuid.workspace = true
 
 [dev-dependencies]
+log = "0.4"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry"] }
 rc-app = { path = ".", features = ["testing"] }
 
 [lints]

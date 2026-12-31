@@ -309,6 +309,8 @@ async fn changes(
             Column::Description(x) => text(x, |t| &mut t.description_html),
             Column::MetaTitle(x) => text(x, |t| &mut t.meta_title),
             Column::MetaDescription(x) => text(x, |t| &mut t.meta_description),
+            // Without an address in the file or with a dash in it, the shop makes one.
+            Column::Address(x) => _ = c.addresses.get_or_insert_default().insert(x.clone(), some),
             Column::Attribute(code, locale) => {
                 let a = refs.attributes.iter().find(|a| a.code == *code);
                 let a = a.ok_or_else(|| invalid("unknown_attribute", column.to_string(), "no such attribute"))?;

@@ -30,6 +30,7 @@ async fn store(t: &TestApp, code: &str) -> Uuid {
         locale: "uk".into(),
         currency: "UAH".into(),
         timezone: "Europe/Kyiv".into(),
+        country: None,
     };
     t.app.execute(&Who::system(), &c).await.unwrap()
 }
@@ -53,8 +54,14 @@ async fn failed_command_leaves_no_trace() {
     store(&t, "a").await;
     let before: (i64, i64) =
         sqlx::query_as("select (select count(*) from audit_log), (select count(*) from event_outbox)").fetch_one(&t.db.pool).await.unwrap();
-    let again =
-        store::CreateStore { code: "a".into(), name: "x".into(), locale: "uk".into(), currency: "UAH".into(), timezone: "UTC".into() };
+    let again = store::CreateStore {
+        code: "a".into(),
+        name: "x".into(),
+        locale: "uk".into(),
+        currency: "UAH".into(),
+        timezone: "UTC".into(),
+        country: None,
+    };
     assert_eq!(t.app.execute(&Who::system(), &again).await.unwrap_err().code(), "code_taken");
     let after: (i64, i64) =
         sqlx::query_as("select (select count(*) from audit_log), (select count(*) from event_outbox)").fetch_one(&t.db.pool).await.unwrap();

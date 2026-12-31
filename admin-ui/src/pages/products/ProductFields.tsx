@@ -7,10 +7,11 @@ import { FoldCard } from "../../ui/FoldCard";
 import { LangTabs } from "../../ui/LangTabs";
 import { Card, Columns } from "../../ui/Page";
 import { Videos } from "../../ui/Picture";
+import { AddressField } from "../catalog/AddressField";
 import { useCatalog } from "../catalog/Catalog";
 import { SeoFields } from "../catalog/SeoFields";
 import { StoresField } from "../catalog/StoresField";
-import { isEmpty } from "../catalog/texts";
+import { isEmpty, isWrong } from "../catalog/texts";
 import { AttributeFields } from "./AttributeFields";
 import type { ProductDraft, ProductTexts } from "./draft";
 import { KindAndQuantity } from "./KindAndQuantity";
@@ -39,11 +40,13 @@ export function ProductFields(props: Props) {
   const p = t.products.page;
   const { languages } = useCatalog();
   form.zone("translations");
+  form.zone("addresses");
   const texts = form.values.translations;
   const text = texts[lang];
   const at = (field: string) => `translations.${lang}.${field}`;
   const set = (field: keyof ProductTexts, value: string) =>
     form.update("translations", (all) => ({ ...all, [lang]: { ...all[lang], [field]: value } as ProductTexts }), at(field));
+  const setAddress = (value: string) => form.update("addresses", (all) => ({ ...all, [lang]: value }), `addresses.${lang}`);
   const [uploaded, setUploaded] = useState<string[]>([]);
   const allVideos = useMemo(() => [...videos, ...uploaded], [videos, uploaded]);
   if (!text) return null;
@@ -56,7 +59,7 @@ export function ProductFields(props: Props) {
       value={lang}
       onChange={onLang}
       filled={(l) => !isEmpty(texts[l])}
-      wrong={(l) => Object.keys(form.errors).some((k) => k.startsWith(`translations.${l}.`))}
+      wrong={(l) => isWrong(form.errors, l)}
     />
   );
   const wire = (field: keyof ProductTexts) => ({
@@ -101,11 +104,20 @@ export function ProductFields(props: Props) {
           title={t.catalog.seo}
           summary={described.length ? p.seoFilled(f.list(described.map(f.language))) : p.seoUsual}
           start={described.length > 0}
-          wrong={wrongIn(/^translations\.[^.]+\.meta_/)}
+          wrong={wrongIn(/^(translations\.[^.]+\.meta_|addresses\.)/)}
         >
           <div className="stack">
             <p className="small soft">{t.catalog.seoAbout}</p>
             {tabs}
+            <AddressField
+              language={lang}
+              value={form.values.addresses[lang] ?? ""}
+              saved={form.base.addresses[lang] ?? ""}
+              named={!!text.name.trim()}
+              stores={form.values.stores}
+              onChange={setAddress}
+              error={form.errors[`addresses.${lang}`]}
+            />
             <SeoFields
               value={text}
               onChange={set}

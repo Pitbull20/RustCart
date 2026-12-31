@@ -2503,6 +2503,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "minijinja"
+version = "3.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "509eeb2603a84eccabb4d75f6ec8ba23b46bbf441aaeb863d6b83a5887fd51e4"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "miniz_oxide"
 version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3280,9 +3289,11 @@ dependencies = [
  "image",
  "infer",
  "jiff",
+ "log",
  "rand 0.10.5",
  "rc-app",
  "rc-db",
+ "rc-domain",
  "rc-infra",
  "rc-kernel",
  "rust_decimal",
@@ -3294,6 +3305,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+ "tracing-subscriber",
  "utoipa",
  "uuid",
 ]
@@ -3311,6 +3323,15 @@ dependencies = [
  "tracing",
  "utoipa",
  "uuid",
+]
+
+[[package]]
+name = "rc-domain"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "rc-kernel",
+ "rust_decimal",
 ]
 
 [[package]]
@@ -3397,6 +3418,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "rc-theme"
+version = "0.1.0"
+dependencies = [
+ "fluent-bundle",
+ "hex",
+ "minijinja",
+ "rust-embed",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror",
+ "tracing",
+ "unic-langid",
+]
+
+[[package]]
 name = "rc-web"
 version = "0.1.0"
 dependencies = [
@@ -3407,9 +3444,13 @@ dependencies = [
  "image",
  "ipnetwork",
  "jiff",
+ "percent-encoding",
  "rc-app",
+ "rc-db",
  "rc-infra",
+ "rc-kernel",
  "rc-modules",
+ "rc-theme",
  "rust-embed",
  "serde",
  "serde_json",
@@ -3669,6 +3710,7 @@ dependencies = [
  "rc-infra",
  "rc-kernel",
  "rc-modules",
+ "rc-theme",
  "rc-web",
  "reqwest",
  "serde",

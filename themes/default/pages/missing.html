@@ -1,0 +1,10 @@
+{% extends "layouts/page.html" %}
+{% block title %}{{ t("missing") }} — {{ store.name }}{% endblock %}
+{% block main %}
+<div class="alone">
+  <p class="tag" aria-hidden="true"><strong>404</strong></p>
+  <h1>{{ t("missing") }}</h1>
+  <p>{{ t("missing-about") }}</p>
+  <p><a class="button" href="{{ store.url }}">{{ t("to-home") }}</a></p>
+</div>
+{% endblock %}

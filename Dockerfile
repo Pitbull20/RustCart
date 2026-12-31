@@ -11,6 +11,7 @@ WORKDIR /src
 COPY rust-toolchain.toml Cargo.toml Cargo.lock ./
 COPY crates crates
 COPY wit wit
+COPY themes themes
 COPY .sqlx .sqlx
 COPY --from=ui /ui/dist admin-ui/dist
 # Queries are checked against the descriptions in .sqlx, no database is needed.

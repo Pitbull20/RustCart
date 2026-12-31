@@ -2,82 +2,15 @@
 
 #![allow(clippy::unwrap_used)]
 
-use axum::Router;
+mod site;
+
 use axum::body::Body;
-use axum::http::{Request, StatusCode, header};
-use http_body_util::BodyExt;
-use rc_app::testing::{PASSWORD, TestApp};
-use rc_app::{auth, settings};
-use rc_modules::testing::{FLAT_RATE, package, plain};
-use rc_web::{Options, Web};
+use axum::http::{Request, header};
+use rc_app::settings;
+use rc_app::testing::PASSWORD;
+use rc_modules::testing::{FLAT_RATE, package};
 use serde_json::{Value, json};
-use std::sync::Arc;
-use tower::ServiceExt;
-
-const ORIGIN: &str = "https://shop.example.com";
-
-struct Site {
-    t: TestApp,
-    router: Router,
-}
-struct Reply {
-    status: StatusCode,
-    headers: axum::http::HeaderMap,
-    body: Vec<u8>,
-}
-impl Reply {
-    fn json(&self) -> Value {
-        serde_json::from_slice(&self.body).unwrap_or(Value::Null)
-    }
-    fn code(&self) -> String {
-        self.json()["code"].as_str().unwrap_or_default().into()
-    }
-}
-impl Site {
-    async fn new() -> Self {
-        let t = TestApp::new().await;
-        let modules = plain(&t).await;
-        let config = Arc::new(Options { public_url: format!("{ORIGIN}/").parse().unwrap(), trusted_proxies: vec![], version: "0" });
-        let router = rc_web::router(Web { app: t.app.clone(), modules, config });
-        Site { t, router }
-    }
-    async fn send(&self, r: Request<Body>) -> Reply {
-        let r = self.router.clone().oneshot(r).await.unwrap();
-        let (status, headers) = (r.status(), r.headers().clone());
-        Reply { status, headers, body: r.into_body().collect().await.unwrap().to_bytes().to_vec() }
-    }
-    async fn call(&self, cookie: &str, method: &str, path: &str, body: Value) -> Reply {
-        let mut b = Request::builder()
-            .method(method)
-            .uri(format!("/api/admin/v1{path}"))
-            .header(header::COOKIE, cookie)
-            .header(header::ORIGIN, ORIGIN);
-        let body = if body.is_null() {
-            Body::empty()
-        } else {
-            b = b.header(header::CONTENT_TYPE, "application/json");
-            Body::from(body.to_string())
-        };
-        self.send(b.body(body).unwrap()).await
-    }
-    /// Goes through the setup link like a real owner.
-    async fn owner(&self) -> String {
-        let token = auth::setup_token(&self.t.app).await.unwrap().unwrap();
-        assert_eq!(self.call("", "POST", "/auth/link", json!({ "token": token })).await.json()["kind"], "setup");
-        let r = self
-            .call("", "POST", "/auth/link/use", json!({ "token": token, "password": PASSWORD, "email": "o@example.com", "name": "O" }))
-            .await;
-        assert_eq!(r.status, 200);
-        sqlx::query("insert into setting (namespace, key, value) values ('core.security', 'mfa_required', 'false')")
-            .execute(&self.t.db.pool)
-            .await
-            .unwrap();
-        cookie(&r)
-    }
-}
-fn cookie(r: &Reply) -> String {
-    r.headers[header::SET_COOKIE].to_str().unwrap().split(';').next().unwrap().into()
-}
+use site::{ORIGIN, Reply, Site};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn session_cookie_and_forged_requests() {
@@ -281,6 +214,11 @@ async fn description_matches_the_router() {
                     json!({})
                 }
                 "/options/{id}/values" | "/attributes/{id}/choices" => json!({ "label": "x" }),
+                "/taxes/prices" => json!({ "currency": "UAH", "include_tax": true }),
+                "/taxes/classes" | "/taxes/classes/{id}" if method != "delete" => json!({ "name": "x" }),
+                "/taxes/rates" | "/taxes/rates/{id}" if method != "delete" => {
+                    json!({ "name": "x", "country": "UA", "percent": "1", "classes": [] })
+                }
                 "/product-bulk" => json!({ "ids": [], "action": { "do": "delete" } }),
                 _ => Value::Null,
             };

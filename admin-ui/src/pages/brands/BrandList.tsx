@@ -15,7 +15,7 @@ import { ask, Dialog } from "../../ui/Dialog";
 import { TextField } from "../../ui/Field";
 import { Card, Empty, Form, Loaded, PageHeader } from "../../ui/Page";
 import { Picture } from "../../ui/Picture";
-import { type Column, Table } from "../../ui/Table";
+import { type Column, RowButton, Table } from "../../ui/Table";
 import { toast } from "../../ui/Toasts";
 import { HistoryLink } from "../audit/HistoryLink";
 import { PictureField } from "../files/PictureField";
@@ -37,13 +37,7 @@ export default function BrandList() {
       cell: (x) => (
         <span className={css.brand}>
           <Picture id={x.media_id} />
-          {editable ? (
-            <button type="button" className={css.name} onClick={() => setOpen(x)}>
-              {x.name}
-            </button>
-          ) : (
-            <span className="strong">{x.name}</span>
-          )}
+          {editable ? <RowButton onClick={() => setOpen(x)}>{x.name}</RowButton> : <span className="strong">{x.name}</span>}
         </span>
       ),
     },

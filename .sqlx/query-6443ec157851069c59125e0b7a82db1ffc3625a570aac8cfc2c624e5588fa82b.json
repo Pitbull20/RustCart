@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from url_canonical where entity_id = $1 and locale::text <> all($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6443ec157851069c59125e0b7a82db1ffc3625a570aac8cfc2c624e5588fa82b"
+}

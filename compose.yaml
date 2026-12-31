@@ -24,6 +24,9 @@ services:
       # A limit for every PostgreSQL process. Without it one query of a module could restart the whole
       # database. Raise it together with shared_buffers.
       PG_PROCESS_MEMORY_MB: ${PG_PROCESS_MEMORY_MB:-800}
+    # Processes that work on one large query together exchange data here. Docker gives 64 MB, and then such a query
+    # fails in a shop with a hundred thousand products.
+    shm_size: 256m
     volumes: [db:/var/lib/postgresql, db-secrets:/secrets:ro]
     healthcheck: { test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, rustcart], interval: 3s, retries: 40 }
 

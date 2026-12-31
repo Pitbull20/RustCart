@@ -854,6 +854,124 @@ test("a person without the right to prices changes everything else", async ({ br
   await theirs.close();
 });
 
+/** Where the storefront of the store with a domain is: the scheme and the port of the admin panel. */
+const storefront = (domain: string) => {
+  const { protocol, port } = new URL(page.url());
+  return `${protocol}//${domain}${port && `:${port}`}`;
+};
+const openInStore = () => page.getByRole("link", { name: "Відкрити в магазині" });
+/** The screen that is open now, also as a phone shows it. */
+const checkScreen = async (what: string) => {
+  await accessible(page, what);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await fits(page, what);
+  await page.setViewportSize({ width: 1280, height: 720 });
+};
+
+test("the address of a page: a taken one is refused, a new one leads to the storefront", async () => {
+  const [tea] = (await api<{ items: { id: string }[] }>("/products?q=цейлонський")).items;
+  const taken = (await api<{ addresses: { uk: string } }>(`/products/${tea?.id}`)).addresses.uk;
+  await open("Товари");
+  await page.getByRole("link", { name: "Футболка бавовняна" }).click();
+  const seo = page.getByRole("button", { name: "Для пошукових систем" });
+  const address = page.getByLabel("Адреса сторінки");
+  await seo.click();
+  const made = await address.inputValue();
+  await address.fill(taken);
+  // Folded again: a mistake that only the server can see has to unfold it.
+  await seo.click();
+  await save();
+  await expect(address).toBeFocused();
+  await expect(address).toHaveAccessibleDescription(/вже веде на іншу сторінку/);
+  await checkScreen("an address that is taken");
+  await address.fill("/Futbolka/");
+  await save();
+  await expect(address).toHaveValue("futbolka");
+  await page.reload();
+  await seo.click();
+  await expect(address).toHaveValue("futbolka");
+  await expect(openInStore()).toHaveAttribute("href", `${storefront("kava.example.com")}/futbolka`);
+  await expect(openInStore()).toHaveAttribute("target", "_blank");
+  await expect(openInStore()).toHaveAttribute("rel", "noreferrer");
+  // Emptied, it is made from the name again, although the product has had this address before.
+  await address.fill("");
+  await save();
+  await expect(address).toHaveValue(made);
+
+  await open("Категорії");
+  await page.getByRole("tree").getByRole("link", { name: "Напої" }).click();
+  await expect(openInStore()).toHaveAttribute("href", `${storefront("kava.example.com")}/${await address.inputValue()}`);
+  await checkScreen("the address of a category");
+});
+
+test("tax rates, classes and prices without the tax", async () => {
+  await open("Податки");
+  await expect(page.getByRole("heading", { name: "Ставок ще немає" })).toBeVisible();
+  await page.getByRole("button", { name: "Додати клас" }).click();
+  await dialog().getByLabel("Назва", { exact: true }).fill("Книги");
+  await dialog().getByRole("button", { name: "Додати клас" }).click();
+  await expect(toast("Клас додано")).toBeVisible();
+  await page.getByRole("button", { name: "Додати ставку" }).click();
+  await dialog().getByLabel("Назва", { exact: true }).fill("ПДВ 20%");
+  await choose(dialog().getByRole("combobox", { name: "Країна" }), "Україна");
+  await dialog().getByLabel("Ставка, %").fill("багато");
+  await dialog().getByRole("button", { name: "Додати ставку" }).click();
+  await expect(dialog().getByLabel("Ставка, %")).toHaveAccessibleDescription(/Число від 0 до 999/);
+  await dialog().getByLabel("Ставка, %").fill("19,5");
+  await checkScreen("a new rate");
+  await dialog().getByRole("button", { name: "Додати ставку" }).click();
+  const rate = page.getByRole("table", { name: "Ставки" }).getByRole("row", { name: /ПДВ 20%/ });
+  await expect(rate).toContainText("Україна");
+  await expect(rate).toContainText("19,5");
+
+  const prices = async () => (await api<{ prices: { code: string; prices_include_tax: boolean }[] }>("/taxes")).prices;
+  const uah = page.getByLabel("Ціни в UAH уже з податком");
+  await uah.uncheck();
+  await save();
+  await expect.poll(async () => (await prices()).find((p) => p.code === "UAH")?.prices_include_tax).toBe(false);
+  await page.reload();
+  await expect(uah).not.toBeChecked();
+  await checkScreen("taxes");
+
+  // Nothing is left behind: the tests of the storefront count on prices as they are written.
+  await uah.check();
+  await save();
+  await expect.poll(async () => (await prices()).every((p) => p.prices_include_tax)).toBe(true);
+  const remove = async () => {
+    await dialog().getByRole("button", { name: "Видалити" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Видалити" }).click();
+  };
+  await rate.getByRole("button", { name: "ПДВ 20%" }).click();
+  await remove();
+  await expect(page.getByRole("heading", { name: "Ставок ще немає" })).toBeVisible();
+  const classes = page.getByRole("table", { name: "Класи товарів" });
+  await classes.getByRole("button", { name: "Книги" }).click();
+  await remove();
+  await expect(classes.getByRole("row", { name: /Книги/ })).toHaveCount(0);
+});
+
+test("the country of a store and prices with the tax", async () => {
+  await open("Магазини");
+  await main().getByRole("link", { name: "Посуд" }).click();
+  // It has no domain of its own, so it is served at the address of the admin panel.
+  await expect(openInStore()).toHaveAttribute("href", `${new URL(page.url()).origin}/`);
+  const country = page.getByRole("combobox", { name: "Країна" });
+  const withTax = page.getByLabel("Показувати ціни з податком");
+  await expect(country).toHaveAccessibleDescription(/податки в цінах не враховуються/);
+  await choose(country, "Україна");
+  await withTax.uncheck();
+  await save();
+  await expect(toast("Магазин збережено")).toBeVisible();
+  await page.reload();
+  await expect(country).toHaveValue("Україна");
+  await expect(withTax).not.toBeChecked();
+  await checkScreen("a store with a country");
+  await withTax.check();
+  await save();
+  const stores = () => api<{ name: string; show_prices_with_tax: boolean }[]>("/stores");
+  await expect.poll(async () => (await stores()).find((s) => s.name === "Посуд")?.show_prices_with_tax).toBe(true);
+});
+
 const SCREENS = [
   "/products",
   "/products?q=nothing",
@@ -866,6 +984,7 @@ const SCREENS = [
   "/options/new",
   "/attributes",
   "/attributes/new",
+  "/taxes",
 ];
 for (const colorScheme of ["light", "dark"] as const) {
   test(`every screen of the catalogue is accessible and fits a phone, ${colorScheme} theme`, async () => {

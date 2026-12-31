@@ -10,11 +10,13 @@ publish.workspace = true
 rc-app.workspace = true
 rc-infra.workspace = true
 rc-modules.workspace = true
+rc-theme.workspace = true
 axum.workspace = true
 bytes.workspace = true
 jiff.workspace = true
 futures.workspace = true
 ipnetwork.workspace = true
+percent-encoding = "2"
 rust-embed = "8"
 serde.workspace = true
 serde_json.workspace = true
@@ -28,6 +30,8 @@ utoipa-axum = "0.3"
 uuid.workspace = true
 
 [dev-dependencies]
+rc-db = { workspace = true, features = ["testing"] }
+rc-kernel.workspace = true
 http-body-util = "0.1"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 sqlx.workspace = true

@@ -1,0 +1,7 @@
+{% extends "layouts/base.html" %}
+{% block body %}
+<main id="main" class="alone" tabindex="-1">
+  <h1>{{ store.name }}</h1>
+  <p>{{ t({"draft": "closed-draft", "maintenance": "closed-maintenance", "closed": "closed-forever"}[status]) }}</p>
+</main>
+{% endblock %}

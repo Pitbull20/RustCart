@@ -1,0 +1,149 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select p.status, p.tax_class_id, b.name as \"brand?\", t.name, t.locale as \"locale: String\", t.summary, t.description_html, t.meta_title, t.meta_description,\n                p.status = 'active' and s.available_from <= $5 and (s.available_until is null or s.available_until > $5) as \"on_sale!\",\n                (select jsonb_object_agg(locale, path) from url_canonical a where a.entity_id = p.id and a.store_id = $2) as addresses,\n                (select c.path from product_category pc join category_on_show c on c.id = pc.category_id and c.store_id = $2\n                 where pc.product_id = p.id order by pc.is_primary desc, cardinality(c.path) desc, c.position, c.id limit 1) as category\n         from product p join product_store s on s.product_id = p.id and s.store_id = $2 left join brand b on b.id = p.brand_id\n         cross join lateral (select * from product_translation x where x.product_id = p.id\n                             order by locale <> $3::text, locale <> $4::text, locale limit 1) t\n         where p.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "tax_class_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "product",
+            "name": "tax_class_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "brand?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brand",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product_translation",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "locale: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product_translation",
+            "name": "locale"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "summary",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product_translation",
+            "name": "summary"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "description_html",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product_translation",
+            "name": "description_html"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "meta_title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product_translation",
+            "name": "meta_title"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "meta_description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product_translation",
+            "name": "meta_description"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "on_sale!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "addresses",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "category",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "7a5550ed4e6b4df1457aad6385cb1fab11878920287b350d685662deaa906482"
+}

@@ -219,7 +219,14 @@ async fn events_and_tasks_reach_the_module() {
     let m = plain(&t).await;
     let p = package(HOSTILE, |_| {});
     m.install(&owner, p.clone(), trust(&p)).await.unwrap();
-    let c = store::CreateStore { code: "a".into(), name: "a".into(), locale: "uk".into(), currency: "UAH".into(), timezone: "UTC".into() };
+    let c = store::CreateStore {
+        code: "a".into(),
+        name: "a".into(),
+        locale: "uk".into(),
+        currency: "UAH".into(),
+        timezone: "UTC".into(),
+        country: None,
+    };
     let id = t.app.execute(&owner, &c).await.unwrap();
     let stop = CancellationToken::new();
     let w = m.register(Worker::new(t.app.clone(), 4, Duration::from_secs(10)).first_pause(Duration::from_millis(20)));

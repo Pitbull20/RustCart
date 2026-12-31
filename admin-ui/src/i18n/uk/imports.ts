@@ -97,6 +97,7 @@ const imports: Messages["imports"] = {
     description: "Повний опис",
     meta_title: "Заголовок для пошукових систем",
     meta_description: "Опис для пошукових систем",
+    address: "Адреса сторінки",
     option: "Опція",
     price: "Ціна",
     old_price: "Стара ціна",
