@@ -87,10 +87,13 @@ async fn second_factor_end_to_end() {
     let half = t.who(&s.token).await;
     let (a, b) = tokio::join!(auth::enter_code(&t.app, &half, &recovery[0]), auth::enter_code(&t.app, &half, &recovery[0]));
     assert!(a.is_ok() != b.is_ok());
-    // Guessing codes is limited too.
-    for _ in 0..4 {
-        assert_eq!(code(auth::enter_code(&t.app, &half, "123456").await), "bad_code");
+    // Guessing codes is limited too. The loser of the race above has or has not taken one attempt of the five:
+    // success wipes the count, and it may come before or after.
+    let mut guesses = 0;
+    while code(auth::enter_code(&t.app, &half, "123456").await) == "bad_code" {
+        guesses += 1;
     }
+    assert!((4..=5).contains(&guesses), "{guesses} guesses");
     assert_eq!(code(auth::enter_code(&t.app, &half, "123456").await), "too_many_attempts");
 }
 fn decode32(s: &str) -> Vec<u8> {
