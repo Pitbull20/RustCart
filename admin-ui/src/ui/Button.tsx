@@ -41,6 +41,16 @@ export function IconButton({ label, ...rest }: Omit<ButtonProps, "children"> & {
   return <Button look="quiet" aria-label={label} title={label} {...rest} />;
 }
 
+/** A page outside of the admin panel, in a new tab. */
+export function OutButton({ look, icon: Icon, href, children }: Common & { href: string }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className={names(look, false)}>
+      {Icon && <Icon size={17} aria-hidden="true" />}
+      {children}
+    </a>
+  );
+}
+
 export function LinkButton({ look, icon: Icon, to, children }: Common & { to: string }) {
   return (
     <Link to={to} className={names(look, false)}>

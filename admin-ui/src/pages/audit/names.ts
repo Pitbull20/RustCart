@@ -10,6 +10,7 @@ import {
   rolesQuery,
   staffQuery,
   storesQuery,
+  taxesQuery,
 } from "../../api/queries";
 import { useCan } from "../../app/access";
 import { useI18n } from "../../i18n";
@@ -48,6 +49,8 @@ export function useNames(records: AuditRecord[], target?: { kind: string; id: st
   const staff = useQuery({ ...staffQuery, ...team });
   const roles = useQuery({ ...rolesQuery, ...team });
   const stores = useQuery({ ...storesQuery, enabled: can("store.read") });
+  const taxed = records.some((r) => r.target_kind?.startsWith("tax_"));
+  const taxes = useQuery({ ...taxesQuery, enabled: can("setting.read") && taxed });
   const modules = useQuery({ ...modulesQuery, enabled: can("module.read") });
   const brands = useQuery({ ...brandsQuery, ...catalogue });
   const categories = useQuery({ ...categoriesQuery, ...catalogue });
@@ -62,6 +65,7 @@ export function useNames(records: AuditRecord[], target?: { kind: string; id: st
     ...(staff.data ?? []).map((x): Named => [x.id, x.name]),
     ...(roles.data ?? []).map((x): Named => [x.id, roleName(x, t)]),
     ...(stores.data ?? []).map((x): Named => [x.id, x.name]),
+    ...[...(taxes.data?.rates ?? []), ...(taxes.data?.classes ?? [])].map((x): Named => [x.id, x.name]),
     ...(modules.data ?? []).map((x): Named => [x.id, moduleName(x, lang)]),
     ...(brands.data ?? []).map((x): Named => [x.id, x.name]),
     ...(categories.data ?? []).map((x): Named => [x.id, nameIn(x.names, lang)]),

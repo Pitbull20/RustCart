@@ -102,6 +102,7 @@ export default {
     description: "Full description",
     meta_title: "Title for search engines",
     meta_description: "Description for search engines",
+    address: "Address of the page",
     option: "Option",
     price: "Price",
     old_price: "Old price",

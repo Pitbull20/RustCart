@@ -22,6 +22,11 @@ const open: Record<string, (page: Page) => Promise<unknown>> = {
     await p.goto("/admin/stores");
     await p.getByRole("main").getByRole("link", { name: "Кава й чай" }).click();
   },
+  taxes: (p) => p.goto("/admin/taxes"),
+  "tax-rate": async (p) => {
+    await p.goto("/admin/taxes");
+    await p.getByRole("button", { name: "Додати ставку" }).click();
+  },
   files: (p) => p.goto("/admin/files"),
   "files-details": async (p) => {
     await p.goto("/admin/files");
@@ -111,6 +116,11 @@ const open: Record<string, (page: Page) => Promise<unknown>> = {
     await p.goto("/admin/products");
     await p.getByRole("link", { name: "Футболка бавовняна" }).click();
     await p.getByRole("textbox", { name: "Повний опис" }).waitFor();
+  },
+  "product-address": async (p) => {
+    await open.product?.(p);
+    const seo = p.getByRole("button", { name: "Для пошукових систем" });
+    if ((await seo.getAttribute("aria-expanded")) === "false") await seo.click();
   },
   "product-variant": async (p) => {
     await open.product?.(p);

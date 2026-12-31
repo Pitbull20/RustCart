@@ -1,6 +1,7 @@
 import type { AttributeValue, CatalogMeta, Product, ProductChanges, ProductText } from "../../api/client.gen";
 import { plain } from "../../lib/decimal";
 import { merge, mergeLists, same } from "../../lib/same";
+import { addressChanges, readAddresses } from "../catalog/addresses";
 import { readTexts, type Texts, textChanges } from "../catalog/texts";
 import { oneVariant, readVariant, type VariantDraft, variantBody, withoutLost } from "./variants/draft";
 
@@ -12,6 +13,7 @@ const NO_TEXT: ProductTexts = { name: "", summary: "", description_html: "", met
 
 export interface ProductDraft {
   translations: Texts<ProductTexts>;
+  addresses: Record<string, string>;
   status: string;
   kind: string;
   brand_id: string | null;
@@ -44,6 +46,7 @@ export function emptyProduct(meta: CatalogMeta, stores: string[]): ProductDraft 
   return {
     ...usual(meta),
     translations: readTexts(meta.languages, {}, NO_TEXT),
+    addresses: readAddresses({}, meta.languages),
     status: "active",
     brand_id: null,
     stores,
@@ -61,6 +64,7 @@ export function readProduct(p: Product, meta: CatalogMeta, typed: Typed): Produc
   ]);
   return {
     translations: readTexts(meta.languages, p.translations, NO_TEXT),
+    addresses: readAddresses(p.addresses, meta.languages),
     status: p.status,
     kind: p.kind,
     brand_id: p.brand_id ?? null,
@@ -79,12 +83,13 @@ export function readProduct(p: Product, meta: CatalogMeta, typed: Typed): Produc
 
 /** Only what has been touched. Variants always go as a whole list, this is how the server wants them. */
 export function changesOf(edits: Partial<ProductDraft>, base: ProductDraft, languages: string[]): ProductChanges {
-  const { translations, attributes, options, variants, min_qty, qty_step, max_qty, ...rest } = edits;
+  const { translations, addresses, attributes, options, variants, min_qty, qty_step, max_qty, ...rest } = edits;
   const out: ProductChanges = rest;
   if (min_qty !== undefined) out.min_qty = number(min_qty);
   if (qty_step !== undefined) out.qty_step = number(qty_step);
   if (max_qty !== undefined) out.max_qty = max_qty.trim() ? number(max_qty) : null;
   if (translations) out.translations = textChanges(translations, base.translations);
+  if (addresses) out.addresses = addressChanges(addresses, base.addresses);
   if (attributes) out.attributes = attributeChanges(attributes, base.attributes, languages);
   if (options) out.options = options;
   if (variants) out.variants = variants.map(variantBody);

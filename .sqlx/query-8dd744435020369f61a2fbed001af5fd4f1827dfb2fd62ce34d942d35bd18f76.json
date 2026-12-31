@@ -1,0 +1,101 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select t.id as option, t.label as option_label, t.display, x.id, x.label, x.swatch, x.media_id\n         from product_option o join option_type t on t.id = o.option_type_id join option_value x on x.option_type_id = t.id and x.id = any($2)\n         where o.product_id = $1 order by o.position, t.id, x.position, x.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "option",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "option_type",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "option_label",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "option_type",
+            "name": "label"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "display",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "option_type",
+            "name": "display"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "option_value",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "label",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "option_value",
+            "name": "label"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "swatch",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "option_value",
+            "name": "swatch"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "media_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "option_value",
+            "name": "media_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "8dd744435020369f61a2fbed001af5fd4f1827dfb2fd62ce34d942d35bd18f76"
+}

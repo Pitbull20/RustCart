@@ -1,0 +1,9 @@
+{% extends "layouts/base.html" %}
+{% block body %}
+  {% if preview %}<p class="notice">{{ t("preview-store") }}</p>{% endif %}
+  {% include "partials/header.html" %}
+  <main id="main" tabindex="-1">
+    {% block main %}{% endblock %}
+  </main>
+  {% include "partials/footer.html" %}
+{% endblock %}

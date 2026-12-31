@@ -17,7 +17,9 @@ pub mod secrets;
 pub mod settings;
 pub mod staff;
 pub mod store;
+pub mod storefront;
 pub mod system;
+pub mod tax;
 pub mod thumbnail;
 pub mod worker;
 

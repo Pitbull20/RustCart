@@ -9,6 +9,7 @@ import { useAction } from "../../lib/action";
 import { named } from "../../lib/describe";
 import { navigate } from "../../lib/router";
 import { merge } from "../../lib/same";
+import { pathOf } from "../../lib/tree";
 import { Badge } from "../../ui/Bits";
 import { Button, LinkButton } from "../../ui/Button";
 import { ask } from "../../ui/Dialog";
@@ -19,6 +20,7 @@ import { StaleNotice, useVersionedForm } from "../../ui/versioned";
 import { HistoryLink } from "../audit/HistoryLink";
 import { CatalogGate, useCatalog, useTextLanguage } from "../catalog/Catalog";
 import { useCategories } from "../catalog/categories";
+import { OpenInStore } from "../catalog/OpenInStore";
 import { checkNames, namesIn, wrongLanguage } from "../catalog/texts";
 import { CategoryFields } from "./CategoryFields";
 import { changesOf, readCategory } from "./draft";
@@ -63,12 +65,16 @@ function CategoryForm({ category }: { category: api.Category }) {
     toast({ kind: "ok", text: c.deleted });
     await navigate("/categories", { force: true });
   });
+  // A category is on show only together with everything above it.
+  const chain = categories ? pathOf(categories.tree, id) : [];
+  const onShow = chain.length ? base.stores.filter((s) => chain.every((x) => x.status === "active" && x.stores.includes(s))) : [];
   const show = (field: string, v: unknown) =>
     field === "status" ? named({ active: c.shown, hidden: t.catalog.hidden }, String(v)) : null;
   return (
     <>
       <PageHeader title={name} back={{ to: "/categories", label: c.title }}>
         {base.status === "hidden" && <Badge tone="neutral">{t.catalog.hidden}</Badge>}
+        <OpenInStore stores={onShow} addresses={base.addresses} language={lang} />
         <LinkButton look="quiet" icon={Package} to={`/products?category=${id}`}>
           {c.showProducts}
         </LinkButton>

@@ -1,6 +1,17 @@
 .wrap {
   overflow-x: auto;
 }
+.open {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--rust);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
 .table {
   width: 100%;
   border-collapse: collapse;

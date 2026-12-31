@@ -18,6 +18,15 @@ export interface Selection<T> {
   label: string;
 }
 
+/** The name of a line that opens what the line stands for, where there is no page of its own to link to. */
+export function RowButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" className={css.open} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
 interface Props<T> {
   label: string;
   rows: T[];

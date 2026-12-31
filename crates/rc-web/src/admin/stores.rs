@@ -32,10 +32,13 @@ struct NewStore {
     locale: String,
     currency: String,
     timezone: String,
+    /// Two letters, for example `UA`.
+    country: Option<String>,
 }
 #[utoipa::path(post, path = "/stores", request_body = NewStore, responses((status = 200, body = Created), (status = 422, body = Problem)))]
 async fn create_store(State(web): State<Web>, Me(who): Me, Json(b): Json<NewStore>) -> Answer<Created> {
-    let c = store::CreateStore { code: b.code, name: b.name, locale: b.locale, currency: b.currency, timezone: b.timezone };
+    let c =
+        store::CreateStore { code: b.code, name: b.name, locale: b.locale, currency: b.currency, timezone: b.timezone, country: b.country };
     Ok(Json(Created { id: web.app.execute(&who, &c).await? }))
 }
 #[derive(Deserialize, ToSchema)]
@@ -49,6 +52,11 @@ struct PatchStore {
     locales: Option<Vec<String>>,
     /// The whole list; the default currency has to stay.
     currencies: Option<Vec<String>>,
+    /// `null` forgets it, and prices are shown as they are written.
+    #[serde(default, deserialize_with = "rc_app::catalog::given")]
+    #[schema(value_type = Option<String>)]
+    country: Option<Option<String>>,
+    show_prices_with_tax: Option<bool>,
 }
 #[utoipa::path(patch, path = "/stores/{id}", request_body = PatchStore, params(("id" = Uuid, Path)), responses((status = 204), (status = 422, body = Problem)))]
 async fn update_store(State(web): State<Web>, Me(who): Me, Path(id): Path<Uuid>, Json(b): Json<PatchStore>) -> Done {
@@ -60,6 +68,8 @@ async fn update_store(State(web): State<Web>, Me(who): Me, Path(id): Path<Uuid>,
         domains: b.domains,
         locales: b.locales,
         currencies: b.currencies,
+        country: b.country,
+        show_prices_with_tax: b.show_prices_with_tax,
     };
     web.app.execute(&who, &c).await?;
     DONE

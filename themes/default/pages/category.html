@@ -1,0 +1,47 @@
+{% extends "layouts/page.html" %}
+{% block title %}{{ head.title }}{% if page.paging.page > 1 %} · {{ t("page", number=page.paging.page) }}{% endif %}{% endblock %}
+{% block main %}
+{% set trail = crumbs[:-1] %}{% include "partials/crumbs.html" %}
+<header class="heading">
+  <h1{% if page.lang %} lang="{{ page.lang }}"{% endif %}>{{ page.name }}</h1>
+  <p>{{ t("products-found", count=page.paging.total) }}</p>
+</header>
+{% if page.children %}
+<nav class="inside" aria-label="{{ t("inside") }}">
+  <ul>
+    {% for c in page.children %}<li><a href="{{ c.url }}"{% if c.lang %} lang="{{ c.lang }}"{% endif %}>{{ c.name }}</a></li>
+    {% endfor %}
+  </ul>
+</nav>
+{% endif %}
+{% if page.products %}
+{% if page.paging.total > 1 %}
+<nav class="sort" aria-label="{{ t("sort") }}">
+  <ul>
+    {% for s in page.sorts %}<li><a href="{{ s.url }}" rel="nofollow"{% if s.current %} aria-current="true"{% endif %}>{{ t({"": "sort-own", "new": "sort-newest", "price": "sort-cheapest", "-price": "sort-dearest", "name": "sort-name"}[s.code]) }}</a></li>
+    {% endfor %}
+  </ul>
+</nav>
+{% endif %}
+<h2 class="unseen">{{ t("products") }}</h2>
+<ul class="shelf">
+  {% for card in page.products %}{% include "partials/card.html" %}{% endfor %}
+</ul>
+{% if page.pages %}
+<nav class="pages" aria-label="{{ t("pages") }}">
+  {% if page.previous %}<a class="step" rel="prev" href="{{ page.previous }}">{{ t("previous") }}</a>{% endif %}
+  <ul>
+    {% for p in page.pages %}
+    <li>{% if p.number %}<a href="{{ p.url }}" aria-label="{{ t("page", number=p.number) }}"{% if p.current %} aria-current="page"{% endif %}>{{ p.number|number }}</a>{% else %}<span aria-hidden="true">…</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% if page.next %}<a class="step" rel="next" href="{{ page.next }}">{{ t("next") }}</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<p class="empty">{{ t("empty-category") }}</p>
+{% endif %}
+{% if page.description_html and page.paging.page == 1 %}
+<div class="prose"{% if page.lang %} lang="{{ page.lang }}"{% endif %}>{{ page.description_html|safe }}</div>
+{% endif %}
+{% endblock %}

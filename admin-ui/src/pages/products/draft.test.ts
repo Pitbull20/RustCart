@@ -31,6 +31,7 @@ const product: Product = {
   qty_step: "0.1",
   max_qty: null,
   translations: { uk: { name: "Чай", summary: "" }, pl: { name: "Herbata" } },
+  addresses: { uk: "chai", pl: "herbata" },
   stores: ["s"],
   categories: [],
   media: ["one", "two"],
@@ -80,6 +81,26 @@ test("only what has been touched is sent", () => {
       base,
     ).attributes,
   ).toEqual({ power: null, care: null });
+});
+
+test("an address is sent only for the language where it has been edited", () => {
+  const base = read();
+  expect(base.addresses).toEqual({ uk: "chai", en: "" });
+  const sent = (addresses: Record<string, string>) =>
+    changes(
+      edit(() => ({ addresses })),
+      base,
+    ).addresses;
+  expect(sent({ uk: "chai", en: "tea" })).toEqual({ en: "tea" });
+  expect(sent({ uk: "", en: "" })).toEqual({ uk: null });
+  // Another name alone must not look like a written address: the address of a draft follows the name.
+  const named = { ...base.translations, uk: { ...base.translations.uk, name: "Чай чорний" } } as ProductDraft["translations"];
+  expect(
+    changes(
+      edit(() => ({ translations: named })),
+      base,
+    ).addresses,
+  ).toEqual({});
 });
 
 test("all mistakes are found at once, and untouched prices are not touched", () => {

@@ -1,0 +1,79 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select w.id, w.sku, p.amount as \"amount?\", p.compare_at as old,\n                (select jsonb_object_agg(option_type_id, option_value_id) from variant_option_value o where o.variant_id = w.id) as values,\n                (select jsonb_object_agg(kind, value) from variant_code c where c.variant_id = w.id) as codes\n         from variant w left join price p on p.variant_id = w.id and p.price_list_id = $2 and p.min_qty = 1\n         where w.product_id = $1 and w.status = 'active' order by w.position, w.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "variant",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "sku",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "variant",
+            "name": "sku"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "amount?",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "price",
+            "name": "amount"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "old",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "price",
+            "name": "compare_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "values",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "codes",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "fc08962dc35ec0f7174ffa0135f90a543ae29083f205144cbdd079c10f7a6309"
+}

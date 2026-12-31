@@ -1,10 +1,11 @@
-//! HTTP: the Admin API, the admin UI and health checks. The storefront comes at stage E2.
+//! HTTP: the storefront, the Admin API, the admin UI and health checks.
 
 mod admin;
 mod assets;
 mod error;
 mod files;
 mod session;
+mod shop;
 
 use axum::Router;
 use axum::extract::{ConnectInfo, DefaultBodyLimit};
@@ -14,6 +15,7 @@ use axum::routing::get;
 use ipnetwork::IpNetwork;
 use rc_app::App;
 use rc_modules::Modules;
+use rc_theme::Theme;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
@@ -31,6 +33,7 @@ pub struct Web {
     pub app: App,
     pub modules: Modules,
     pub config: Arc<Options>,
+    pub theme: Theme,
 }
 pub struct Options {
     /// Where people open the admin UI. Requests that change something must come from here.
@@ -64,11 +67,11 @@ pub fn router(web: Web) -> Router {
         .route("/files/{id}", get(files::serve))
         .route("/health/live", get(|| async { "ok" }))
         .route("/health/ready", get(ready))
-        .route("/", get(|| async { axum::response::Redirect::temporary("/admin/") }))
+        .route("/theme/{name}", get(shop::asset))
         .route("/admin", get(|| async { axum::response::Redirect::permanent("/admin/") }))
         .route("/admin/{*path}", get(assets::serve))
         .route("/admin/", get(assets::serve))
-        .fallback(|| async { Problem::not_found() })
+        .fallback(shop::serve)
         .layer(axum::middleware::from_fn_with_state(web.clone(), session::guard))
         .layer(DefaultBodyLimit::max(1 << 20))
         .layer(CompressionLayer::new())

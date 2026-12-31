@@ -14,6 +14,7 @@ const common: Messages["common"] = {
   loadMore: "Показати ще",
   loading: "Завантаження…",
   history: "Історія",
+  openInStore: "Відкрити в магазині",
   yes: "Так",
   no: "Ні",
   never: "ніколи",

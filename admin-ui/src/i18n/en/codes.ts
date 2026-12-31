@@ -111,6 +111,16 @@ export default {
     common_only: "This setting is common for all stores.",
     bad_schedule: "The schedule is not valid.",
 
+    bad_address: "Only letters, digits, dashes, underscores, dots and slashes, up to 200 characters: black-t-shirt.",
+    address_taken: "This address already leads to another page.",
+    address_reserved: "This address belongs to the shop itself (like admin, cart or a language code). Choose another one.",
+    name_it_first: "Give it a name in this language first.",
+    not_in_a_store: "Choose a store first: an address belongs to a store.",
+    prefix_taken: "This language cannot be added: the address of some page begins with its code. Change that address first.",
+    bad_country: "There is no such country. Choose one from the list.",
+    tax_class_in_use: "Some products are of this class. Give them another one first.",
+    standard_tax_class: "The standard class cannot be deleted: new products get it.",
+
     too_large: "The file is too large.",
     bad_type: "Files of this type are not accepted.",
     media_in_use: "The file is used by a product, a category, a brand or an option. Remove it there first.",
@@ -146,6 +156,7 @@ export default {
     "setting.read": "See settings",
     "setting.write": "Change settings of modules",
     "secret.write": "Set passwords and keys of outside services",
+    "tax.write": "Change taxes: rates, classes of products and whether prices are written with the tax",
     "api_client.write": "Create and revoke API keys",
     "audit.read": "Read the activity log",
     "media.read": "See files",
@@ -221,6 +232,12 @@ export default {
     "system.cleanup": "Old data cleaned up",
     "system.resolve_failed": "Failed task resolved",
     "system.setup_link": "Link for creating the owner issued",
+    "catalog.mend": "Bringing the storefront in line",
+    "price_list.tax": "Changed whether prices are written with the tax",
+    "tax_class.delete": "Deleted a class of products",
+    "tax_class.save": "Saved a class of products",
+    "tax_rate.delete": "Deleted a tax rate",
+    "tax_rate.save": "Saved a tax rate",
   },
 
   actors: {
@@ -239,6 +256,7 @@ export default {
     import: "Import",
     option: "Option",
     product: "Product",
+    price_list: "Prices",
     media: "File",
     module: "Module",
     role: "Role",
@@ -246,11 +264,14 @@ export default {
     setting: "Settings",
     staff: "Employee",
     store: "Store",
+    tax_class: "Class of products",
+    tax_rate: "Tax rate",
     work: "Task",
   },
 
   /** Background work, for the health page. */
   work: {
+    "catalog.mend": "Bringing the storefront in line",
     "catalog.import": "Importing products",
     "catalog.refresh": "Updating the search in the catalogue",
     "core.backup": "Backup",
@@ -262,6 +283,13 @@ export default {
 
   /** Names of fields in the activity log. */
   fields: {
+    addresses: "Addresses",
+    classes: "Classes of products",
+    country: "Country",
+    currency: "Currency",
+    percent: "Percent",
+    prices_include_tax: "Prices are written with the tax",
+    show_prices_with_tax: "Show prices with tax",
     amount: "Price",
     attributes: "Characteristics",
     brand_id: "Brand",

@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select distinct s.category_id from category_store s join category_translation t using (category_id)\n         where not exists (select from url_canonical u where u.entity_id = s.category_id and u.store_id = s.store_id and u.locale = t.locale)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "category_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "category_store",
+            "name": "category_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "75689c352baa51b361e37f76bd61057194cd44bbba91464edadd008ba4a66632"
+}

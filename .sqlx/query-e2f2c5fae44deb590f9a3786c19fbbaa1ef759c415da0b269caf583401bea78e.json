@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with want as (select distinct s, p from unnest($1::uuid[], $2::text[]) x(s, p)),\n              new as (insert into url_path (store_id, path, entity_kind, entity_id) select s, p, $3, $4 from want on conflict (store_id, path) do nothing returning 1)\n         select (select count(*) from want) - (select count(*) from new)\n              - (select count(*) from want join url_path u on u.store_id = s and u.path = p and u.entity_id = $4) as \"n!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "e2f2c5fae44deb590f9a3786c19fbbaa1ef759c415da0b269caf583401bea78e"
+}

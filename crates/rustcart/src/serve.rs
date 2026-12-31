@@ -41,6 +41,7 @@ pub async fn serve(config: Config, with_worker: bool) -> Result {
         );
     }
     system::ensure_schedules(&app).await?;
+    rc_app::catalog::ready::mend_later(&app).await?;
     let modules = modules(&app, &config).await?;
     tokio::spawn(modules.clone().follow());
 
@@ -49,6 +50,7 @@ pub async fn serve(config: Config, with_worker: bool) -> Result {
     let web = Web {
         app: app.clone(),
         modules,
+        theme: rc_theme::Theme::load()?,
         config: Arc::new(Options {
             public_url: config.public_url.clone(),
             trusted_proxies: config.trusted_proxies.clone(),

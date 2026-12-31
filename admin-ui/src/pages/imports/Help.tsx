@@ -22,6 +22,7 @@ const COLUMNS = [
   ["weight_g", "weight_g", "350"],
   ["summary", "summary", ""],
   ["description", "description", ""],
+  ["address", "address", "black-mug"],
 ] as const;
 
 /** What the file should look like. */

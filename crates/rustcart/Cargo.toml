@@ -13,6 +13,7 @@ rc-db.workspace = true
 rc-infra.workspace = true
 rc-kernel.workspace = true
 rc-modules.workspace = true
+rc-theme.workspace = true
 rc-web.workspace = true
 axum.workspace = true
 bytes.workspace = true

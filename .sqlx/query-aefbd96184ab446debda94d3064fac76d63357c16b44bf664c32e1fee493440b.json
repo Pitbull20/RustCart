@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into url_canonical (entity_id, store_id, locale, path) select $1, s, l, p from unnest($2::uuid[], $3::text[], $4::text[]) x(s, l, p)\n         on conflict (entity_id, store_id, locale) do update set path = excluded.path",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "aefbd96184ab446debda94d3064fac76d63357c16b44bf664c32e1fee493440b"
+}

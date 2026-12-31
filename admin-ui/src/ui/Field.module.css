@@ -64,6 +64,24 @@
   font-family: var(--mono);
   font-size: 0.875rem;
 }
+.prefixed {
+  display: flex;
+}
+.prefixed > span {
+  display: flex;
+  align-items: center;
+  padding: 0 0.625rem;
+  border: 1px solid var(--line-strong);
+  border-right: 0;
+  border-radius: var(--radius) 0 0 var(--radius);
+  background: var(--sunken);
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+.prefixed > input {
+  min-width: 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
 .select {
   appearance: none;
   padding-right: 2rem;

@@ -11,7 +11,7 @@ use std::io::Cursor;
 use tokio::sync::Semaphore;
 
 /// Other sizes are not made, or a stranger could fill the disk with thousands of them.
-pub const WIDTHS: [u32; 2] = [160, 480];
+pub const WIDTHS: [u32; 4] = [160, 480, 960, 1600];
 /// Prefix of their keys. Backups skip them: they can be made again.
 pub const FOLDER: &str = "thumbs/";
 /// Memory for unpacked pictures, in megabytes, for all requests together. Small pictures are made side by side, a

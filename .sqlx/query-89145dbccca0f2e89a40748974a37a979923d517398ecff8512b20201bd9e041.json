@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with want as (select x.price_list_id, v.product_id, min(x.amount) as min, max(x.amount) as max,\n                              (array_agg(x.compare_at order by x.amount, v.position, v.id))[1] as compare_at, p.tax_class_id\n                       from product p join variant v on v.product_id = p.id join price x on x.variant_id = v.id and x.min_qty = 1\n                       where p.id = any($1) and v.status = 'active' group by x.price_list_id, v.product_id, p.id),\n              gone as (delete from product_price p where p.product_id = any($1)\n                       and not exists (select from want w where w.price_list_id = p.price_list_id and w.product_id = p.product_id))\n         insert into product_price as p select * from want\n         on conflict (price_list_id, product_id) do update\n           set min = excluded.min, max = excluded.max, compare_at = excluded.compare_at, tax_class_id = excluded.tax_class_id\n           where (p.min, p.max, p.compare_at, p.tax_class_id) is distinct from (excluded.min, excluded.max, excluded.compare_at, excluded.tax_class_id)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "89145dbccca0f2e89a40748974a37a979923d517398ecff8512b20201bd9e041"
+}

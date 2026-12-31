@@ -22,6 +22,7 @@ export function format(lang: Lang) {
   const relative = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
   const number = new Intl.NumberFormat(locale);
   const list = new Intl.ListFormat(lang, { type: "conjunction" });
+  const regions = new Intl.DisplayNames(lang, { type: "region" });
   const point = number.formatToParts(0.5).find((p) => p.type === "decimal")?.value ?? ".";
   /** Whole amounts go without `.00`, and nothing is hidden by rounding. */
   const money = (currency: string, digits: number) => {
@@ -74,6 +75,7 @@ export function format(lang: Lang) {
     },
     language: (code: string) => new Intl.DisplayNames(lang, { type: "language" }).of(code) ?? code,
     currency: (code: string) => new Intl.DisplayNames(lang, { type: "currency" }).of(code) ?? code,
+    country: (code: string) => regions.of(code) ?? code,
     compare: new Intl.Collator(lang).compare,
   };
 }

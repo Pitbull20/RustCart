@@ -5,13 +5,21 @@ import { navigate } from "../../lib/router";
 import { SelectField, TextField } from "../../ui/Field";
 import { Card, Form, PageHeader } from "../../ui/Page";
 import { toast } from "../../ui/Toasts";
+import { CountryField } from "./CountryField";
 import { useKnown } from "./known";
 import { localTimezone, TimezoneField } from "./TimezoneField";
 
 export default function NewStore() {
   const { t, lang } = useI18n();
   const form = useForm({
-    initial: { name: "", code: "", locale: lang as string, currency: "", timezone: localTimezone() },
+    initial: {
+      name: "",
+      code: "",
+      locale: lang as string,
+      currency: "",
+      timezone: localTimezone(),
+      country: null as string | null,
+    },
     required: ["name", "code", "currency"],
     submit: (body) => api.createStore({ body }),
     async done({ id }) {
@@ -54,6 +62,7 @@ export default function NewStore() {
               </option>
             ))}
           </SelectField>
+          <CountryField {...form.field("country")} />
           <TimezoneField {...form.field("timezone")} />
         </Form>
       </Card>

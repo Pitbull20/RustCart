@@ -1,0 +1,39 @@
+{% extends "layouts/page.html" %}
+{% block main %}
+{% set trail = crumbs %}{% include "partials/crumbs.html" %}
+{% if page.hidden %}<p class="notice">{{ t({"draft": "hidden-draft", "archived": "hidden-archived", "active": "hidden-dates"}[page.hidden]) }}</p>{% endif %}
+<article class="product" data-swap="product">
+  {% include "partials/gallery.html" %}
+  <div class="about">
+    {% if page.brand %}<p class="brand">{{ page.brand }}</p>{% endif %}
+    <h1{% if page.lang %} lang="{{ page.lang }}"{% endif %}>{{ page.name }}</h1>
+    {% if page.summary %}<p class="summary"{% if page.lang %} lang="{{ page.lang }}"{% endif %}>{{ page.summary }}</p>{% endif %}
+    <div class="cost" aria-live="polite">
+      {% if page.chosen %}{% set price = page.chosen.price %}{% include "partials/price.html" %}
+      {% if price and page.tax_included is not none %}<p class="tax">{{ t("tax-included") if page.tax_included else t("tax-excluded") }}</p>{% endif %}
+      {% else %}<p class="tag none">{{ t("no-variants") }}</p>{% endif %}
+    </div>
+    {% for c in page.choices %}{% include "partials/choice.html" %}{% endfor %}
+    {% if page.chosen %}<p class="sku">{{ t("sku") }} <span>{{ page.chosen.sku }}</span></p>{% endif %}
+  </div>
+</article>
+{% if page.attributes %}
+<section class="facts" aria-labelledby="facts">
+  <h2 id="facts">{{ t("attributes") }}</h2>
+  <dl>
+    {% for a in page.attributes %}
+    <div>
+      <dt{% if a.name.lang %} lang="{{ a.name.lang }}"{% endif %}>{{ a.name.text }}</dt>
+      <dd>{% for v in a.values %}{% if v.kind == "number" %}{{ v.value|number }}{% if a.unit %}&nbsp;{{ a.unit }}{% endif %}{% elif v.kind == "bool" %}{{ t("yes") if v.value else t("no") }}{% elif v.kind == "date" %}{{ v.value|date }}{% else %}<span{% if v.value.lang %} lang="{{ v.value.lang }}"{% endif %}>{{ v.value.text }}</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+    </div>
+    {% endfor %}
+  </dl>
+</section>
+{% endif %}
+{% if page.description_html %}
+<section aria-labelledby="description">
+  <h2 id="description">{{ t("description") }}</h2>
+  <div class="prose"{% if page.lang %} lang="{{ page.lang }}"{% endif %}>{{ page.description_html|safe }}</div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,13 @@
+<li class="item">
+  <div class="wall">
+    {% if card.picture %}
+    <img src="/files/{{ card.picture.id }}?w=480" srcset="/files/{{ card.picture.id }}?w=480 480w, /files/{{ card.picture.id }}?w=960 960w" sizes="(min-width: 60rem) 17rem, 46vw" alt=""{% if loop.index > 4 %} loading="lazy"{% endif %} decoding="async"{% if card.picture.width and card.picture.height %} width="{{ card.picture.width }}" height="{{ card.picture.height }}"{% endif %}>
+    {% else %}
+    <span class="blank" aria-hidden="true">{{ card.name|first }}</span>
+    {% endif %}
+  </div>
+  <div class="edge">
+    {% set price = card.price %}{% include "partials/price.html" %}
+    <h3><a href="{{ card.url }}"{% if card.lang %} lang="{{ card.lang }}"{% endif %}>{{ card.name }}</a></h3>
+  </div>
+</li>

@@ -8,6 +8,7 @@ test("columns are named in words", () => {
   expect(meaningOf("sku", uk, f)).toBe("Артикул");
   expect(meaningOf("name:en", uk, f)).toBe("Назва, англійська");
   expect(meaningOf("price:EUR", uk, f)).toBe("Ціна, EUR");
+  expect(meaningOf("address:uk", uk, f)).toBe("Адреса сторінки, українська");
   expect(meaningOf("attribute:material:uk", uk, f)).toBe("Характеристика, material, uk");
   expect(meaningOf("something_new", uk, f)).toBe("something_new");
 });

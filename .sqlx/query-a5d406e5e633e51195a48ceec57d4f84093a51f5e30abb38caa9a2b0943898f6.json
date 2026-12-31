@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with want as (select s.store_id, c.category_id, p.id, c.position, s.available_from, s.available_until\n                       from product p join product_store s on s.product_id = p.id join product_category c on c.product_id = p.id\n                       where p.id = any($1) and p.status = 'active'),\n              gone as (delete from category_listing l where l.product_id = any($1)\n                       and not exists (select from want w where w.store_id = l.store_id and w.category_id = l.category_id and w.id = l.product_id))\n         insert into category_listing as l select * from want\n         on conflict (store_id, category_id, product_id) do update\n           set position = excluded.position, available_from = excluded.available_from, available_until = excluded.available_until\n           where (l.position, l.available_from, l.available_until) is distinct from (excluded.position, excluded.available_from, excluded.available_until)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a5d406e5e633e51195a48ceec57d4f84093a51f5e30abb38caa9a2b0943898f6"
+}

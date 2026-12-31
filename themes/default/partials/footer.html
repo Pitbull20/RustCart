@@ -1,0 +1,11 @@
+<footer class="bottom">
+  <a class="name" href="{{ store.url }}">{{ store.name }}</a>
+  {% if menu %}
+  <nav aria-label="{{ t("sections") }}">
+    <ul>
+      {% for m in menu[:12] %}<li><a href="{{ m.url }}"{% if m.lang %} lang="{{ m.lang }}"{% endif %}>{{ m.name }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+  {% endif %}
+</footer>

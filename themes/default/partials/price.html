@@ -1,0 +1,8 @@
+{% if price %}
+<p class="tag{% if price.old %} sale{% endif %}">
+  {% if price.old %}<del><span class="unseen">{{ t("old-price") }} </span>{{ price.old|money }}</del>{% endif %}
+  <strong>{% if price.from %}{{ t("price-from", price=price.price|money) }}{% else %}{{ price.price|money }}{% endif %}</strong>
+</p>
+{% else %}
+<p class="tag none">{{ t("no-price") }}</p>
+{% endif %}

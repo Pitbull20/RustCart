@@ -8,6 +8,7 @@ import {
   ListChecks,
   type LucideIcon,
   Package,
+  Percent,
   Ruler,
   ScrollText,
   Settings,
@@ -134,6 +135,14 @@ export const sections: Section[] = [
       "/stores/:id": page(() => import("../pages/stores/StorePage")),
     },
     actions: [{ id: "newStore", to: "/stores/new", needs: "store.write" }],
+  },
+  {
+    id: "taxes",
+    group: "shop",
+    path: "/taxes",
+    icon: Percent,
+    needs: "setting.read",
+    pages: { "/taxes": page(() => import("../pages/taxes/TaxesPage")) },
   },
   {
     id: "files",

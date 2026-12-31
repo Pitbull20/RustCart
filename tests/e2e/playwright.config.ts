@@ -30,9 +30,10 @@ export default defineConfig({
     launchOptions: { downloadsPath: `${tmpdir()}/downloads` },
   },
   projects: [
-    // `--project=shop` runs both, in this order: the catalogue needs the owner and the stores from the first part.
+    // `--project=shop` runs all three, in this order: each needs what the previous one has left behind.
     { name: "foundation", testMatch: "shop.spec.ts" },
-    { name: "shop", testMatch: "catalog.spec.ts", dependencies: ["foundation"] },
+    { name: "catalog", testMatch: "catalog.spec.ts", dependencies: ["foundation"] },
+    { name: "shop", testMatch: "storefront.spec.ts", dependencies: ["catalog"] },
     // Pictures of every screen for looking at them with one's own eyes. Run after `shop`, on the same server.
     { name: "screens", testMatch: "screens.spec.ts" },
   ],

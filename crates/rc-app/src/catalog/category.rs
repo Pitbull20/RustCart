@@ -1,7 +1,9 @@
 //! The tree of categories. Every category knows its whole path, so "everything inside" is one condition.
 
+use super::address::{self, Addresses, NewAddresses};
 use super::{
-    Languages, announce, check_pictures, check_stores, diff, given, html, invalid, languages, no_repeats, optional_text, removable, text,
+    Languages, announce, check_pictures, check_stores, diff, given, html, invalid, languages, no_repeats, optional_text, removable,
+    removable_text, text,
 };
 use crate::access::{Permission, Scope};
 use crate::error::{AppError, Result, violated};
@@ -66,6 +68,9 @@ pub struct Category {
     pub status: String,
     pub media_id: Option<Uuid>,
     pub translations: BTreeMap<String, CategoryText>,
+    /// Of its page, in every language that has a text.
+    #[schema(value_type = BTreeMap<String, String>)]
+    pub addresses: Addresses,
     pub stores: Vec<Uuid>,
     /// Pass it back when saving.
     pub version: i32,
@@ -81,7 +86,8 @@ async fn load(db: &mut PgConnection, id: Uuid) -> Result<Category> {
     )
     .fetch_all(&mut *db)
     .await?;
-    let stores = sqlx::query_scalar!("select store_id from category_store where category_id = $1 order by 1", id).fetch_all(db).await?;
+    let stores =
+        sqlx::query_scalar!("select store_id from category_store where category_id = $1 order by 1", id).fetch_all(&mut *db).await?;
     Ok(Category {
         id,
         parent_id: c.parent_id,
@@ -94,6 +100,7 @@ async fn load(db: &mut PgConnection, id: Uuid) -> Result<Category> {
                 (t.locale, CategoryText { name, description_html, meta_title, meta_description })
             })
             .collect(),
+        addresses: address::load(db, &[id]).await?.remove(&id).unwrap_or_default(),
         stores,
         version: c.version,
     })
@@ -123,6 +130,10 @@ pub struct CategoryChanges {
     /// Languages that are not mentioned stay as they are; `null` removes one.
     #[schema(schema_with = removable::<CategoryText>)]
     pub translations: Option<BTreeMap<String, Option<CategoryText>>>,
+    /// Addresses that are not mentioned stay as they are; `null` makes a new one out of the name. The old one
+    /// leads to the new one.
+    #[schema(schema_with = removable_text)]
+    pub addresses: Option<NewAddresses>,
     pub stores: Option<Vec<Uuid>>,
 }
 
@@ -171,10 +182,13 @@ async fn apply(ctx: &mut Ctx<'_>, l: &Languages, id: Uuid, old: Option<&Category
             .execute(&mut *ctx.db)
             .await?;
     }
-    let named = sqlx::query_scalar!("select exists (select from category_translation where category_id = $1) as \"e!\"", id)
-        .fetch_one(&mut *ctx.db)
-        .await?;
-    if named { Ok(()) } else { Err(invalid("required", format!("translations.{}.name", l.main), "name it at least in one language")) }
+    let now = load(&mut *ctx.db, id).await?;
+    if now.translations.is_empty() {
+        return Err(invalid("required", format!("translations.{}.name", l.main), "name it at least in one language"));
+    }
+    let names = now.translations.iter().map(|(l, t)| (l.as_str(), t.name.as_str())).collect();
+    let page = address::Page { kind: address::CATEGORY, id, stores: &now.stores, names };
+    address::keep(&mut *ctx.db, &page, &c.addresses.clone().unwrap_or_default()).await
 }
 
 /// Changes of the tree go one after another: two parallel moves could make a loop out of two correct ones.
@@ -364,6 +378,7 @@ impl Command for DeleteCategory {
         .execute(&mut *ctx.db)
         .await?;
         sqlx::query!("delete from category where id = $1", self.id).execute(&mut *ctx.db).await?;
+        address::delete(&mut *ctx.db, self.id).await?;
         announce(ctx, Self::NAME, ("category", self.id), diff(&serde_json::to_value(old)?, &json!({}))).await
     }
 }

@@ -6,6 +6,11 @@ import { useI18n } from "../../i18n";
 import { CheckField, FieldError } from "../../ui/Field";
 import { Loaded } from "../../ui/Page";
 
+/** The stores that this person may see; `undefined` while they are being read, or if there is no right to. */
+export function useStores() {
+  return useQuery({ ...storesQuery, enabled: useCan()("store.read") }).data;
+}
+
 interface Props {
   value: string[];
   onChange: (stores: string[]) => void;
@@ -14,7 +19,7 @@ interface Props {
 /** In which stores it is. Stores that this person may not see stay as they are. */
 export function StoresField({ value, onChange, error }: Props) {
   const { t } = useI18n();
-  const stores = useQuery({ ...storesQuery, enabled: useCan()("store.read") }).data ?? [];
+  const stores = useStores() ?? [];
   const others = value.filter((id) => !stores.some((s) => s.id === id)).length;
   // With one store there is nothing to choose, unless something has been taken away from it.
   if (!stores.length || (stores.length === 1 && value.length === 1 && !others)) return null;

@@ -4,9 +4,10 @@
 use super::variants::{self, VariantInput};
 use super::{AttributeValue, Product, ProductText, load, nothing, refresh};
 use crate::access::{Permission, Scope};
+use crate::catalog::address::{self, NewAddresses};
 use crate::catalog::{
-    Languages, announce, check_stores, diff, given, html, invalid, languages, no_repeats, number, optional_text, removable, signed_number,
-    text,
+    Languages, announce, check_stores, diff, given, html, invalid, languages, no_repeats, number, optional_text, removable, removable_text,
+    signed_number, text,
 };
 use crate::error::{AppError, Result, violated};
 use crate::exec::{Command, Ctx};
@@ -34,6 +35,10 @@ pub struct ProductChanges {
     /// Languages that are not mentioned stay as they are; `null` removes one.
     #[schema(schema_with = removable::<ProductText>)]
     pub translations: Option<BTreeMap<String, Option<ProductText>>>,
+    /// Addresses that are not mentioned stay as they are; `null` makes a new one out of the name. The old one
+    /// leads to the new one.
+    #[schema(schema_with = removable_text)]
+    pub addresses: Option<NewAddresses>,
     pub stores: Option<Vec<Uuid>>,
     /// The first one is the main one.
     pub categories: Option<Vec<Uuid>>,
@@ -71,13 +76,15 @@ pub(crate) async fn write(ctx: &mut Ctx<'_>, l: &Languages, old: &Product, c: &P
         check_stores(&mut *ctx.db, "stores", stores).await?;
         sqlx::query!("delete from product_store where product_id = $1 and store_id <> all($2)", id, stores).execute(&mut *ctx.db).await?;
         sqlx::query!(
-            "insert into product_store (product_id, store_id) select $1, s from unnest($2::uuid[]) s on conflict do nothing",
+            "insert into product_store (product_id, store_id, available_from) select $1, s, $3 from unnest($2::uuid[]) s on conflict do nothing",
             id,
-            stores
+            stores,
+            ctx.now
         )
         .execute(&mut *ctx.db)
         .await?;
     }
+    write_addresses(ctx, old, c).await?;
     if let Some(categories) = &c.categories {
         write_categories(ctx, old, categories).await?;
     }
@@ -188,6 +195,30 @@ async fn write_text(ctx: &mut Ctx<'_>, l: &Languages, old: &Product, locale: &st
     .execute(&mut *ctx.db)
     .await?;
     Ok(())
+}
+
+async fn write_addresses(ctx: &mut Ctx<'_>, old: &Product, c: &ProductChanges) -> Result<()> {
+    let mut names: BTreeMap<&str, &str> = old.translations.iter().map(|(l, t)| (l.as_str(), t.name.as_str())).collect();
+    let mut new = c.addresses.clone().unwrap_or_default();
+    for (locale, t) in c.translations.iter().flatten() {
+        let Some(t) = t else {
+            names.remove(locale.as_str());
+            continue;
+        };
+        let name = t.name.trim();
+        let before = names.insert(locale, name);
+        // Nobody has seen a draft yet, so its address follows the name, unless a person has written it.
+        let own = |b: &str| b != name && old.addresses.get(locale).is_some_and(|a| address::made_from(a, b, locale));
+        if old.status == "draft" && before.is_some_and(own) {
+            new.entry(locale.clone()).or_insert(None);
+        }
+    }
+    let stores = c.stores.as_ref().unwrap_or(&old.stores);
+    let nothing_new = new.is_empty() && names.keys().eq(old.addresses.keys()) && stores.iter().all(|s| old.stores.contains(s));
+    if nothing_new {
+        return Ok(());
+    }
+    address::keep(&mut *ctx.db, &address::Page { kind: address::PRODUCT, id: old.id, stores, names }, &new).await
 }
 
 async fn write_categories(ctx: &mut Ctx<'_>, old: &Product, new: &[Uuid]) -> Result<()> {
@@ -481,6 +512,7 @@ impl Command for CopyProduct {
             max_qty: Some(p.max_qty),
             variants: Some(variants.collect()),
             translations: Some(p.translations.into_iter().map(|(l, t)| (l, Some(t))).collect()),
+            addresses: None,
             stores: Some(p.stores),
             categories: Some(p.categories),
             media: Some(p.media),
@@ -510,7 +542,10 @@ impl Command for DeleteProduct {
     }
 }
 pub(super) async fn delete(ctx: &mut Ctx<'_>, old: &Product) -> Result<()> {
+    // Variants go first: they point to options of the product, and a cascade takes those away in any order.
+    sqlx::query!("delete from variant where product_id = $1", old.id).execute(&mut *ctx.db).await?;
     sqlx::query!("delete from product where id = $1", old.id).execute(&mut *ctx.db).await?;
+    address::delete(&mut *ctx.db, old.id).await?;
     // Enough to understand what it was; the whole product would only fill the log.
     let mut gone = Map::<String, Value>::new();
     let names: BTreeMap<_, _> = old.translations.iter().map(|(l, t)| (l, &t.name)).collect();

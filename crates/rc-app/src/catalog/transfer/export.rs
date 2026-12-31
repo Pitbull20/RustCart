@@ -34,6 +34,7 @@ impl Export {
         let refs = Refs::load(&mut db, &l, true).await?;
         let mut c = vec![Column::Product, Column::Sku, Column::Kind, Column::Status, Column::Brand, Column::Categories, Column::Stores];
         c.extend(l.all.iter().cloned().map(Column::Name));
+        c.extend(l.all.iter().cloned().map(Column::Address));
         c.extend(refs.options.iter().filter(|o| o.products > 0).map(|o| Column::Option(o.code.clone())));
         for currency in price::lists(&mut db).await?.into_keys() {
             c.push(Column::Price(currency.clone()));
@@ -107,6 +108,7 @@ impl Export {
             Column::Description(x) => text(x, |t| &t.description_html),
             Column::MetaTitle(x) => text(x, |t| &t.meta_title),
             Column::MetaDescription(x) => text(x, |t| &t.meta_description),
+            Column::Address(x) if first => p.addresses.get(x).map(|a| guard(a)).unwrap_or_default(),
             Column::Option(code) => {
                 let Some(o) = self.refs.options.iter().find(|o| o.code == *code) else { return String::new() };
                 let value = o.values.iter().find(|x| v.values.contains(&x.id));

@@ -2893,6 +2893,250 @@
           }
         }
       }
+    },
+    "/api/admin/v1/taxes": {
+      "get": {
+        "operationId": "get_taxes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Taxes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/taxes/classes": {
+      "post": {
+        "operationId": "create_class",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxClassInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/taxes/classes/{id}": {
+      "put": {
+        "operationId": "update_class",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxClassInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "The standard class stays: new products get it.",
+        "operationId": "delete_class",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/taxes/prices": {
+      "put": {
+        "summary": "Says how prices in this currency are written in the catalogue. Amounts themselves do not change.",
+        "operationId": "set_prices",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PricesTax"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/taxes/rates": {
+      "post": {
+        "summary": "Rates of one country add up if a class belongs to several of them.",
+        "operationId": "create_rate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxRateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/taxes/rates/{id}": {
+      "put": {
+        "operationId": "update_rate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxRateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_rate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3772,10 +4016,21 @@
           "id",
           "status",
           "translations",
+          "addresses",
           "stores",
           "version"
         ],
         "properties": {
+          "addresses": {
+            "type": "object",
+            "description": "Of its page, in every language that has a text.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -3824,6 +4079,23 @@
         "type": "object",
         "description": "Missing fields stay as they are.",
         "properties": {
+          "addresses": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "What is not mentioned stays as it is; `null` removes the entry.",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
           "media_id": {
             "type": [
               "string",
@@ -4653,6 +4925,13 @@
           "code": {
             "type": "string"
           },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Two letters, for example `UA`."
+          },
           "currency": {
             "type": "string"
           },
@@ -4978,6 +5257,13 @@
       "PatchStore": {
         "type": "object",
         "properties": {
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` forgets it, and prices are shown as they are written."
+          },
           "currencies": {
             "type": [
               "array",
@@ -5010,6 +5296,12 @@
           "name": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "show_prices_with_tax": {
+            "type": [
+              "boolean",
               "null"
             ]
           },
@@ -5079,6 +5371,22 @@
         },
         "additionalProperties": false
       },
+      "PricesTax": {
+        "type": "object",
+        "required": [
+          "currency",
+          "include_tax"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "include_tax": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "Problem": {
         "type": "object",
         "required": [
@@ -5119,6 +5427,7 @@
           "min_qty",
           "qty_step",
           "translations",
+          "addresses",
           "stores",
           "categories",
           "media",
@@ -5131,6 +5440,16 @@
           "version"
         ],
         "properties": {
+          "addresses": {
+            "type": "object",
+            "description": "Of its page, in every language that has a text.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
           "attributes": {
             "type": "object",
             "description": "By the id of the attribute.",
@@ -5249,6 +5568,23 @@
         "type": "object",
         "description": "Missing fields stay as they are.",
         "properties": {
+          "addresses": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "What is not mentioned stays as it is; `null` removes the entry.",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
           "attributes": {
             "type": [
               "object",
@@ -5865,11 +6201,19 @@
           "timezone",
           "domains",
           "locales",
-          "currencies"
+          "currencies",
+          "show_prices_with_tax"
         ],
         "properties": {
           "code": {
             "type": "string"
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where the store sells from. Its taxes are in the prices that strangers see."
           },
           "currencies": {
             "type": "array",
@@ -5904,6 +6248,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "show_prices_with_tax": {
+            "type": "boolean"
           },
           "status": {
             "type": "string",
@@ -5960,6 +6307,110 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "TaxClassInput": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TaxRate": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "country",
+          "percent",
+          "classes"
+        ],
+        "properties": {
+          "classes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "What it is taken from."
+          },
+          "country": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "As it is written in a receipt: `VAT 20%`."
+          },
+          "percent": {
+            "type": "string"
+          }
+        }
+      },
+      "TaxRateInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "country",
+          "percent",
+          "classes"
+        ],
+        "properties": {
+          "classes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "country": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "percent": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Taxes": {
+        "type": "object",
+        "required": [
+          "rates",
+          "classes",
+          "prices"
+        ],
+        "properties": {
+          "classes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxClass"
+            },
+            "description": "The standard one goes first. Every product belongs to one of them."
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BaseCurrency"
+            },
+            "description": "How prices of the catalogue are written, for each currency."
+          },
+          "rates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxRate"
+            }
           }
         }
       },

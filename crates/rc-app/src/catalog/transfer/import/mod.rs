@@ -141,7 +141,7 @@ fn explain(e: &AppError) -> Value {
             let (locale, name) = (parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
             format!("{}:{locale}", name.trim_end_matches("_html"))
         }
-        AppError::Invalid { field, .. } => field.clone().unwrap_or_default(),
+        AppError::Invalid { field: Some(f), .. } => f.replace("addresses.", "address:"),
         _ => String::new(),
     };
     json!({ "code": e.code(), "column": column, "detail": e.to_string() })

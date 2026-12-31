@@ -1,0 +1,159 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select p.id as \"id!\", p.tax_class_id as \"class!\", t.name as \"name!\", t.locale as \"locale!: String\", a.path as \"address?\",\n                m.id as \"media?\", m.width, m.height, coalesce(m.alt->>$3::text, '') as \"alt!\",\n                pr.min as \"min?\", pr.max as \"max?\", pr.compare_at as old\n         from unnest($1::uuid[]) with ordinality i(id, n)\n         join product p on p.id = i.id\n         cross join lateral (select name, locale from product_translation x where x.product_id = p.id\n                             order by locale <> $3::text, locale <> $4::text, locale limit 1) t\n         left join lateral (select path from url_canonical x where x.entity_id = p.id and x.store_id = $2\n                            order by locale <> $3::text, locale <> $4::text, locale limit 1) a on true\n         left join lateral (select f.id, f.width, f.height, f.alt from product_media x join media f on f.id = x.media_id and f.kind = 'image'\n                            where x.product_id = p.id and (not exists (select from variant_media y where y.product_id = p.id and y.media_id = x.media_id)\n                                   or exists (select from variant_media y join variant w on w.id = y.variant_id and w.status = 'active' where y.product_id = p.id and y.media_id = x.media_id))\n                            order by x.position, x.media_id limit 1) m on true\n         left join product_price pr on pr.product_id = p.id and pr.price_list_id = $5\n         order by i.n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "product",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "class!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "product",
+            "name": "tax_class_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product_translation",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "locale!: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product_translation",
+            "name": "locale"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "address?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "url_canonical",
+            "name": "path"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "media?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "media",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "width",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "media",
+            "name": "width"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "height",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "media",
+            "name": "height"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "alt!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "min?",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "product_price",
+            "name": "min"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "max?",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "product_price",
+            "name": "max"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "old",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "product_price",
+            "name": "compare_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      null,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "3efd7873b9736c9257123160b37a6c1878f8b97b117f5e7b509968ce7595edaf"
+}

@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with listing as (select s.store_id, c.category_id, p.id as product_id, c.position, s.available_from, s.available_until\n                          from product p join product_store s on s.product_id = p.id join product_category c on c.product_id = p.id where p.status = 'active'),\n              prices as (select x.price_list_id, v.product_id, min(x.amount) as min, max(x.amount) as max,\n                                (array_agg(x.compare_at order by x.amount, v.position, v.id))[1] as compare_at, p.tax_class_id\n                         from product p join variant v on v.product_id = p.id join price x on x.variant_id = v.id and x.min_qty = 1\n                         where v.status = 'active' group by x.price_list_id, v.product_id, p.id)\n         select product_id from (table listing except table category_listing) a\n         union select product_id from (table category_listing except table listing) b\n         union select product_id from (table prices except table product_price) c\n         union select product_id from (table product_price except table prices) d\n         union select s.product_id from product_store s join product_translation t using (product_id)\n               where not exists (select from url_canonical u where u.entity_id = s.product_id and u.store_id = s.store_id and u.locale = t.locale)\n         order by 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "product_id",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "17043eb430be6a943adf422eac36c0c6ec3834c92b4a6be1f6b5caf1fd395a49"
+}

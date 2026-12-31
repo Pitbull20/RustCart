@@ -29,14 +29,13 @@ function NewForm({ stores }: { stores: string[] }) {
   const { categories } = useCategories();
   const [lang, setLang] = useTextLanguage();
   const form = useForm({
-    initial: readCategory({ translations: {}, status: "active", media_id: null, stores }, languages),
+    initial: readCategory({ translations: {}, addresses: {}, status: "active", media_id: null, stores }, languages),
     check: (v) => checkNames(v.translations, main, t.codes.errors.required),
     failed: (fields) => setLang(wrongLanguage(fields, lang)),
     submit({ stores: chosen, ...v }, base) {
-      const { translations } = changesOf(v, base);
       // Untouched means "in all of them", also in those that this person does not see.
       const where = same(chosen, base.stores) ? {} : { stores: chosen };
-      return api.createCategory({ body: { parent_id: parent, changes: { ...v, ...where, translations } } });
+      return api.createCategory({ body: { parent_id: parent, changes: { ...changesOf(v, base), ...where } } });
     },
     async done({ id }) {
       toast({ kind: "ok", text: c.created });

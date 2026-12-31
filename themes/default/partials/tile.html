@@ -1,0 +1,6 @@
+<li>
+  <a class="tile" href="{{ tile.url }}">
+    <span class="label"{% if tile.lang %} lang="{{ tile.lang }}"{% endif %}>{{ tile.name }}</span>
+    {% if tile.picture %}<img src="/files/{{ tile.picture.id }}?w=480" alt="" loading="lazy" decoding="async">{% endif %}
+  </a>
+</li>

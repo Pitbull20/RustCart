@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select entity_kind, entity_id from url_path where store_id = $1 and path = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "entity_kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "url_path",
+            "name": "entity_kind"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "entity_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "url_path",
+            "name": "entity_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "21dd468e37706b07c60874f6b546fa6e9d5815fe57d7b7b5e939e4649e5712b9"
+}

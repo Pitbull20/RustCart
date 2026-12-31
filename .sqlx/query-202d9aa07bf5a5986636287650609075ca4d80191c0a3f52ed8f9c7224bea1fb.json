@@ -1,0 +1,141 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select c.path as \"path!\", t.name, t.locale as \"locale: String\", t.description_html, t.meta_title, t.meta_description,\n                m.id as \"media?\", m.width as \"width?\", m.height as \"height?\", coalesce(m.alt->>$3::text, '') as \"alt!\",\n                (select jsonb_object_agg(locale, path) from url_canonical a where a.entity_id = c.id and a.store_id = $2) as addresses\n         from category_on_show c\n         cross join lateral (select * from category_translation x where x.category_id = c.id\n                             order by locale <> $3::text, locale <> $4::text, locale limit 1) t\n         left join media m on m.id = c.media_id\n         where c.id = $1 and c.store_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "path!",
+        "type_info": "UuidArray",
+        "origin": {
+          "Table": {
+            "table": "category_on_show",
+            "name": "path"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "category_translation",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "locale: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "category_translation",
+            "name": "locale"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "description_html",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "category_translation",
+            "name": "description_html"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "meta_title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "category_translation",
+            "name": "meta_title"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "meta_description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "category_translation",
+            "name": "meta_description"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "media?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "media",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "width?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "media",
+            "name": "width"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "height?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "media",
+            "name": "height"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "alt!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "addresses",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "202d9aa07bf5a5986636287650609075ca4d80191c0a3f52ed8f9c7224bea1fb"
+}

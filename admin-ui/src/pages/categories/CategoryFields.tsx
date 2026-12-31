@@ -4,10 +4,11 @@ import type { FormOf } from "../../lib/form";
 import { CheckField, TextField } from "../../ui/Field";
 import { LangTabs } from "../../ui/LangTabs";
 import { Card, Columns } from "../../ui/Page";
+import { AddressField } from "../catalog/AddressField";
 import { useCatalog } from "../catalog/Catalog";
 import { SeoFields } from "../catalog/SeoFields";
 import { StoresField } from "../catalog/StoresField";
-import { isEmpty } from "../catalog/texts";
+import { isEmpty, isWrong } from "../catalog/texts";
 import { PictureField } from "../files/PictureField";
 import type { CategoryDraft } from "./draft";
 
@@ -25,6 +26,7 @@ export function CategoryFields({ form, lang, onLang, editable, place }: Props) {
   const c = t.catalog.categories;
   const { languages } = useCatalog();
   form.zone("translations");
+  form.zone("addresses");
   const texts = form.values.translations;
   const text = texts[lang];
   if (!text) return null;
@@ -37,7 +39,7 @@ export function CategoryFields({ form, lang, onLang, editable, place }: Props) {
       value={lang}
       onChange={onLang}
       filled={(l) => !isEmpty(texts[l])}
-      wrong={(l) => Object.keys(form.errors).some((k) => k.startsWith(`translations.${l}.`))}
+      wrong={(l) => isWrong(form.errors, l)}
     />
   );
   return (
@@ -94,6 +96,15 @@ export function CategoryFields({ form, lang, onLang, editable, place }: Props) {
       <Card title={t.catalog.seo} about={t.catalog.seoAbout}>
         <div className="stack">
           {tabs}
+          <AddressField
+            language={lang}
+            value={form.values.addresses[lang] ?? ""}
+            saved={form.base.addresses[lang] ?? ""}
+            named={!!text.name.trim()}
+            stores={form.values.stores}
+            onChange={(v) => form.update("addresses", (all) => ({ ...all, [lang]: v }), `addresses.${lang}`)}
+            error={form.errors[`addresses.${lang}`]}
+          />
           <SeoFields
             value={text}
             onChange={set}

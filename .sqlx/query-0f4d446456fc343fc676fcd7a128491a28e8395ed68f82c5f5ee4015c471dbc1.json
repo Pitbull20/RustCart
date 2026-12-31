@@ -1,0 +1,37 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select e.id as \"id!\", array(select store_id from page_store where entity_id = e.id) as \"stores!: Vec<Uuid>\",\n                    coalesce((select jsonb_object_agg(locale, name) from category_translation where category_id = e.id),\n                             (select jsonb_object_agg(locale, name) from product_translation where product_id = e.id)) as names\n             from unnest($1::uuid[]) e(id)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "stores!: Vec<Uuid>",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "names",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "0f4d446456fc343fc676fcd7a128491a28e8395ed68f82c5f5ee4015c471dbc1"
+}

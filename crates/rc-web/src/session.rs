@@ -25,7 +25,7 @@ pub fn set_cookie(web: &Web, token: &str) -> HeaderValue {
     );
     HeaderValue::from_str(&text).expect("the token is base64")
 }
-fn cookie<'a>(h: &'a HeaderMap, name: &str) -> Option<&'a str> {
+pub fn cookie<'a>(h: &'a HeaderMap, name: &str) -> Option<&'a str> {
     h.get_all(header::COOKIE)
         .iter()
         .filter_map(|v| v.to_str().ok())
@@ -58,10 +58,8 @@ pub async fn guard(State(web): State<Web>, mut req: Request, next: Next) -> Resu
         ip: peer.map(|p| client_ip(p, req.headers(), &web.config.trusted_proxies)),
     };
     let changes = !matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
-    let bearer = req
-        .headers()
-        .get(header::AUTHORIZATION)
-        .map(|v| v.to_str().ok().and_then(|v| v.strip_prefix("Bearer ")).unwrap_or_default().to_string());
+    // Other kinds are not for us: a proxy may ask for a password of its own before letting people in.
+    let bearer = req.headers().get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()?.strip_prefix("Bearer ").map(str::to_string));
     if let Some(key) = bearer {
         // Browsers never add this header by themselves, so such a request cannot be forged.
         who.actor = api_client::authenticate(&web.app, &who, &key).await?;

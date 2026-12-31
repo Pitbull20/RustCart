@@ -4,6 +4,7 @@ admin-ui/node_modules
 admin-ui/dist
 !crates
 !wit
+!themes
 !.sqlx
 !Cargo.toml
 !Cargo.lock

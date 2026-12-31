@@ -12,7 +12,9 @@ pub use variants::VariantInput;
 pub use write::{CopyProduct, CreateProduct, DeleteProduct, ProductChanges, UpdateProduct};
 pub(crate) use write::{Outcome, each_apart, finish, new_product, write};
 
+use super::address::{self, Addresses};
 use super::price::{PriceView, Prices};
+use super::ready;
 use super::{Labels, languages};
 use crate::access::{Permission, Scope};
 use crate::error::{AppError, Result};
@@ -81,6 +83,9 @@ pub struct Product {
     pub qty_step: String,
     pub max_qty: Option<String>,
     pub translations: BTreeMap<String, ProductText>,
+    /// Of its page, in every language that has a text.
+    #[schema(value_type = BTreeMap<String, String>)]
+    pub addresses: Addresses,
     /// Where it is sold.
     pub stores: Vec<Uuid>,
     /// The main one goes first.
@@ -124,6 +129,7 @@ pub(crate) async fn load(db: &mut PgConnection, ids: &[Uuid]) -> Result<Vec<Prod
             updated_at: p.updated_at,
             version: p.version,
             translations: BTreeMap::new(),
+            addresses: BTreeMap::new(),
             stores: vec![],
             categories: vec![],
             media: vec![],
@@ -151,6 +157,11 @@ pub(crate) async fn load(db: &mut PgConnection, ids: &[Uuid]) -> Result<Vec<Prod
         };
         if let Some(p) = all.get_mut(&t.product_id) {
             p.translations.insert(t.locale, text);
+        }
+    }
+    for (id, addresses) in address::load(&mut *db, ids).await? {
+        if let Some(p) = all.get_mut(&id) {
+            p.addresses = addresses;
         }
     }
     // Five plain lists at once: they differ only in what they point to.
@@ -276,8 +287,13 @@ impl Product {
 
 // ---------- What products are found by ----------
 
-/// Brings `title` and `search_text` in line with what they are made of.
+/// Brings everything that is kept ready for lists in line with what it is made of.
 pub(crate) async fn refresh(db: &mut PgConnection, main: &str, ids: &[Uuid]) -> Result<()> {
+    refresh_text(&mut *db, main, ids).await?;
+    ready::refresh(db, ids).await
+}
+/// `title` and `search_text` for the admin UI.
+async fn refresh_text(db: &mut PgConnection, main: &str, ids: &[Uuid]) -> Result<()> {
     sqlx::query!(
         "update product p set title = n.title, search_text = n.search
          from (select x.id,
@@ -347,6 +363,7 @@ fn nothing(id: Uuid, tax_class_id: Uuid, now: Time) -> Product {
         qty_step: "1".into(),
         max_qty: None,
         translations: BTreeMap::new(),
+        addresses: BTreeMap::new(),
         stores: vec![],
         categories: vec![],
         media: vec![],

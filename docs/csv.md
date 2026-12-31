@@ -23,6 +23,7 @@ Words after a colon are a language, a currency or a code. Without them the main 
 | `sku` | Article number of the variant. Given by the shop if empty |
 | `name:uk`, `summary:uk`, `description:uk` | Texts. The description is HTML |
 | `meta_title:uk`, `meta_description:uk` | For search engines |
+| `address:uk` | The address of the page, without the slash in front: `black-t-shirt`. A dash makes a new one out of the name. The old address keeps leading here |
 | `status` | `draft`, `active` or `archived`; `Draft`, `On sale` and `Archived` work too, as the admin UI calls them |
 | `kind` | `physical`, `digital` or `service` |
 | `brand` | Name |

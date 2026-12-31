@@ -15,6 +15,14 @@ export default {
   seoAbout: "If left empty, the name and the description are used.",
   metaTitle: "Title",
   metaDescription: "Description",
+  address: {
+    label: "Address of the page",
+    fromName: "made from the name",
+    auto: "Left empty, it is made from the name.",
+    kept: "The old address will keep leading here. Empty the field to make a new one from the name.",
+    renewed: "A new one will be made from the name. The old address will keep leading here.",
+    later: "It gets its own address together with a name in this language. Until then the address of the main one works.",
+  },
   length: (now: number, good: number) => `${now} characters; up to ${good} are usually shown`,
 
   stores: "Where it is shown",

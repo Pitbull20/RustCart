@@ -7,6 +7,7 @@ use rc_db::testing::TestDb;
 use rc_infra::{Files, Keyring};
 use rc_kernel::ManualClock;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 pub struct TestApp {
     pub app: App,
@@ -48,5 +49,34 @@ impl TestApp {
 impl Drop for TestApp {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// For measurements: compares the 95th percentile with what a person does not notice.
+#[derive(Default)]
+pub struct Stopwatch {
+    slow: Vec<String>,
+}
+impl Stopwatch {
+    /// `work` gets a different number every time. The first run is for warming up.
+    pub async fn time(&mut self, name: &str, limit_ms: u128, mut work: impl AsyncFnMut(usize)) {
+        work(0).await;
+        let (began, mut all) = (Instant::now(), Vec::new());
+        while all.len() < 5 || (all.len() < 60 && began.elapsed() < Duration::from_secs(3)) {
+            let one = Instant::now();
+            work(all.len() + 1).await;
+            all.push(one.elapsed());
+        }
+        all.sort_unstable();
+        let (middle, p95) = (all[all.len() / 2], all[all.len() * 95 / 100]);
+        let ok = p95.as_millis() <= limit_ms;
+        println!("{} {name:44} {middle:>9.1?}  p95 {p95:>9.1?}  limit {limit_ms} ms", if ok { "ok  " } else { "SLOW" });
+        if !ok {
+            self.slow.push(name.into());
+        }
+    }
+    /// Fails if something was over the limit.
+    pub fn finish(self) {
+        assert!(self.slow.is_empty(), "too slow: {:?}", self.slow);
     }
 }

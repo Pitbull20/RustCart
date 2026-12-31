@@ -128,6 +128,7 @@ function Value({ value, field, nameOf, states }: { value: unknown; field: string
     if (field === "permissions") return value === "*" ? t.team.roles.everything : named(t.codes.permissions, value);
     if (last === "status" || last === "state" || last === "kind") return named(states, value);
     if (last === "media" || last === "media_id") return <Picture id={value} />;
+    if (last === "country") return f.country(value);
     // The log is for finding out who has changed the text, not for reading it with its marks.
     if (last.endsWith("_html")) return value.replaceAll(/<[^>]*>?/g, " ").trim();
     return nameOf(value);

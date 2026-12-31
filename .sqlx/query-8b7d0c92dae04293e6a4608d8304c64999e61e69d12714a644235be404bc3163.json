@@ -1,0 +1,49 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select p.store_id, p.path, exists (select from url_canonical c where c.entity_id = p.entity_id and c.store_id = p.store_id and c.path = p.path)\n                  and exists (select from page_store s where s.entity_id = p.entity_id and s.store_id = p.store_id) as \"in_use!\"\n         from url_path p where p.store_id = any($1) and p.path = any($2) and p.entity_id <> $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "store_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "url_path",
+            "name": "store_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "path",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "url_path",
+            "name": "path"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "in_use!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "8b7d0c92dae04293e6a4608d8304c64999e61e69d12714a644235be404bc3163"
+}

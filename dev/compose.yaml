@@ -18,6 +18,7 @@ services:
     # Tests create many temporary databases; there is no need to flush them to disk.
     command: [postgres, -c, fsync=off, -c, synchronous_commit=off, -c, full_page_writes=off, -c, max_connections=300]
     mem_limit: 2g
+    shm_size: 256m
     volumes: [db:/var/lib/postgresql, db-secrets:/secrets:ro]
     healthcheck: { test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, rustcart], interval: 2s, retries: 30 }
   dev:

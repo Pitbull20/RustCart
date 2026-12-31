@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select name, status, timezone, default_locale as \"locale: String\", default_currency as \"currency: String\" from store where id = $1 for update",
+  "query": "select name, status, timezone, default_locale as \"locale: String\", default_currency as \"currency: String\", country as \"country: String\", show_prices_with_tax from store where id = $1 for update",
   "describe": {
     "columns": [
       {
@@ -57,6 +57,28 @@
             "name": "default_currency"
           }
         }
+      },
+      {
+        "ordinal": 5,
+        "name": "country: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "country"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "show_prices_with_tax",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "show_prices_with_tax"
+          }
+        }
       }
     ],
     "parameters": {
@@ -69,8 +91,10 @@
       false,
       false,
       false,
+      false,
+      true,
       false
     ]
   },
-  "hash": "556625ce20ea6ebac6412e5cb747081970a1bf8b90a93ea66b3860fe9e54ec19"
+  "hash": "c7bca9e60f6a3494f11f2fdc5b04978a0e351975f0798d62d6a5437ff2fe29c3"
 }

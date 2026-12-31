@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select exists (select from category_translation where category_id = $1) as \"e!\"",
+  "query": "select exists (select from country where code::text = $1) as \"e!\"",
   "describe": {
     "columns": [
       {
@@ -12,12 +12,12 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Text"
       ]
     },
     "nullable": [
       null
     ]
   },
-  "hash": "923ff183abb9b60ccbc5030fc446fa6f18666dd19acfa10ea693418ea057f007"
+  "hash": "e99ccaaccfc2edccc93333ff17541139359ced63cecf92f1747d5b09df6a1e6b"
 }
