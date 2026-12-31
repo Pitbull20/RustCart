@@ -1,0 +1,83 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select c.id, c.parent_id, c.status, c.media_id,\n                (select coalesce(jsonb_object_agg(locale, name), '{}') from category_translation t where t.category_id = c.id) as \"names!\",\n                array(select store_id from category_store s where s.category_id = c.id order by 1) as \"stores!\",\n                coalesce(n.n, 0) as \"products!\"\n             from category c left join (select category_id, count(*) n from product_category group by 1) n on n.category_id = c.id\n             order by cardinality(c.path), c.position, c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "category",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "parent_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "category",
+            "name": "parent_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "category",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "media_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "category",
+            "name": "media_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "names!",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "stores!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "products!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      true,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "ada60e438c215a0a9043cd633863165060098f3903b64feec38092ce5152e97a"
+}

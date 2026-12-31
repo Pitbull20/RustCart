@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into price_history (variant_id, price_list_id, min_qty, amount, effective_from)\n         select n.v, n.l, 1, n.a, greatest($4::timestamptz, h.last + interval '1 microsecond')\n         from unnest($1::uuid[], $2::uuid[], $3::numeric[]) n(v, l, a)\n         left join price p on p.variant_id = n.v and p.price_list_id = n.l and p.min_qty = 1\n         left join lateral (select max(effective_from) as last from price_history x\n                            where x.variant_id = n.v and x.price_list_id = n.l and x.min_qty = 1) h on true\n         where p.amount is distinct from n.a",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray",
+        "NumericArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "973f8d5864971bc27def29dfc62cf1db6834be082b242b3f7c380e6e05096ea6"
+}

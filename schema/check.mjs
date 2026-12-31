@@ -16,9 +16,9 @@ const { btree_gist } = await load('@electric-sql/pglite/contrib/btree_gist');
 
 const db = new PGlite({ extensions: { pg_trgm, btree_gist } });
 console.log((await db.query('select version()')).rows[0].version.split(' on ')[0]);
-// Платформа вже стала міграцією, решта — проєкт майбутніх етапів.
-const platform = join(here, '../crates/rc-db/migrations/0001_platform.sql');
-for (const f of [platform, ...readdirSync(here).filter((f) => f.endsWith('.sql')).sort().map((f) => join(here, f))]) {
+// Платформа й основа каталогу вже стали міграціями, решта — проєкт майбутніх етапів.
+const migrated = ['0001_platform', '0003_catalog'].map((f) => join(here, `../crates/rc-db/migrations/${f}.sql`));
+for (const f of [...migrated, ...readdirSync(here).filter((f) => f.endsWith('.sql')).sort().map((f) => join(here, f))]) {
   await db.exec(readFileSync(f, 'utf8'));
   console.log('ok   схема', f.split(/[\\/]/).pop());
 }

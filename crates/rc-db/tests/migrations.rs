@@ -30,3 +30,17 @@ async fn our_postgres_image_allows_modules() {
     let db = TestDb::new().await;
     assert_eq!(rc_db::modules_allowed(&db.pool).await.unwrap(), Ok(()));
 }
+
+/// A restore that was killed leaves its connection in the temporary database.
+#[tokio::test]
+async fn a_database_is_removed_with_connections_in_it() {
+    let db = TestDb::new().await;
+    let name = format!("{}_x", db.name);
+    let mut admin = db.pool.acquire().await.unwrap();
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!("create database {name}"))).execute(&mut *admin).await.unwrap();
+    let left = rc_db::connect(db.options.clone().database(&name), 1).await.unwrap();
+    sqlx::query("select 1").execute(&left).await.unwrap();
+    rc_db::drop_database(&mut admin, &name).await.unwrap();
+    assert!(sqlx::query("select 1").execute(&left).await.is_err());
+    rc_db::drop_database(&mut admin, &name).await.expect("there is nothing to remove, and that is fine");
+}

@@ -14,6 +14,7 @@
 }
 .table th + th,
 .table th + td,
+.table td + th,
 .table td + td {
   padding-left: 0;
 }
@@ -37,6 +38,24 @@
 }
 .table .end > div > * {
   flex-wrap: nowrap;
+}
+.table .number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.table .select {
+  width: 1px;
+  padding-right: 0.875rem;
+}
+.select input {
+  display: block;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0.1875rem 0 0;
+  accent-color: var(--strong);
+}
+.table tr[data-chosen] {
+  background: var(--rust-soft);
 }
 
 /* On a narrow screen every row becomes a card: scrolling sideways hides the most useful columns. */
@@ -75,6 +94,19 @@
     color: var(--text-soft);
     font-size: 0.8125rem;
     line-height: 1.75;
+  }
+  .table .number {
+    text-align: left;
+  }
+  .table tr:has(> .select) {
+    position: relative;
+    padding-left: 3rem;
+  }
+  .table td.select {
+    position: absolute;
+    top: 0.875rem;
+    left: 1rem;
+    width: auto;
   }
   .table .end {
     padding-top: 0.5rem;

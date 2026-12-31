@@ -1,0 +1,16 @@
+.fill {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.25rem, 1fr));
+  align-items: end;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: var(--radius);
+  background: var(--sunken);
+}
+.fill legend {
+  float: left;
+  grid-column: 1 / -1;
+}
+.fill > p {
+  grid-column: 1 / -1;
+}

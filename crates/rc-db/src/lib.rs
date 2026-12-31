@@ -8,7 +8,7 @@ pub use time::Time;
 
 use sqlx::migrate::Migrator;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::{AssertSqlSafe, Connection, PgConnection, PgPool};
 use std::time::Duration;
 
 pub type Version = [i32; 3];
@@ -31,6 +31,19 @@ pub async fn connect(options: PgConnectOptions, max: u32) -> Result<PgPool, sqlx
         .acquire_timeout(Duration::from_secs(10))
         .connect_with(options.application_name("rustcart"))
         .await
+}
+
+/// Removes a database together with connections that somebody has left in it.
+///
+/// `with (force)` would do the same, but it is refused whenever autovacuum happens to be there: that process belongs
+/// to a superuser, and we are not one. A plain `drop` sends autovacuum away by itself.
+pub async fn drop_database(c: &mut PgConnection, name: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("select pg_terminate_backend(pid) from pg_stat_activity where datname = $1 and backend_type = 'client backend'")
+        .bind(name)
+        .execute(&mut *c)
+        .await?;
+    let name = name.replace('"', "\"\"");
+    sqlx::raw_sql(AssertSqlSafe(format!("drop database if exists \"{name}\""))).execute(c).await.map(|_| ())
 }
 
 fn migrator() -> Migrator {

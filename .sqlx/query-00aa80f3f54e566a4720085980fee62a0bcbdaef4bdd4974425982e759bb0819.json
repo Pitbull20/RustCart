@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update product_category set is_primary = false where product_id = $1 and is_primary",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "00aa80f3f54e566a4720085980fee62a0bcbdaef4bdd4974425982e759bb0819"
+}

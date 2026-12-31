@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into product_attribute (product_id, attribute_id, value_number, value_bool, value_date)\n             select $1, $2, $3, $4, $5::text::date where num_nonnulls($3::numeric, $4::boolean, $5::text) = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Numeric",
+        "Bool",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "055e758043e1000dcc41eb9a0db128344087a0975008655a1fe1ea47fb36e69c"
+}

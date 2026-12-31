@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update import_run set state = 'running' where id = $1 and (state = 'ready' or (state = 'running' and $2))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b9d392d1514e91b3117aa8d3718789d15f6a05f52bbd2a5de0a17fb7daff05fb"
+}

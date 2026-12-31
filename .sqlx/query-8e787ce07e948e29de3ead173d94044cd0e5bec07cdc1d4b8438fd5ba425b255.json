@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update product_category pc set is_primary = true\n             from (select distinct on (product_id) product_id, category_id from product_category\n                   where product_id = any($1) and not exists (select from product_category x where x.product_id = product_category.product_id and x.is_primary)\n                   order by product_id, position, category_id) n\n             where pc.product_id = n.product_id and pc.category_id = n.category_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8e787ce07e948e29de3ead173d94044cd0e5bec07cdc1d4b8438fd5ba425b255"
+}

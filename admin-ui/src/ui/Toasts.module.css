@@ -6,6 +6,10 @@
   gap: 0.5rem;
   width: min(24rem, calc(100vw - 2rem));
 }
+/* Above the bar with the button that has probably caused the note. */
+:global(body:has([data-bar])) .region {
+  bottom: 4.75rem;
+}
 .toast {
   display: flex;
   align-items: flex-start;

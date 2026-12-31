@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into product_media (product_id, media_id, position) select $1, m, n - 1 from unnest($2::uuid[]) with ordinality x(m, n)\n         on conflict (product_id, media_id) do update set position = excluded.position",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7195d010eae1c050c9e9661a9e6be7d46dabd5ed43019d6811539faf4b2592e5"
+}

@@ -1,5 +1,5 @@
 // Generated from openapi.json by `npm run generate`. Do not edit.
-import { send } from "./http";
+import { address, send } from "./http";
 
 export interface ApiClientView {
   created_at: Time;
@@ -33,6 +33,72 @@ export interface Asked {
   reason?: string | null;
 }
 
+export interface Attribute {
+  /** For `enum`. */
+  choices: AttributeChoice[];
+  code: string;
+  comparable: boolean;
+  filterable: boolean;
+  id: string;
+  /** `text`, `number`, `bool`, `date` or `enum`. Cannot be changed. */
+  kind: string;
+  label: Record<string, string>;
+  /** How many products have it. */
+  products: number;
+  /** For numbers: `W`, `cm`. */
+  unit: string;
+  /** Pass it back when saving. */
+  version: number;
+}
+
+export interface AttributeChoice {
+  code: string;
+  id: string;
+  label: Record<string, string>;
+}
+
+export interface AttributeChoiceInput {
+  code?: string | null;
+  id?: string | null;
+  label?: Record<string, string>;
+}
+
+export interface AttributeInput {
+  /** All choices in their order. One without `id` is new; one that is not here is removed. */
+  choices?: AttributeChoiceInput[];
+  /** Made from the label if empty. */
+  code?: string | null;
+  comparable?: boolean;
+  filterable?: boolean;
+  /** Only for a new one: values of other products would lose their meaning. */
+  kind?: string | null;
+  label?: Record<string, string>;
+  unit?: string;
+  /** From the last read; protects from overwriting somebody else's changes. */
+  version?: number | null;
+}
+
+/** Numbers and dates are strings, written exactly as they are stored. */
+export type AttributeValue = {
+  kind: "text";
+  /** In several languages. */
+  value: Record<string, string>;
+} | {
+  kind: "number";
+  value: string;
+} | {
+  kind: "bool";
+  value: boolean;
+} | {
+  kind: "date";
+  /** `2026-12-31` */
+  value: string;
+} | {
+  kind: "enum";
+  /** Ids of choices. */
+  value: string[];
+};
+
 export interface AuditRecord {
   action: string;
   actor_id?: string | null;
@@ -53,6 +119,132 @@ export interface BackupView {
   started_at: Time;
   status: string;
   verified_at?: Time | null;
+}
+
+export interface BaseCurrency {
+  code: string;
+  /** Decimal places: 2 for UAH, 0 for JPY. */
+  exponent: number;
+  prices_include_tax: boolean;
+}
+
+export interface BrandChanges {
+  media_id?: string | null;
+  name?: string | null;
+}
+
+export interface BrandView {
+  id: string;
+  media_id?: string | null;
+  name: string;
+  products: number;
+}
+
+export interface Bulk {
+  action: BulkAction;
+  /** Up to 500. */
+  ids: string[];
+}
+
+export type BulkAction = {
+  do: "set_status";
+  status: string;
+} | {
+  /** `null` takes the brand away. */
+  brand_id?: string | null;
+  do: "set_brand";
+} | {
+  categories: string[];
+  do: "add_categories";
+} | {
+  categories: string[];
+  do: "remove_categories";
+} | {
+  do: "add_stores";
+  stores: string[];
+} | {
+  do: "remove_stores";
+  stores: string[];
+} | {
+  /** Shows the present price crossed out next to the new, lower one. */
+  cross_out?: boolean;
+  currency: string;
+  do: "change_prices";
+  /** `-10` makes everything ten per cent cheaper. */
+  percent: string;
+  /** `1` rounds to whole hryvnias, `0.01` to kopecks. */
+  round_to: string;
+} | {
+  do: "delete";
+};
+
+export interface BulkFailure {
+  code: string;
+  detail: string;
+  id: string;
+  /** Empty if there is no such product any more. */
+  title: string;
+}
+
+export interface BulkResult {
+  changed: number;
+  failed: BulkFailure[];
+  /** Already were like that. */
+  unchanged: number;
+}
+
+/** What forms of the catalogue need to know before they can be drawn. */
+export interface CatalogMeta {
+  /** Currencies that have a base price. */
+  currencies: BaseCurrency[];
+  /** The main one goes first. */
+  languages: string[];
+  main_language: string;
+  tax_classes: TaxClass[];
+}
+
+export interface Category {
+  id: string;
+  media_id?: string | null;
+  parent_id?: string | null;
+  status: string;
+  stores: string[];
+  translations: Record<string, CategoryText>;
+  /** Pass it back when saving. */
+  version: number;
+}
+
+/** Missing fields stay as they are. */
+export interface CategoryChanges {
+  media_id?: string | null;
+  status?: string | null;
+  stores?: string[] | null;
+  /** What is not mentioned stays as it is; `null` removes the entry. */
+  translations?: Record<string, null | CategoryText> | null;
+}
+
+/** One line of the tree. */
+export interface CategoryNode {
+  id: string;
+  media_id?: string | null;
+  /** Names in all languages. */
+  names: Record<string, string>;
+  parent_id?: string | null;
+  /**
+   * Products that lie right here, without those in subcategories: `direct=true` in the list shows the same ones.
+   * With subcategories it would take a third of a second in a big shop.
+   */
+  products: number;
+  /** `active` or `hidden`. */
+  status: string;
+  stores: string[];
+}
+
+export interface CategoryText {
+  description_html?: string;
+  meta_description?: string;
+  meta_title?: string;
+  name?: string;
 }
 
 export interface ChangePassword {
@@ -88,6 +280,13 @@ export interface Failed {
   what: string;
 }
 
+/** How a title has been understood. */
+export interface HeaderCell {
+  /** `name:uk`, `price:UAH`… `null`: the column is not used. */
+  column?: string | null;
+  title: string;
+}
+
 export interface Health {
   events_waiting: number;
   failed: Failed[];
@@ -97,6 +296,47 @@ export interface Health {
   /** Age of the oldest job that should have started already, in seconds. Growing means no worker is running. */
   oldest_wait: number;
   schedules: ScheduleView[];
+}
+
+/** How errors of lines look in the API. */
+export interface ImportRowError {
+  code: string;
+  /** Empty if it is about the whole line. */
+  column: string;
+  detail: string;
+}
+
+export interface ImportRowView {
+  /** Cells by column. */
+  data: Record<string, string>;
+  error?: ImportRowError | null;
+  /** As a spreadsheet numbers them: the header is line 1. */
+  line: number;
+}
+
+export interface ImportView {
+  columns: HeaderCell[];
+  /** Products. */
+  created: number;
+  created_at: Time;
+  /** Lines that point to variants which already exist. */
+  existing: number;
+  /** Lines with errors, including those found while checking. */
+  failed: number;
+  file_name: string;
+  finished_at?: Time | null;
+  id: string;
+  /** Lines that have been gone through. */
+  processed: number;
+  /**
+   * `ready` (checked, waits for a decision), `running`, `stuck` (an error of the shop has stopped it, it can be
+   * started again), `done` or `cancelled`.
+   */
+  state: string;
+  /** Lines in the file. */
+  total: number;
+  unchanged: number;
+  updated: number;
 }
 
 /** Shown to the owner before anything is installed. */
@@ -149,11 +389,14 @@ export interface MediaLink {
 export interface MediaView {
   bytes: number;
   created_at: Time;
+  height?: number | null;
   id: string;
   kind: string;
   mime: string;
   original_name: string;
   visibility: string;
+  /** In pixels, for pictures. */
+  width?: number | null;
 }
 
 export interface ModuleState {
@@ -181,11 +424,28 @@ export interface ModuleView {
   version: string;
 }
 
+export interface Move {
+  /** The neighbour to stand in front of; `null` is the last place. */
+  before?: string | null;
+  /** `null` is the top level. */
+  parent_id?: string | null;
+}
+
 export interface NewApiClient {
   expires_at?: Time | null;
   name: string;
   permissions: string[];
   store_id?: string | null;
+}
+
+export interface NewCategory {
+  changes: CategoryChanges;
+  parent_id?: string | null;
+}
+
+export interface NewLabel {
+  /** In the main language. */
+  label: string;
 }
 
 export interface NewStore {
@@ -203,6 +463,48 @@ export interface Obstacle {
   detail: string;
 }
 
+export interface OptionInput {
+  /** Made from the label if empty. */
+  code?: string | null;
+  /** `buttons` if empty. */
+  display?: string | null;
+  label?: Record<string, string>;
+  /** All values in their order. A value without `id` is new; one that is not here is removed. */
+  values?: OptionValueInput[];
+  /** From the last read; protects from overwriting somebody else's changes. */
+  version?: number | null;
+}
+
+export interface OptionType {
+  code: string;
+  /** `buttons`, `select`, `swatch` or `image`. */
+  display: string;
+  id: string;
+  label: Record<string, string>;
+  /** How many products have it. */
+  products: number;
+  values: OptionValue[];
+  /** Pass it back when saving. */
+  version: number;
+}
+
+export interface OptionValue {
+  code: string;
+  id: string;
+  label: Record<string, string>;
+  media_id?: string | null;
+  /** `#rrggbb` */
+  swatch?: string | null;
+}
+
+export interface OptionValueInput {
+  code?: string | null;
+  id?: string | null;
+  label?: Record<string, string>;
+  media_id?: string | null;
+  swatch?: string | null;
+}
+
 export interface PackageForm {
   /** Permission keys the owner has agreed to, separated by commas. */
   accept?: string | null;
@@ -215,6 +517,18 @@ export interface Password {
   password: string;
 }
 
+export interface PatchCategory {
+  changes: CategoryChanges;
+  /** From the last read; protects from overwriting somebody else's changes. */
+  version?: number | null;
+}
+
+export interface PatchProduct {
+  changes: ProductChanges;
+  /** From the last read; protects from overwriting somebody else's changes. */
+  version?: number | null;
+}
+
 export interface PatchStaff {
   disabled?: boolean | null;
   grants?: RoleGrant[] | null;
@@ -222,7 +536,11 @@ export interface PatchStaff {
 }
 
 export interface PatchStore {
+  /** The whole list; the default currency has to stay. */
+  currencies?: string[] | null;
   domains?: string[] | null;
+  /** The whole list; the default language has to stay. */
+  locales?: string[] | null;
   name?: string | null;
   status?: string | null;
   timezone?: string | null;
@@ -234,6 +552,18 @@ export interface PermissionView {
   strong: boolean;
 }
 
+export interface PriceRange {
+  max: string;
+  min: string;
+}
+
+/** Amounts are strings: `"149.90"`. JSON numbers would pass through binary fractions on their way. */
+export interface PriceView {
+  amount: string;
+  /** The old price that is crossed out next to it. */
+  compare_at?: string | null;
+}
+
 export interface Problem {
   /** Stable; clients translate it. */
   code: string;
@@ -242,6 +572,98 @@ export interface Problem {
   /** Which field is wrong, if it is about one. */
   field?: string | null;
   status: number;
+}
+
+export interface Product {
+  /** By the id of the attribute. */
+  attributes: Record<string, AttributeValue>;
+  brand_id?: string | null;
+  /** The main one goes first. */
+  categories: string[];
+  created_at: Time;
+  id: string;
+  /** `physical`, `digital` or `service`. */
+  kind: string;
+  max_qty?: string | null;
+  /** Pictures and videos in their order. */
+  media: string[];
+  min_qty: string;
+  /** Option types that variants differ in. */
+  options: string[];
+  qty_step: string;
+  /** `draft`, `active` or `archived`. */
+  status: string;
+  /** Where it is sold. */
+  stores: string[];
+  tax_class_id: string;
+  translations: Record<string, ProductText>;
+  updated_at: Time;
+  variants: Variant[];
+  /** Pass it back when saving. */
+  version: number;
+  /** Which of them are videos. */
+  videos: string[];
+}
+
+/** Missing fields stay as they are. */
+export interface ProductChanges {
+  /** What is not mentioned stays as it is; `null` removes the entry. */
+  attributes?: Record<string, null | AttributeValue> | null;
+  brand_id?: string | null;
+  /** The first one is the main one. */
+  categories?: string[] | null;
+  kind?: string | null;
+  max_qty?: string | null;
+  /** Pictures and videos in their order. */
+  media?: string[] | null;
+  min_qty?: string | null;
+  /** Changing the set of options needs `variants` too. */
+  options?: string[] | null;
+  qty_step?: string | null;
+  status?: string | null;
+  stores?: string[] | null;
+  tax_class_id?: string | null;
+  /** What is not mentioned stays as it is; `null` removes the entry. */
+  translations?: Record<string, null | ProductText> | null;
+  /** All variants in their order; those that are not here are removed. */
+  variants?: VariantInput[] | null;
+}
+
+export interface ProductPage {
+  items: ProductRow[];
+  /** Pass it as `cursor` to get the next page. `null` on the last one. */
+  next?: string | null;
+  /** How many there are in all, but not more than 10000. */
+  total: number;
+  /** There are more than `total`. */
+  total_is_partial: boolean;
+}
+
+export interface ProductRow {
+  brand?: string | null;
+  id: string;
+  kind: string;
+  /** The first picture. */
+  media_id?: string | null;
+  /** By currency. */
+  prices: Record<string, PriceRange>;
+  /** Of the first variant. */
+  sku: string;
+  status: string;
+  /** In how many stores it is sold. */
+  stores: number;
+  title: string;
+  updated_at: Time;
+  variants: number;
+  version: number;
+}
+
+export interface ProductText {
+  description_html?: string;
+  meta_description?: string;
+  meta_title?: string;
+  name?: string;
+  summary?: string;
 }
 
 export interface Profile {
@@ -342,11 +764,15 @@ export interface StaffView {
 
 export interface StoreView {
   code: string;
+  /** Currencies of the store, the default one goes first. */
+  currencies: string[];
   default_currency: string;
   default_locale: string;
   /** The first one is primary. */
   domains: string[];
   id: string;
+  /** Languages of the store, the default one goes first. */
+  locales: string[];
   name: string;
   /** `draft`, `live`, `maintenance` or `closed`. */
   status: string;
@@ -357,6 +783,15 @@ export type Switch = "enable" | "disable" | "rollback" | "uninstall";
 
 export interface SwitchModule {
   action: Switch;
+}
+
+export interface TableForm {
+  file: Blob;
+}
+
+export interface TaxClass {
+  id: string;
+  name: string;
 }
 
 /** RFC 3339, UTC */
@@ -385,6 +820,43 @@ export interface UseLink {
   token: string;
 }
 
+export interface Variant {
+  /** `ean`, `mpn`, … */
+  codes: Record<string, string>;
+  height_mm?: string | null;
+  id: string;
+  length_mm?: string | null;
+  /** Pictures of the product that show exactly this variant. */
+  media: string[];
+  prices: Record<string, PriceView>;
+  sku: string;
+  /** `active` or `hidden`. */
+  status: string;
+  /** A value of every option of the product, in the same order. */
+  values: string[];
+  weight_g?: string | null;
+  width_mm?: string | null;
+}
+
+/** Everything about the variant: what is missing here is removed from it. */
+export interface VariantInput {
+  codes?: Record<string, string>;
+  height_mm?: string | null;
+  /** Without it the variant is looked for by its SKU, and if there is none, it is new. */
+  id?: string | null;
+  length_mm?: string | null;
+  media?: string[];
+  prices?: Record<string, PriceView>;
+  /** Given by the shop if empty. */
+  sku?: string | null;
+  /** `active` if empty. */
+  status?: string | null;
+  /** One value of every option of the product. */
+  values?: string[];
+  weight_g?: string | null;
+  width_mm?: string | null;
+}
+
 export const listApiClients = (signal?: AbortSignal) =>
   send<ApiClientView[]>("GET", "/api-clients", { signal });
 
@@ -393,6 +865,22 @@ export const createApiClient = (a: { body: NewApiClient }, signal?: AbortSignal)
 
 export const revokeApiClient = (a: { id: string }, signal?: AbortSignal) =>
   send<void>("DELETE", `/api-clients/${encodeURIComponent(a.id)}`, { signal });
+
+export const listAttributes = (signal?: AbortSignal) =>
+  send<Attribute[]>("GET", "/attributes", { signal });
+
+export const createAttribute = (a: { body: AttributeInput }, signal?: AbortSignal) =>
+  send<Created>("POST", "/attributes", { body: a.body, signal });
+
+export const updateAttribute = (a: { id: string; body: AttributeInput }, signal?: AbortSignal) =>
+  send<void>("PUT", `/attributes/${encodeURIComponent(a.id)}`, { body: a.body, signal });
+
+export const deleteAttribute = (a: { id: string }, signal?: AbortSignal) =>
+  send<void>("DELETE", `/attributes/${encodeURIComponent(a.id)}`, { signal });
+
+/** Adds one choice without touching the others. If there is one with this name or code already, returns it. */
+export const addAttributeChoice = (a: { id: string; body: NewLabel }, signal?: AbortSignal) =>
+  send<AttributeChoice>("POST", `/attributes/${encodeURIComponent(a.id)}/choices`, { body: a.body, signal });
 
 export const listAudit = (a: { before?: string | null; target_kind?: string | null; target_id?: string | null } = {}, signal?: AbortSignal) =>
   send<AuditRecord[]>("GET", "/audit", { query: { before: a.before, target_kind: a.target_kind, target_id: a.target_id }, signal });
@@ -431,6 +919,65 @@ export const disableTotp = (signal?: AbortSignal) =>
 
 export const offerTotp = (signal?: AbortSignal) =>
   send<TotpOffer>("POST", "/auth/totp/offer", { signal });
+
+export const listBrands = (signal?: AbortSignal) =>
+  send<BrandView[]>("GET", "/brands", { signal });
+
+export const createBrand = (a: { body: BrandChanges }, signal?: AbortSignal) =>
+  send<Created>("POST", "/brands", { body: a.body, signal });
+
+export const deleteBrand = (a: { id: string }, signal?: AbortSignal) =>
+  send<void>("DELETE", `/brands/${encodeURIComponent(a.id)}`, { signal });
+
+export const updateBrand = (a: { id: string; body: BrandChanges }, signal?: AbortSignal) =>
+  send<void>("PATCH", `/brands/${encodeURIComponent(a.id)}`, { body: a.body, signal });
+
+/** Languages, currencies and tax classes that forms of the catalogue are drawn from. */
+export const catalogMeta = (signal?: AbortSignal) =>
+  send<CatalogMeta>("GET", "/catalog", { signal });
+
+/** The whole tree as a list: parents go before children, neighbours in their order. */
+export const listCategories = (signal?: AbortSignal) =>
+  send<CategoryNode[]>("GET", "/categories", { signal });
+
+/** Without `stores` it appears in all of them. */
+export const createCategory = (a: { body: NewCategory }, signal?: AbortSignal) =>
+  send<Created>("POST", "/categories", { body: a.body, signal });
+
+export const getCategory = (a: { id: string }, signal?: AbortSignal) =>
+  send<Category>("GET", `/categories/${encodeURIComponent(a.id)}`, { signal });
+
+/** Products stay. Subcategories have to be moved or deleted first. */
+export const deleteCategory = (a: { id: string }, signal?: AbortSignal) =>
+  send<void>("DELETE", `/categories/${encodeURIComponent(a.id)}`, { signal });
+
+export const updateCategory = (a: { id: string; body: PatchCategory }, signal?: AbortSignal) =>
+  send<void>("PATCH", `/categories/${encodeURIComponent(a.id)}`, { body: a.body, signal });
+
+export const moveCategory = (a: { id: string; body: Move }, signal?: AbortSignal) =>
+  send<void>("POST", `/categories/${encodeURIComponent(a.id)}/move`, { body: a.body, signal });
+
+/** The last fifty. */
+export const listImports = (signal?: AbortSignal) =>
+  send<ImportView[]>("GET", "/imports", { signal });
+
+/** Reads and checks a CSV file. Nothing changes until it is started. */
+export const uploadImport = (a: { body: TableForm }, signal?: AbortSignal) =>
+  send<Created>("POST", "/imports", { form: a.body, signal });
+
+export const getImport = (a: { id: string }, signal?: AbortSignal) =>
+  send<ImportView>("GET", `/imports/${encodeURIComponent(a.id)}`, { signal });
+
+/** What has been done stays done. */
+export const cancelImport = (a: { id: string }, signal?: AbortSignal) =>
+  send<void>("POST", `/imports/${encodeURIComponent(a.id)}/cancel`, { signal });
+
+/** A hundred lines at a time. */
+export const importRows = (a: { id: string; errors?: boolean; after?: number }, signal?: AbortSignal) =>
+  send<ImportRowView[]>("GET", `/imports/${encodeURIComponent(a.id)}/rows`, { query: { errors: a.errors, after: a.after }, signal });
+
+export const startImport = (a: { id: string }, signal?: AbortSignal) =>
+  send<void>("POST", `/imports/${encodeURIComponent(a.id)}/start`, { signal });
 
 export const listMedia = (a: { before?: string | null } = {}, signal?: AbortSignal) =>
   send<MediaView[]>("GET", "/media", { query: { before: a.before }, signal });
@@ -477,9 +1024,57 @@ export const putModuleSettings = (a: { id: string; store?: string | null; body: 
 export const switchModule = (a: { id: string; body: SwitchModule }, signal?: AbortSignal) =>
   send<void>("POST", `/modules/${encodeURIComponent(a.id)}/state`, { body: a.body, signal });
 
+export const listOptions = (signal?: AbortSignal) =>
+  send<OptionType[]>("GET", "/options", { signal });
+
+export const createOption = (a: { body: OptionInput }, signal?: AbortSignal) =>
+  send<Created>("POST", "/options", { body: a.body, signal });
+
+export const updateOption = (a: { id: string; body: OptionInput }, signal?: AbortSignal) =>
+  send<void>("PUT", `/options/${encodeURIComponent(a.id)}`, { body: a.body, signal });
+
+export const deleteOption = (a: { id: string }, signal?: AbortSignal) =>
+  send<void>("DELETE", `/options/${encodeURIComponent(a.id)}`, { signal });
+
+/** Adds one value without touching the others. If there is one with this name or code already, returns it. */
+export const addOptionValue = (a: { id: string; body: NewLabel }, signal?: AbortSignal) =>
+  send<OptionValue>("POST", `/options/${encodeURIComponent(a.id)}/values`, { body: a.body, signal });
+
 /** Everything a role may contain, including what installed modules have added. */
 export const listPermissions = (signal?: AbortSignal) =>
   send<PermissionView[]>("GET", "/permissions", { signal });
+
+/** A failure of one product does not stop the others. */
+export const bulkProducts = (a: { body: Bulk }, signal?: AbortSignal) =>
+  send<BulkResult>("POST", "/product-bulk", { body: a.body, signal });
+
+/** All products that match as CSV, one line for a variant. The same file can be imported back, up to 64 MB of it. */
+export const exportProductsUrl = (a: { q?: string; status?: string; category?: string; direct?: boolean; uncategorized?: boolean; brand?: string; store?: string; uses?: string; semicolon?: boolean; brief?: boolean } = {}) =>
+  address("/product-export", { q: a.q, status: a.status, category: a.category, direct: a.direct, uncategorized: a.uncategorized, brand: a.brand, store: a.store, uses: a.uses, semicolon: a.semicolon, brief: a.brief });
+
+/** Ids of everything that matches: for "select all" before a bulk action. */
+export const productIds = (a: { q?: string; status?: string; category?: string; direct?: boolean; uncategorized?: boolean; brand?: string; store?: string; uses?: string } = {}, signal?: AbortSignal) =>
+  send<string[]>("GET", "/product-ids", { query: { q: a.q, status: a.status, category: a.category, direct: a.direct, uncategorized: a.uncategorized, brand: a.brand, store: a.store, uses: a.uses }, signal });
+
+export const listProducts = (a: { q?: string; status?: string; category?: string; direct?: boolean; uncategorized?: boolean; brand?: string; store?: string; uses?: string; sort?: "newest" | "updated" | "name"; cursor?: string; limit?: number } = {}, signal?: AbortSignal) =>
+  send<ProductPage>("GET", "/products", { query: { q: a.q, status: a.status, category: a.category, direct: a.direct, uncategorized: a.uncategorized, brand: a.brand, store: a.store, uses: a.uses, sort: a.sort, cursor: a.cursor, limit: a.limit }, signal });
+
+/** Only a name is required. Without `stores` it is sold in all of them; without `variants` it gets one with a number for a SKU. */
+export const createProduct = (a: { body: ProductChanges }, signal?: AbortSignal) =>
+  send<Created>("POST", "/products", { body: a.body, signal });
+
+export const getProduct = (a: { id: string }, signal?: AbortSignal) =>
+  send<Product>("GET", `/products/${encodeURIComponent(a.id)}`, { signal });
+
+export const deleteProduct = (a: { id: string }, signal?: AbortSignal) =>
+  send<void>("DELETE", `/products/${encodeURIComponent(a.id)}`, { signal });
+
+export const updateProduct = (a: { id: string; body: PatchProduct }, signal?: AbortSignal) =>
+  send<void>("PATCH", `/products/${encodeURIComponent(a.id)}`, { body: a.body, signal });
+
+/** A draft with the same contents, new SKUs and without barcodes. */
+export const copyProduct = (a: { id: string }, signal?: AbortSignal) =>
+  send<Created>("POST", `/products/${encodeURIComponent(a.id)}/copy`, { signal });
 
 export const listRoles = (signal?: AbortSignal) =>
   send<RoleView[]>("GET", "/roles", { signal });

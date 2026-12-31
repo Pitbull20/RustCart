@@ -32,6 +32,9 @@ pub struct MediaView {
     pub visibility: String,
     pub mime: String,
     pub bytes: i64,
+    /// In pixels, for pictures.
+    pub width: Option<i32>,
+    pub height: Option<i32>,
     pub original_name: String,
     pub created_at: Time,
 }
@@ -49,7 +52,7 @@ impl Query for ListMedia {
     async fn run(&self, ctx: &ReadCtx<'_>) -> Result<Vec<MediaView>> {
         Ok(sqlx::query_as!(
             MediaView,
-            "select id, kind, visibility, mime, bytes, original_name, created_at from media
+            "select id, kind, visibility, mime, bytes, width, height, original_name, created_at from media
              where $1::uuid is null or id < $1 order by id desc limit $2",
             self.before,
             self.limit.clamp(1, 200)
@@ -79,6 +82,7 @@ pub async fn upload(app: &App, who: &Who, name: &str, private: bool, data: Bytes
         key: key.clone(),
         private,
         bytes: data.len() as i64,
+        size: (kind == "image").then(|| crate::thumbnail::size(&data)).flatten(),
         sha256: Sha256::digest(&data).into(),
         name: clean_name(name),
     };
@@ -101,6 +105,7 @@ struct Record {
     key: String,
     private: bool,
     bytes: i64,
+    size: Option<(u32, u32)>,
     sha256: [u8; 32],
     name: String,
 }
@@ -113,7 +118,7 @@ impl Command for Record {
     }
     async fn run(&self, ctx: &mut Ctx<'_>) -> Result<()> {
         sqlx::query!(
-            "insert into media (id, kind, visibility, storage_key, sha256, mime, bytes, original_name) values ($1, $2, $3, $4, $5, $6, $7, $8)",
+            "insert into media (id, kind, visibility, storage_key, sha256, mime, bytes, original_name, width, height) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
             self.id,
             self.kind,
             if self.private { "private" } else { "public" },
@@ -121,7 +126,9 @@ impl Command for Record {
             &self.sha256[..],
             self.mime,
             self.bytes,
-            self.name
+            self.name,
+            self.size.map(|s| s.0 as i32),
+            self.size.map(|s| s.1 as i32)
         )
         .execute(&mut *ctx.db)
         .await?;
@@ -142,7 +149,8 @@ impl Command for DeleteMedia {
     async fn run(&self, ctx: &mut Ctx<'_>) -> Result<()> {
         let gone = sqlx::query!("delete from media where id = $1 returning storage_key, original_name", self.id)
             .fetch_optional(&mut *ctx.db)
-            .await?
+            .await
+            .map_err(crate::catalog::in_use("media_in_use", "a product, a category, a brand or an option shows this file"))?
             .ok_or(AppError::NotFound("file"))?;
         // The file goes a day later, so that a backup running right now still finds it.
         let mut job = crate::queue::NewJob::new("core.delete_file", json!({ "key": gone.storage_key }));

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from store_locale where store_id = $1 and locale::text <> all($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "10c7ab3157a0402d2d61ca476a6c2c0636d56b4d8ec6559e6f8a055d062d2e26"
+}

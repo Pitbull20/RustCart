@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into product_store (product_id, store_id) select $1, s from unnest($2::uuid[]) s on conflict do nothing",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "054e562ea8ddd21ab4f280c296146547ba4a5c205e16e7eed4d514dbdcdac098"
+}

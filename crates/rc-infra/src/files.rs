@@ -62,6 +62,13 @@ impl Files {
     pub async fn get(&self, key: &str) -> Result<Bytes, FileError> {
         Ok(self.0.get(&Path::from(key)).await?.bytes().await?)
     }
+    pub async fn exists(&self, key: &str) -> Result<bool, FileError> {
+        match self.0.head(&Path::from(key)).await.map_err(Into::into) {
+            Ok(_) => Ok(true),
+            Err(FileError::NotFound) => Ok(false),
+            Err(e) => Err(e),
+        }
+    }
     /// Streamed: a half-gigabyte file must not end up in memory as a whole.
     pub async fn stream(&self, key: &str) -> Result<(u64, BoxStream<'static, Result<Bytes, FileError>>), FileError> {
         let r = self.0.get(&Path::from(key)).await?;
@@ -93,7 +100,9 @@ mod tests {
         f.put("media/ab/x.png", Bytes::from_static(b"123")).await.unwrap();
         assert_eq!(f.get("media/ab/x.png").await.unwrap(), "123");
         assert_eq!(f.list().await.unwrap(), [("media/ab/x.png".to_string(), 3)]);
+        assert!(f.exists("media/ab/x.png").await.unwrap());
         f.delete("media/ab/x.png").await.unwrap();
+        assert!(!f.exists("media/ab/x.png").await.unwrap());
         f.delete("media/ab/x.png").await.unwrap();
         assert!(matches!(f.get("media/ab/x.png").await, Err(FileError::NotFound)));
         // Escaping the directory is impossible: `..` gets encoded, not followed.

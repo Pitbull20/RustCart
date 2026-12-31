@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into brand (id, name, media_id) values ($1, $2, $3)\n             on conflict (id) do update set name = excluded.name, media_id = excluded.media_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1c0a788727c7d611da19a538cd6e069363cdcc164feb8b62eb12e5fc492e9540"
+}

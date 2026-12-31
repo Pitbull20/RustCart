@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update product p set title = n.title, search_text = n.search\n         from (select x.id,\n                 coalesce((select t.name from product_translation t where t.product_id = x.id order by t.locale <> $2::text, t.locale limit 1), '') as title,\n                 left(concat_ws(' ',\n                    (select string_agg(t.name, ' ' order by t.locale) from product_translation t where t.product_id = x.id),\n                    (select b.name from brand b where b.id = x.brand_id),\n                    (select string_agg(v.sku, ' ' order by v.position) from variant v where v.product_id = x.id),\n                    (select string_agg(c.value, ' ' order by c.kind) from variant v join variant_code c on c.variant_id = v.id where v.product_id = x.id)\n                 ), 20000) as search\n               from product x where x.id = any($1)) n\n         where p.id = n.id and (p.title, p.search_text) is distinct from (n.title, n.search)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8df17cd3ff8e758b4a6e59ce0b68b3693c0d97fc6517b284c06321687ebcd057"
+}

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from price p using unnest($1::uuid[], $2::uuid[], $3::numeric[]) n(v, l, a)\n         where p.variant_id = n.v and p.price_list_id = n.l and p.min_qty = 1 and n.a is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray",
+        "NumericArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "20b8f88312a9f3118b869a4f10eac8bdbfad957fc5e55fcc28ab08fc16fbb31e"
+}

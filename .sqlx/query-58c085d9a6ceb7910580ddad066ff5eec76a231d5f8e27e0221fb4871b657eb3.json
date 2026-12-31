@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update category set status = $2 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "58c085d9a6ceb7910580ddad066ff5eec76a231d5f8e27e0221fb4871b657eb3"
+}

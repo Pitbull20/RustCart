@@ -29,6 +29,7 @@ uuid.workspace = true
 
 [dev-dependencies]
 http-body-util = "0.1"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
 sqlx.workspace = true
 rc-app = { workspace = true, features = ["testing"] }
 rc-modules = { workspace = true, features = ["testing"] }

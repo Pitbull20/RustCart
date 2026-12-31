@@ -1,0 +1,149 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id, code, name, status, default_locale as \"default_locale: String\", default_currency as \"default_currency: String\", timezone,\n                    array(select host from store_domain d where d.store_id = s.id order by is_primary desc, host) as \"domains!\",\n                    array(select locale from store_locale l where l.store_id = s.id order by locale <> s.default_locale, position, locale) as \"locales!: Vec<String>\",\n                    array(select currency from store_currency c where c.store_id = s.id order by currency <> s.default_currency, currency) as \"currencies!: Vec<String>\"\n             from store s where $1::uuid[] is null or id = any($1) order by code",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "code",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "code"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "default_locale: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "default_locale"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "default_currency: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "default_currency"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "timezone",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "timezone"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "domains!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "locales!: Vec<String>",
+        "type_info": {
+          "Custom": {
+            "name": "locale_code[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "locale_code",
+                  "kind": {
+                    "Domain": "Text"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "currencies!: Vec<String>",
+        "type_info": {
+          "Custom": {
+            "name": "currency_code[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "currency_code",
+                  "kind": {
+                    "Domain": "Text"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "4cb65c4213464dd064385c36eee1622ca403b5f8a46262cfb43005fb3e3eb112"
+}

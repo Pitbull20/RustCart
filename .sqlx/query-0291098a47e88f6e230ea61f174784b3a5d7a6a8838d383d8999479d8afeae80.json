@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update import_row set error = $3 where run_id = $1 and line = any($2) and error is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4Array",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0291098a47e88f6e230ea61f174784b3a5d7a6a8838d383d8999479d8afeae80"
+}

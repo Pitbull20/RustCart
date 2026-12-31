@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, Cancelled } from "../api/http";
 import { useI18n } from "../i18n";
 import { describe } from "./describe";
@@ -27,6 +27,8 @@ interface Options<V, R> {
   explain?: (e: ApiError) => string | undefined;
   /** Where to show an error whose field is called differently here. */
   fieldOf?: (e: ApiError) => string | undefined;
+  /** Before the mistakes are shown: a chance to open the place where they are. */
+  failed?: (fields: FieldErrors) => void;
 }
 
 export function useForm<V extends object, R>(o: Options<V, R>) {
@@ -41,6 +43,7 @@ export function useForm<V extends object, R>(o: Options<V, R>) {
   const [failures, setFailures] = useState(0);
   const element = useRef<HTMLFormElement>(null);
   const shown = useRef(new Set<string>());
+  const zones = useRef(new Set<string>());
   const dirty = !same(values, base);
   const unsaved = useRef(false);
 
@@ -63,13 +66,16 @@ export function useForm<V extends object, R>(o: Options<V, R>) {
   }, [failures]);
 
   const fail = (fields: FieldErrors, rest: unknown = null) => {
+    o.failed?.(fields);
     setErrors(fields);
     setProblem(rest);
     setFailures((n) => n + 1);
   };
   /** The field on the screen that an error belongs to: `zones` also answers for `zones.0.price` if that one is not shown. */
   const placeOf = (field: string | undefined): string | undefined =>
-    !field || shown.current.has(field) ? field : placeOf(field.slice(0, Math.max(0, field.lastIndexOf("."))));
+    !field || shown.current.has(field) || [...zones.current].some((z) => field.startsWith(`${z}.`))
+      ? field
+      : placeOf(field.slice(0, Math.max(0, field.lastIndexOf("."))));
 
   async function onSubmit(e?: FormEvent) {
     e?.preventDefault();
@@ -105,18 +111,31 @@ export function useForm<V extends object, R>(o: Options<V, R>) {
     }
   }
 
-  const set = <K extends Name<V>>(name: K, value: V[K]) => {
-    setValues((v) => ({ ...v, [name]: value }));
-    // A corrected field should not keep complaining.
+  // A corrected field should not keep complaining.
+  const forgive = useCallback((path: string) => {
     setErrors((all) => {
-      const left = Object.entries(all).filter(([k]) => k !== name && !k.startsWith(`${name}.`));
+      const left = Object.entries(all).filter(([k]) => k !== path && !k.startsWith(`${path}.`));
       return left.length === Object.keys(all).length ? all : Object.fromEntries(left);
     });
-  };
+  }, []);
+  /** `at` is the part that has really been edited, if the field is a large one: mistakes of the rest stay. */
+  const update = useCallback(
+    <K extends Name<V>>(name: K, next: (value: V[K]) => V[K], at: string = name) => {
+      setValues((v) => ({ ...v, [name]: next(v[name]) }));
+      forgive(at);
+    },
+    [forgive],
+  );
+  const set = useCallback(<K extends Name<V>>(name: K, value: V[K]) => update(name, () => value), [update]);
   /** The mistake of a field, and a promise that it is going to be shown next to it. */
   const error = (path: string): string | undefined => {
     shown.current.add(path);
     return errors[path];
+  };
+
+  /** A promise that whatever is wrong inside of `path` is going to be shown there, however deep it is. */
+  const zone = (path: string) => {
+    zones.current.add(path);
   };
 
   return {
@@ -130,7 +149,9 @@ export function useForm<V extends object, R>(o: Options<V, R>) {
     element,
     onSubmit,
     set,
+    update,
     error,
+    zone,
     setProblem,
     /** Everything a field component needs. */
     field: <K extends Name<V>>(name: K) => ({
@@ -150,6 +171,7 @@ export function useForm<V extends object, R>(o: Options<V, R>) {
     },
   };
 }
+export type FormOf<V extends object> = ReturnType<typeof useForm<V, unknown>>;
 export type Form = Pick<
   ReturnType<typeof useForm<object, unknown>>,
   "element" | "onSubmit" | "busy" | "dirty" | "problem" | "messages"

@@ -1,9 +1,14 @@
 import {
+  Award,
   Blocks,
   Files,
+  FolderTree,
   HeartPulse,
   KeyRound,
+  ListChecks,
   type LucideIcon,
+  Package,
+  Ruler,
   ScrollText,
   Settings,
   ShieldCheck,
@@ -18,6 +23,14 @@ export type PageProps = { params: Params };
 type Load = () => Promise<{ default: ComponentType<PageProps> }>;
 type Shell = Messages["shell"];
 
+export interface SectionPage {
+  Lazy: ComponentType<PageProps>;
+  /** Is here as soon as the file has been fetched. */
+  ready?: ComponentType<PageProps>;
+  /** Fetches the file before the page is needed. */
+  prepare: Load;
+}
+
 interface Section {
   id: keyof Shell["sections"];
   group: keyof Shell["groups"];
@@ -26,14 +39,89 @@ interface Section {
   /** The right without which the section is not shown. */
   needs: string;
   /** Every page is a separate file, loaded when it is opened for the first time. The first match wins. */
-  pages: Record<string, ComponentType<PageProps>>;
+  pages: Record<string, SectionPage>;
   /** Shortcuts for the search window. */
   actions?: { id: keyof Shell["do"]; to: string; needs: string }[];
 }
-const page = (load: Load) => lazy(load);
+function page(load: Load): SectionPage {
+  const made: SectionPage = {
+    Lazy: lazy(() => made.prepare()),
+    prepare: () =>
+      load().then((m) => {
+        made.ready = m.default;
+        return m;
+      }),
+  };
+  return made;
+}
 
 /** The whole map of the admin panel. A new section is one more entry here and a folder in `pages`. */
 export const sections: Section[] = [
+  {
+    id: "products",
+    group: "catalog",
+    path: "/products",
+    icon: Package,
+    needs: "catalog.read",
+    pages: {
+      "/products": page(() => import("../pages/products/ProductList")),
+      "/products/new": page(() => import("../pages/products/NewProduct")),
+      "/products/import": page(() => import("../pages/imports/ImportPage")),
+      "/products/import/:id": page(() => import("../pages/imports/ImportRun")),
+      "/products/:id": page(() => import("../pages/products/ProductPage")),
+    },
+    actions: [
+      { id: "newProduct", to: "/products/new", needs: "catalog.write" },
+      { id: "importProducts", to: "/products/import", needs: "catalog.write" },
+    ],
+  },
+  {
+    id: "categories",
+    group: "catalog",
+    path: "/categories",
+    icon: FolderTree,
+    needs: "catalog.read",
+    pages: {
+      "/categories": page(() => import("../pages/categories/CategoryList")),
+      "/categories/new": page(() => import("../pages/categories/NewCategory")),
+      "/categories/:id": page(() => import("../pages/categories/CategoryPage")),
+    },
+    actions: [{ id: "newCategory", to: "/categories/new", needs: "catalog.write" }],
+  },
+  {
+    id: "brands",
+    group: "catalog",
+    path: "/brands",
+    icon: Award,
+    needs: "catalog.read",
+    pages: { "/brands": page(() => import("../pages/brands/BrandList")) },
+  },
+  {
+    id: "options",
+    group: "catalog",
+    path: "/options",
+    icon: Ruler,
+    needs: "catalog.read",
+    pages: {
+      "/options": page(() => import("../pages/options/OptionList")),
+      "/options/new": page(() => import("../pages/options/NewOption")),
+      "/options/:id": page(() => import("../pages/options/OptionPage")),
+    },
+    actions: [{ id: "newOption", to: "/options/new", needs: "catalog.write" }],
+  },
+  {
+    id: "attributes",
+    group: "catalog",
+    path: "/attributes",
+    icon: ListChecks,
+    needs: "catalog.read",
+    pages: {
+      "/attributes": page(() => import("../pages/attributes/AttributeList")),
+      "/attributes/new": page(() => import("../pages/attributes/NewAttribute")),
+      "/attributes/:id": page(() => import("../pages/attributes/AttributePage")),
+    },
+    actions: [{ id: "newAttribute", to: "/attributes/new", needs: "catalog.write" }],
+  },
   {
     id: "stores",
     group: "shop",

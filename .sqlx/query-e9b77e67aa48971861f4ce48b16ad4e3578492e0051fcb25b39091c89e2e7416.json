@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update variant set sku = '~' || id where id = any($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e9b77e67aa48971861f4ce48b16ad4e3578492e0051fcb25b39091c89e2e7416"
+}

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select columns from import_run where id = $1 for update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "columns",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "import_run",
+            "name": "columns"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "aa69f51b42247fb42660540a9cc8a258a3a98463345bf692311fda19735f0402"
+}

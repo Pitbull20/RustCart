@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into product (id, vendor_id, tax_class_id, created_at, updated_at)\n         select $1, v.id, t.id, $2, $2 from vendor v, tax_class t where v.is_house and t.code = 'standard' returning tax_class_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tax_class_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "product",
+            "name": "tax_class_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f23eedf61289a686901f06ea3e1a6e9fb48bd640b5ed90943c71c7915bb5e72a"
+}

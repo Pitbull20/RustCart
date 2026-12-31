@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useI18n } from "../i18n";
 import { Button, IconButton } from "./Button";
 import css from "./Dialog.module.css";
@@ -32,7 +33,8 @@ export function Dialog({ title, children, onClose, closable = true, alert, wide 
       d?.close();
     };
   }, []);
-  return (
+  // Apart from the page: a form inside a dialog must not be a part of the form from which it has been opened.
+  return createPortal(
     <dialog
       ref={element}
       className={`${css.dialog} ${wide ? css.wide : ""}`}
@@ -55,7 +57,8 @@ export function Dialog({ title, children, onClose, closable = true, alert, wide 
         {closable && !alert && <IconButton label={t.common.close} icon={X} onClick={onClose} />}
       </div>
       <div className={css.body}>{children}</div>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
 export function DialogActions({ children }: { children: ReactNode }) {

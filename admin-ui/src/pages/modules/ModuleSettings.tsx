@@ -9,7 +9,7 @@ import { navigate } from "../../lib/router";
 import { Callout } from "../../ui/Callout";
 import { SelectField } from "../../ui/Field";
 import { Card, Form, Loaded } from "../../ui/Page";
-import { StaleNotice, useVersionedForm } from "../settings/versioned";
+import { StaleNotice, useVersionedForm } from "../../ui/versioned";
 import { SchemaField } from "./SchemaFields";
 import css from "./SettingsForm.module.css";
 import {
@@ -76,8 +76,9 @@ function SettingsForm({ module: m, schema, store, view }: Props) {
   const { queryKey } = moduleSettingsQuery(m.id, store);
   const put = (values: Record<string, unknown>, version: number) =>
     api.putModuleSettings({ id: m.id, store, body: { values, version } });
-  const { form, base, stale } = useVersionedForm<Record<string, Draft>>({
+  const { form, base, stale } = useVersionedForm<api.SettingsView, Record<string, Draft>>({
     view,
+    saved: t.system.settings.saved,
     query: { queryKey, queryFn: ({ signal }) => api.moduleSettings({ id: m.id, store }, signal) },
     read: (v) => toDraft(schema, v.effective) as Record<string, Draft>,
     check: (draft, from) => ({

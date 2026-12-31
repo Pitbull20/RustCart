@@ -1,0 +1,102 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select a.product_id, a.attribute_id, a.locale as \"locale: String\", a.value_text, trim_scale(a.value_number)::text as value_number,\n                a.value_bool, a.value_date::text as value_date, a.choice_id\n         from product_attribute a left join attribute_choice c on c.id = a.choice_id where a.product_id = any($1) order by c.position, c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "product_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "product_attribute",
+            "name": "product_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "attribute_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "product_attribute",
+            "name": "attribute_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "locale: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product_attribute",
+            "name": "locale"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "value_text",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product_attribute",
+            "name": "value_text"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "value_number",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "value_bool",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "product_attribute",
+            "name": "value_bool"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "value_date",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "choice_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "product_attribute",
+            "name": "choice_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      null,
+      true,
+      null,
+      true
+    ]
+  },
+  "hash": "74c5baec4bf6fcd9980c797f693122dfe41cf163bf89586b980315b9ca19b709"
+}

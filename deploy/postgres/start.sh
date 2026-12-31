@@ -9,7 +9,8 @@ limit_mb="${PG_PROCESS_MEMORY_MB:-800}"
 if [ "$1" = postgres ]; then
   shift
   # The core needs this marker: it gives modules database access only when it sees this limit.
-  set -- postgres -c "rustcart.process_memory_mb=$limit_mb" "$@"
+  # Defaults of PostgreSQL are meant for spinning disks, and compiling queries only pays off in long reports.
+  set -- postgres -c "rustcart.process_memory_mb=$limit_mb" -c random_page_cost=1.1 -c jit=off "$@"
 fi
 ulimit -v $((limit_mb * 1024))
 exec docker-entrypoint.sh "$@"

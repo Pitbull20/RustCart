@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update option_type set version = version + 1 where id = $1 and $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fc87eba532fef40c8b9fe6f5700ca75644ba95c26db649f65c68cd7f302d21ab"
+}

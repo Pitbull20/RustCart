@@ -8,6 +8,7 @@ pub mod access;
 pub mod api_client;
 pub mod audit;
 pub mod auth;
+pub mod catalog;
 pub mod error;
 pub mod exec;
 pub mod media;
@@ -17,6 +18,7 @@ pub mod settings;
 pub mod staff;
 pub mod store;
 pub mod system;
+pub mod thumbnail;
 pub mod worker;
 
 #[cfg(feature = "testing")]

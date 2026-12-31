@@ -1,6 +1,7 @@
 //! The health page and housekeeping.
 
 use crate::access::{Permission, Scope};
+use crate::catalog;
 use crate::error::{AppError, Result};
 use crate::exec::{App, Command, Ctx, Query, ReadCtx};
 use crate::queue;
@@ -186,6 +187,8 @@ impl Command for Cleanup {
             .execute(&mut *ctx.db)
             .await?;
         sqlx::query!("delete from module_log where at < $1", month).execute(&mut *ctx.db).await?;
+        // Lines of a file are needed while somebody may look at the errors.
+        sqlx::query!("delete from import_run where created_at < $1 and state <> 'running'", month).execute(&mut *ctx.db).await?;
         sqlx::query!("delete from module_kv where expires_at < $1", now).execute(&mut *ctx.db).await?;
         sqlx::query!("delete from audit_log where at < $1", now - SignedDuration::from_hours(24 * keep)).execute(&mut *ctx.db).await?;
         // Deliveries go together with the event. Unfinished ones keep it.
@@ -211,10 +214,29 @@ pub fn register(w: crate::worker::Worker) -> crate::worker::Worker {
     w.job("core.cleanup", |app, _, lease| {
         Box::pin(async move { Ok(app.execute_leased(&crate::worker::who(lease), &Cleanup, lease).await?) })
     })
+    .job(catalog::product::REFRESH, |app, job, lease| {
+        Box::pin(async move {
+            let brand = job.payload["brand"].as_str().and_then(|b| b.parse().ok());
+            let mut after = None;
+            loop {
+                after = app.execute(&crate::worker::who(lease), &catalog::product::RefreshPortion { brand, after }).await?;
+                if after.is_none() {
+                    return Ok(());
+                }
+            }
+        })
+    })
+    .job(catalog::transfer::IMPORT, |app, job, lease| {
+        Box::pin(async move {
+            let Some(run) = job.payload["run"].as_str().and_then(|r| r.parse().ok()) else { return Ok(()) };
+            Ok(app.execute_leased(&crate::worker::who(lease), &catalog::transfer::ImportPortion { run }, lease).await?)
+        })
+    })
     .job("core.delete_file", |app, job, _| {
         Box::pin(async move {
             let key = job.payload["key"].as_str().unwrap_or_default();
-            Ok(app.files.delete(key).await.map_err(AppError::from)?)
+            app.files.delete(key).await.map_err(AppError::from)?;
+            Ok(crate::thumbnail::delete(app, key).await?)
         })
     })
 }

@@ -4,8 +4,10 @@ mod clock;
 mod id;
 mod locale;
 pub mod money;
+mod slug;
 
 pub use clock::{Clock, ManualClock, SystemClock};
 pub use id::{Id, IdError};
 pub use locale::{Locale, LocaleError};
 pub use money::{Currency, Money, MoneyError, Quantity, Rounding, UnitPrice};
+pub use slug::slug;

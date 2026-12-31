@@ -1,0 +1,24 @@
+.handle {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-soft);
+  cursor: grab;
+  /* A finger on the handle moves the row, not the page. */
+  touch-action: none;
+}
+.handle:hover {
+  background: light-dark(rgb(21 32 41 / 0.08), rgb(255 255 255 / 0.1));
+  color: var(--text);
+}
+.handle:active {
+  cursor: grabbing;
+}
+.handle:disabled {
+  display: none;
+}

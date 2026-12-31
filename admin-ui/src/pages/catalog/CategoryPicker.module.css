@@ -1,0 +1,50 @@
+.scroll {
+  max-height: min(24rem, 50dvh);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.scroll:has([role="tree"]:empty) {
+  display: none;
+}
+.name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.5rem;
+  align-self: stretch;
+  min-width: 0;
+  cursor: pointer;
+}
+.text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.box,
+.dot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 3px;
+  background: var(--surface);
+}
+.dot {
+  border-radius: 50%;
+}
+.box[data-on],
+.dot[data-on] {
+  border-color: var(--strong);
+  background: var(--strong);
+}
+.box[data-on]::after {
+  color: var(--on-strong);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+  content: "✓" / "";
+}

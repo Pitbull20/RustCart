@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "lock table option_type in share row exclusive mode",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "960c671a7157d1fa86298daf52a6adb81e23c90d08b44f5ab99bedb9c59163cb"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into product_category (product_id, category_id, is_primary) select $1, c, n = 1 from unnest($2::uuid[]) with ordinality x(c, n)\n         on conflict (product_id, category_id) do update set is_primary = excluded.is_primary",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7128fe42837313a28691830b4b144f40d7af65cdccc3791d5c2d7dbe2f48f2ee"
+}

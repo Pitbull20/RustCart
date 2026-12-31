@@ -1,0 +1,48 @@
+.bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding: 0.625rem 1.25rem;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--rust);
+  background: var(--surface);
+  box-shadow: 0 -4px 16px rgb(16 24 32 / 0.08);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+.formula {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+.examples {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: var(--radius);
+  background: var(--sunken);
+}
+.failures {
+  display: grid;
+  gap: 0.25rem;
+  max-height: 14rem;
+  overflow-y: auto;
+}
+@media (max-width: 40rem) {
+  .bar {
+    padding-inline: 1rem;
+  }
+  .actions {
+    margin-left: 0;
+  }
+}

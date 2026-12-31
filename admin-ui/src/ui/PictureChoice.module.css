@@ -1,0 +1,36 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.5rem;
+}
+.grid button {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: calc(var(--radius) + 2px);
+  background: transparent;
+  cursor: pointer;
+}
+.grid button:hover {
+  border-color: var(--line-strong);
+}
+.grid button[aria-pressed="true"] {
+  border-color: var(--rust);
+}
+.grid button[aria-pressed="true"]::after {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  display: grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 50%;
+  background: var(--rust);
+  color: var(--surface);
+  font-size: 0.875rem;
+  font-weight: 700;
+  content: "✓" / "";
+}

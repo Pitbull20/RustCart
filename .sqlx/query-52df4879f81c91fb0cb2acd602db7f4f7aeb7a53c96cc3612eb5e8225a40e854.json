@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select position from import_run where id = $1 and state = 'running' for update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "position",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "import_run",
+            "name": "position"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "52df4879f81c91fb0cb2acd602db7f4f7aeb7a53c96cc3612eb5e8225a40e854"
+}

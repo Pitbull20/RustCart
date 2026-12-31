@@ -13,6 +13,7 @@ type Group = keyof Messages["team"]["roles"]["groups"];
 /** Where to look for a right. What is not listed goes to "Other", so a new right of the server is never lost. */
 const groups: [Group, string[]][] = [
   ["team", ["staff.read", "staff.write", "api_client.write"]],
+  ["catalog", ["catalog.read", "catalog.write", "price.write"]],
   ["shop", ["store.read", "store.write", "media.read", "media.write"]],
   ["settings", ["setting.read", "setting.write", "secret.write"]],
   ["modules", ["module.read", "module.manage"]],
@@ -24,6 +25,8 @@ const includes: Record<string, string[]> = {
   "staff.write": ["staff.read"],
   "api_client.write": ["staff.read"],
   "store.write": ["store.read"],
+  "catalog.write": ["catalog.read"],
+  "price.write": ["catalog.read", "catalog.write"],
   "media.write": ["media.read"],
   "setting.write": ["setting.read"],
   "secret.write": ["setting.read"],

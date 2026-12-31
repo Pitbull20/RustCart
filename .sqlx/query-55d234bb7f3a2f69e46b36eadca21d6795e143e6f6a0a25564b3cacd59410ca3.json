@@ -1,0 +1,162 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select r.id, r.file_name, r.columns, r.total, r.processed, r.created, r.updated, r.unchanged, r.failed, r.created_at, r.finished_at,\n            case when r.state = 'running' and exists (select from job j where j.kind = 'catalog.import' and j.status = 'dead' and j.payload->>'run' = r.id::text)\n                 then 'stuck' else r.state end as \"state!\",\n            case when r.state = 'ready' and $1::uuid is not null then\n                (select count(*) from import_row x join variant v on lower(v.sku) = lower(x.data->>'sku') where x.run_id = r.id) else 0 end as \"existing!\"\n         from import_run r where $1::uuid is null or r.id = $1 order by r.id desc limit 50",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "import_run",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "file_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "import_run",
+            "name": "file_name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "columns",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "import_run",
+            "name": "columns"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "total",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "import_run",
+            "name": "total"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "processed",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "import_run",
+            "name": "processed"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "created",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "import_run",
+            "name": "created"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "updated",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "import_run",
+            "name": "updated"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "unchanged",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "import_run",
+            "name": "unchanged"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "failed",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "import_run",
+            "name": "failed"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "import_run",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "finished_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "import_run",
+            "name": "finished_at"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "state!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "existing!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "55d234bb7f3a2f69e46b36eadca21d6795e143e6f6a0a25564b3cacd59410ca3"
+}

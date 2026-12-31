@@ -1,0 +1,34 @@
+import type { FieldErrors } from "../../lib/form";
+import { same } from "../../lib/same";
+
+// Texts of a product or a category in several languages. In a form every language of the shop has a set of fields,
+// for the server only those that say something.
+
+export type Texts<T> = Record<string, T>;
+
+export function readTexts<T extends object>(languages: string[], given: Record<string, Partial<T>>, empty: T): Texts<T> {
+  return Object.fromEntries(languages.map((l) => [l, { ...empty, ...given[l] }]));
+}
+/** Only the names, for choosing the one to show. */
+export const namesIn = (texts: Record<string, { name?: string }>): Record<string, string> =>
+  Object.fromEntries(Object.entries(texts).map(([l, x]) => [l, x.name ?? ""]));
+export const isEmpty = (texts: object | undefined) => Object.values(texts ?? {}).every((v) => !String(v).trim());
+
+/** Only the languages that have been touched; `null` removes one that has been emptied. */
+export function textChanges<T extends object>(now: Texts<T>, base: Texts<T>): Record<string, T | null> {
+  const touched = Object.entries(now).filter(([l, texts]) => !same(texts, base[l]));
+  return Object.fromEntries(touched.map(([l, texts]) => [l, isEmpty(texts) ? null : texts]));
+}
+
+/** One name at least, and a name wherever there is any other text. */
+export function checkNames(texts: Texts<{ name: string }>, main: string, required: string): FieldErrors {
+  const all = Object.keys(texts);
+  const bad = all.every((l) => isEmpty(texts[l])) ? [main] : all.filter((l) => !isEmpty(texts[l]) && !texts[l]?.name.trim());
+  return Object.fromEntries(bad.map((l) => [`translations.${l}.name`, required]));
+}
+
+/** The language to open so that a mistake can be seen: the present one if it has any. */
+export function wrongLanguage(fields: FieldErrors, now: string): string {
+  const wrong = Object.keys(fields).flatMap((k) => (k.startsWith("translations.") ? [k.split(".")[1] ?? now] : []));
+  return wrong.includes(now) ? now : (wrong[0] ?? now);
+}

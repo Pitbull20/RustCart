@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into option_type (id, code, label, display) values ($1, $2, $3, $4)\n         on conflict (id) do update set code = excluded.code, label = excluded.label, display = excluded.display",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Jsonb",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0a47717ee8646edd8bc9661924995ac4d64b1b179d95bf4d83e44a0f6ec52ed3"
+}

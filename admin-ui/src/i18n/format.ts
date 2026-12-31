@@ -1,3 +1,4 @@
+import { places } from "../lib/decimal";
 import type { Lang } from ".";
 
 /** The way of writing dates of the person's own region, if the browser speaks the same language: en-GB rather than en. */
@@ -21,6 +22,18 @@ export function format(lang: Lang) {
   const relative = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
   const number = new Intl.NumberFormat(locale);
   const list = new Intl.ListFormat(lang, { type: "conjunction" });
+  const point = number.formatToParts(0.5).find((p) => p.type === "decimal")?.value ?? ".";
+  /** Whole amounts go without `.00`, and nothing is hidden by rounding. */
+  const money = (currency: string, digits: number) => {
+    const plain = new Intl.NumberFormat(locale, { style: "currency", currency });
+    const usual = plain.resolvedOptions().maximumFractionDigits ?? 2;
+    return new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+      maximumFractionDigits: Math.max(usual, digits),
+      trailingZeroDisplay: "stripIfInteger",
+    });
+  };
   /** The largest unit that fits at least once. */
   const span = (seconds: number) => {
     const [unit, size] = SPANS.find(([, s]) => Math.abs(seconds) >= s) ?? SPANS[3];
@@ -50,6 +63,15 @@ export function format(lang: Lang) {
       return new Intl.NumberFormat(lang, options).format(n / 1000 ** i);
     },
     list: (items: string[]) => list.format(items),
+    /** Amounts are strings, and the browser formats strings without turning them into binary fractions. */
+    money: (amount: string, currency: string) => money(currency, places(amount)).format(amount as `${number}`),
+    moneyRange: (min: string, max: string, currency: string) =>
+      money(currency, Math.max(places(min), places(max))).formatRange(min as `${number}`, max as `${number}`),
+    /** The way a person would type it: `149.9` → `149,90`. A fraction has at least `digits` digits. */
+    typed(n: string, digits = 0) {
+      const [whole = "", fraction = ""] = n.split(".");
+      return fraction ? whole + point + fraction.padEnd(digits, "0") : whole;
+    },
     language: (code: string) => new Intl.DisplayNames(lang, { type: "language" }).of(code) ?? code,
     currency: (code: string) => new Intl.DisplayNames(lang, { type: "currency" }).of(code) ?? code,
     compare: new Intl.Collator(lang).compare,

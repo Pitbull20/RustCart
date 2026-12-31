@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select nextval('sku_number')::text as \"n!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d8dd9bea72dee636c00bc70800bb395133a3b4d161f406bb7da857634657a67f"
+}

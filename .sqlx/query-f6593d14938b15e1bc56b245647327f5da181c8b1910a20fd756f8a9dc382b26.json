@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select parent_id, path from category where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "parent_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "category",
+            "name": "parent_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "path",
+        "type_info": "UuidArray",
+        "origin": {
+          "Table": {
+            "table": "category",
+            "name": "path"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "f6593d14938b15e1bc56b245647327f5da181c8b1910a20fd756f8a9dc382b26"
+}

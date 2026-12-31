@@ -1,0 +1,75 @@
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+.tools > :first-child {
+  flex: 1 1 14rem;
+}
+.tree[data-moving] {
+  user-select: none;
+}
+.name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name a {
+  display: block;
+  overflow: hidden;
+  color: inherit;
+  line-height: 2.4rem;
+  text-overflow: ellipsis;
+  font-weight: 550;
+  text-decoration: none;
+}
+.name a:hover {
+  text-decoration: underline;
+}
+.name[data-hidden] a {
+  color: var(--text-soft);
+}
+.count {
+  color: var(--text-soft);
+  font-size: 0.875rem;
+  line-height: 2.4rem;
+  white-space: nowrap;
+}
+.handle {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  color: var(--text-soft);
+  cursor: grab;
+  touch-action: none;
+}
+.handle:hover {
+  color: var(--text);
+}
+.hint {
+  padding: 0.75rem 1.25rem;
+  color: var(--text-soft);
+  font-size: 0.8125rem;
+}
+@media (max-width: 40rem) {
+  .tools {
+    padding-inline: 1rem;
+  }
+  .tools > :last-child {
+    flex-wrap: nowrap;
+    gap: 0;
+    margin-left: -0.875rem;
+  }
+  .tools > :last-child svg {
+    display: none;
+  }
+  .tools > :last-child button {
+    white-space: nowrap;
+  }
+}

@@ -31,6 +31,13 @@ export default defineConfig({
             { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 2 },
             // What every page needs goes in one file; otherwise a page would wait for two dozen tiny ones.
             { name: "base", test: /src[\\/](api|app|lib|ui)[\\/]/, priority: 1 },
+            // Forms of the catalogue are large, and pages about anything else should not wait for them.
+            {
+              name: "catalog",
+              test: /src[\\/](editor|pages[\\/](attributes|catalog|categories|imports|options|products))[\\/]/,
+              minShareCount: 2,
+              priority: 1,
+            },
             { name: "shared", minShareCount: 2 },
           ],
         },

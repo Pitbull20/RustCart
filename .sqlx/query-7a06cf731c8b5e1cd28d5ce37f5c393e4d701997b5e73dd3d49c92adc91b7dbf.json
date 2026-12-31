@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from variant_option_value where product_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7a06cf731c8b5e1cd28d5ce37f5c393e4d701997b5e73dd3d49c92adc91b7dbf"
+}

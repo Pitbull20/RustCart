@@ -119,18 +119,11 @@ CREATE TABLE tax_rule (
 );
 
 -- ---------- Прайси ----------
-CREATE TABLE price_list (
-  id                  uuid PRIMARY KEY,
-  code                text NOT NULL UNIQUE,
-  name                text NOT NULL,
-  kind                text NOT NULL CHECK (kind IN ('base','sale','group','contract')),
-  currency            currency_code NOT NULL REFERENCES currency,
-  prices_include_tax  boolean NOT NULL,
-  priority            int NOT NULL DEFAULT 0,           -- вищий перекриває; за рівного діє найнижча ціна
-  qty_scope           text NOT NULL DEFAULT 'product' CHECK (qty_scope IN ('product','variant')),  -- по чому рахувати поріг
-  valid_during        tstzrange NOT NULL DEFAULT tstzrange(NULL, NULL),
-  enabled             boolean NOT NULL DEFAULT true
-);
+-- Базові прайси, ціни й історія вже в міграції 0003_catalog.sql. Тут — акційні, гуртові й договірні.
+ALTER TABLE price_list                                  -- вищий priority перекриває; за рівного діє найнижча ціна
+  ADD COLUMN qty_scope    text NOT NULL DEFAULT 'product' CHECK (qty_scope IN ('product','variant')),  -- по чому рахувати поріг
+  ADD COLUMN valid_during tstzrange NOT NULL DEFAULT tstzrange(NULL, NULL),
+  ADD COLUMN enabled      boolean NOT NULL DEFAULT true;
 -- NULL у стовпці = «будь-який».
 CREATE TABLE price_list_scope (
   price_list_id      uuid NOT NULL REFERENCES price_list ON DELETE CASCADE,
@@ -139,28 +132,11 @@ CREATE TABLE price_list_scope (
   company_id         uuid REFERENCES company ON DELETE CASCADE,
   UNIQUE NULLS NOT DISTINCT (price_list_id, store_id, customer_group_id, company_id)
 );
-CREATE TABLE price (
-  price_list_id  uuid NOT NULL REFERENCES price_list ON DELETE CASCADE,
-  variant_id     uuid NOT NULL REFERENCES variant ON DELETE CASCADE,
-  min_qty        quantity NOT NULL DEFAULT 1 CHECK (min_qty > 0),
-  amount         unit_amount NOT NULL CHECK (amount >= 0),
-  compare_at     unit_amount CHECK (compare_at > amount),
-  PRIMARY KEY (variant_id, price_list_id, min_qty)
-);
 CREATE TABLE modifier_price (
   price_list_id      uuid NOT NULL REFERENCES price_list ON DELETE CASCADE,
   modifier_value_id  uuid NOT NULL REFERENCES modifier_value ON DELETE CASCADE,
   amount             unit_amount NOT NULL,              -- може бути від'ємним
   PRIMARY KEY (modifier_value_id, price_list_id)
-);
--- Історія для правила «найнижча ціна за 30 днів» (Omnibus, ЄС).
-CREATE TABLE price_history (
-  variant_id     uuid NOT NULL REFERENCES variant ON DELETE CASCADE,
-  price_list_id  uuid NOT NULL REFERENCES price_list ON DELETE CASCADE,
-  min_qty        quantity NOT NULL,
-  amount         unit_amount NOT NULL,
-  effective_from timestamptz NOT NULL,
-  PRIMARY KEY (variant_id, price_list_id, min_qty, effective_from)
 );
 
 -- ---------- Акції й купони ----------

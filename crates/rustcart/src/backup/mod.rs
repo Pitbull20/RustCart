@@ -116,7 +116,7 @@ fn temporary_prefix(config: &Config) -> String {
 }
 async fn drop_temporary(config: &Config, name: &str) -> Result {
     let pool = rc_db::connect(config.database.options()?, 1).await?;
-    sqlx::raw_sql(AssertSqlSafe(format!("drop database {name} with (force)"))).execute(&pool).await?;
+    rc_db::drop_database(&mut *pool.acquire().await?, name).await?;
     Ok(forget_users(&pool, name).await?)
 }
 

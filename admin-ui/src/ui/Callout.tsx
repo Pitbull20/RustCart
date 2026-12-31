@@ -32,8 +32,14 @@ export function TechnicalDetails({ children }: { children: ReactNode }) {
   );
 }
 
+interface ProblemProps {
+  error: unknown;
+  messages?: Record<string, string>;
+  /** What can be done about it. */
+  children?: ReactNode;
+}
 /** An error in full, where there is a place for it. */
-export function Problem({ error, messages }: { error: unknown; messages?: Record<string, string> }) {
+export function Problem({ error, messages, children }: ProblemProps) {
   const { t, f } = useI18n();
   const wait = useCountdown(error instanceof ApiError ? error.retryAfter : undefined);
   if (!error) return null;
@@ -43,6 +49,7 @@ export function Problem({ error, messages }: { error: unknown; messages?: Record
       <Callout tone="bad">
         <p>{(api && messages?.[api.code]) ?? describe(error, t)}</p>
         {wait > 0 && <p className="nums">{t.auth.retryIn(f.ahead(wait))}</p>}
+        {children}
         {api && api.code !== "network" && (
           <TechnicalDetails>
             {api.code}: {api.detail}

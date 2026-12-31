@@ -22,16 +22,17 @@ const missing = (codes: string[], texts: Record<string, unknown>) => codes.filte
 describe.skipIf(!code)("every code of the server has a text", () => {
   test("errors", () => {
     const codes = [
-      ...all(/AppError::(?:invalid|conflict)\( ?"(\w+)"/g),
+      ...all(/\b(?:invalid|conflict|in_use)\( ?"(\w+)"/g),
       ...all(/\bbad\( ?"(\w+)"/g),
       ...all(/\bcode: "(\w+)"/g),
+      ...all(/"code": "(\w+)"/g),
       ...all(/out\.push\(\("(\w+)"/g),
       ...all(/Self::new\([^"()]*(?:\(\))?[^"()]*"(\w+)"/g),
       ...all(/Problem::forbidden\("(\w+)"/g),
       ...all(/AppError::\w+(?:\(_\)|\([^)]*\)| \{ \.\. \})? => "(\w+)"/g),
     ];
     // If the way of writing errors changes, this test must not start passing for nothing.
-    expect(codes.length).toBeGreaterThan(55);
+    expect(codes.length).toBeGreaterThan(95);
     expect(missing(codes, en.codes.errors)).toEqual([]);
   });
   test("rights", () => {
@@ -40,15 +41,22 @@ describe.skipIf(!code)("every code of the server has a text", () => {
     expect(missing(keys, en.codes.permissions)).toEqual([]);
   });
   test("actions in the activity log", () => {
-    const names = [...all(/const NAME: &'static str = "([\w.]+)"/g), ...all(/ctx\.audit\( ?"([\w.]+)"/g)].filter(
-      (n) => n !== "wipe",
-    );
+    const names = [
+      ...all(/const NAME: &'static str = "([\w.]+)"/g),
+      ...all(/(?:ctx\.audit|announce)\((?: ?ctx,)? ?"([\w.]+)"/g),
+    ].filter((n) => n !== "wipe");
     expect(names.length).toBeGreaterThan(25);
     expect(missing(names, en.codes.actions)).toEqual([]);
     expect(missing(all(/ctx\.audit\([^;]*?Some\(\("(\w+)"/g), en.codes.targets)).toEqual([]);
+    const ofCatalogue = all(/announce\([^;]*?\("(\w+)", /g);
+    expect(ofCatalogue.length).toBeGreaterThan(4);
+    expect(missing(ofCatalogue, en.codes.targets)).toEqual([]);
+    const chosen = all(/if (?:given_id\.is_none\(\)|self\.id\.is_none\(\)|fresh) \{ "([\w.]+)"/g);
+    expect(missing([...chosen, ...chosen.map((c) => c.replace("create", "update"))], en.codes.actions)).toEqual([]);
   });
   test("background work", () => {
-    expect(missing(all(/\.job\( ?"([\w.]+)"/g), en.codes.work)).toEqual([]);
+    const kinds = [...all(/\.job\( ?"([\w.]+)"/g), ...all(/pub const [A-Z_]+: &str = "((?:catalog|core|module)\.\w+)"/g)];
+    expect(missing(kinds, en.codes.work)).toEqual([]);
   });
   test("abilities and permissions of modules", () => {
     const list = /CAPABILITIES: &\[&str\] = &\[(.*?)\]/.exec(code)?.[1] ?? "";

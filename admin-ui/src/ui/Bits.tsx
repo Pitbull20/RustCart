@@ -73,7 +73,8 @@ export function Ago({ at }: { at: string }) {
   const now = useNow(30_000);
   return (
     <time dateTime={at} title={f.dateTime(at)}>
-      {f.ago(at, now)}
+      {/* Our clock ticks rarely, so something that has just happened may seem to be in the future. */}
+      {f.ago(at, Math.max(now, Date.parse(at)))}
     </time>
   );
 }

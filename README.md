@@ -2,7 +2,7 @@
 
 Self-hosted e-commerce platform in Rust. Everything OpenCart does, without its architectural debts.
 
-> **Status: early development.** The foundation is ready: accounts and rights, audit, events and jobs, sandboxed modules, backups and upgrades. There is no catalogue or checkout yet, so you cannot sell with it. See the [roadmap](docs/design/10-roadmap.md) (in Ukrainian).
+> **Status: early development.** The foundation is ready: accounts and rights, audit, events and jobs, sandboxed modules, backups and upgrades. Products can be entered and imported, but there is no storefront or checkout yet, so you cannot sell with it. See the [roadmap](docs/design/10-roadmap.md) (in Ukrainian).
 
 [Українською](README.uk.md)
 
@@ -42,6 +42,10 @@ docker compose exec app rustcart doctor           explains what is wrong with th
 docker compose exec app rustcart backup create    makes a copy and checks it; also: verify, restore, list
 docker compose exec app rustcart access-link --email you@example.com    if you have lost the password or the phone
 ```
+
+## Products from a spreadsheet
+
+[The format](docs/csv.md) of import and export: one line is one variant, an empty cell changes nothing.
 
 ## Writing modules
 

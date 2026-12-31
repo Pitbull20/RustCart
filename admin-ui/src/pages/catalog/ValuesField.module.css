@@ -1,0 +1,83 @@
+.list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.item {
+  padding: 0.25rem 0.3125rem;
+  /* A thousand lines are cheap while they are not on the screen. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 2.875rem;
+}
+.item[data-dragged] {
+  border-radius: var(--radius);
+  background: var(--rust-soft);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 34rem;
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--control);
+  padding: 0.3125rem 0.625rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.input::placeholder {
+  color: var(--text-soft);
+  opacity: 1;
+}
+.input:hover {
+  border-color: var(--text);
+}
+.input[aria-invalid="true"] {
+  border-color: var(--bad);
+  box-shadow: inset 0 0 0 1px var(--bad);
+}
+.row input[type="color"] {
+  width: 2.375rem;
+  height: 2.375rem;
+  padding: 0.1875rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+.row input[type="color"][data-empty] {
+  border-style: dashed;
+}
+.picture {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-soft);
+  cursor: pointer;
+}
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 0.5rem;
+}
+.add > :first-child {
+  flex: 1 1 14rem;
+  max-width: 20rem;
+}
+.add > button {
+  margin-top: 1.75rem;
+}
+@media (max-width: 30rem) {
+  .add > button {
+    margin-top: 0;
+  }
+}

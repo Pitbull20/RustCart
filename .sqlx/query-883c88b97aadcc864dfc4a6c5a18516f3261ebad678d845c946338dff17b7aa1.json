@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into attribute (id, code, kind, unit, label, filterable, comparable, position)\n         values ($1, $2, $3, $4, $5, $6, $7, (select coalesce(max(position) + 1, 0) from attribute))\n         on conflict (id) do update set code = excluded.code, unit = excluded.unit, label = excluded.label,\n            filterable = excluded.filterable, comparable = excluded.comparable",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "883c88b97aadcc864dfc4a6c5a18516f3261ebad678d845c946338dff17b7aa1"
+}
