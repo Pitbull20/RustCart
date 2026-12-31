@@ -60,7 +60,8 @@ export function AttributeFields({ form, lang, onLang, editable, fresh }: Props) 
           {kind === "number" && (
             <TextField label={a.unit} hint={a.unitHint} optional autoComplete="off" {...form.field("unit")} />
           )}
-          <CheckField label={a.filterable} {...form.field("filterable")} />
+          {/* Texts are all different, so there would be nothing to choose from. */}
+          {["number", "bool", "enum"].includes(kind) && <CheckField label={a.filterable} {...form.field("filterable")} />}
           <CheckField label={a.comparable} {...form.field("comparable")} />
         </div>
       </Card>

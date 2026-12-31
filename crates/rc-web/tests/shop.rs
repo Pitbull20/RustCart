@@ -153,7 +153,7 @@ async fn a_page_says_what_search_engines_need() {
 async fn a_currency_is_remembered() {
     let shop = Shop::new().await;
     let r = shop.get("/odiah?sort=new&currency=eur&page=1").await;
-    assert_eq!((r.status.as_u16(), r.location()), (303, "/odiah?sort=new&page=1"));
+    assert_eq!((r.status.as_u16(), r.location()), (303, "/odiah?sort=new"));
     let c = r.headers[header::SET_COOKIE].to_str().unwrap();
     assert!(c.starts_with("currency=EUR;") && c.contains("SameSite=Lax"));
     let html = shop.s.get("shop.example.com", "/en/clothes", &cookie(&r)).await.text();
@@ -210,4 +210,125 @@ async fn a_closed_store_is_seen_only_by_those_who_work_in_it() {
     let r =
         axum::http::Request::builder().uri("/odiah").header(header::HOST, "shop.example.com").header(header::AUTHORIZATION, "Basic eDp5");
     assert_eq!(shop.s.send(r.body(axum::body::Body::empty()).unwrap()).await.status, 200);
+}
+
+/// What stands between `from` and `to`, every time.
+fn between(html: &str, from: &str, to: &str) -> Vec<String> {
+    html.split(from).skip(1).filter_map(|p| p.split_once(to)).map(|p| p.0.replace("&amp;", "&").replace("&#x2f;", "/")).collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn filters_live_in_the_address() {
+    let shop = Shop::new().await;
+    let category = shop.product().await["id"].as_str().map(|id| format!("/products/{id}")).unwrap();
+    let category = shop.s.call(&shop.me, "GET", &category, Value::Null).await.json()["categories"][0].clone();
+    let brand = shop.post("/brands", json!({ "name": "Тепло & Co" })).await;
+    let size = json!({ "code": "size", "label": { "uk": "Розмір", "en": "Size" }, "values": [{ "code": "s", "label": { "uk": "Малий", "en": "Small" } }, { "code": "m", "label": { "uk": "Середній" } }] });
+    let size = shop.post("/options", size).await;
+    let values = shop.s.call(&shop.me, "GET", "/options", Value::Null).await.json()[0]["values"].clone();
+    for (name, brand, value, price) in [("Светр", Some(&brand), 0, "500"), ("Шарф", None, 1, "900")] {
+        let variants = json!([{ "values": [values[value]["id"]], "prices": { "UAH": { "amount": price }, "EUR": { "amount": "9" } } }]);
+        let new = json!({ "status": "active", "categories": [category], "brand_id": brand, "options": [size], "variants": variants, "translations": { "uk": { "name": name } } });
+        shop.post("/products", new).await;
+    }
+    let plain = shop.get("/odiah").await.text();
+    assert!(plain.contains("3 товари") && !plain.contains("noindex"), "{plain}");
+    assert_eq!(between(&plain, "type=\"checkbox\" name=\"", "\""), ["brand", "o.size", "o.size"]);
+
+    let chosen = "brand=%D0%A2%D0%B5%D0%BF%D0%BB%D0%BE+%26+Co&o.size=s&price.to=600&sort=price";
+    let html = shop.get(&format!("/odiah?{chosen}&utm_source=x&o.size=ghost&price.from=")).await.text();
+    assert!(html.contains("1 товар<") && html.contains("Светр") && !html.contains("Шарф"), "{html}");
+    assert!(html.contains("name=\"robots\" content=\"noindex\""));
+    assert_eq!(between(&html, "rel=\"canonical\" href=\"", "\""), ["https://shop.example.com/odiah"], "one page for search engines");
+    assert!(!html.contains("hreflang=\"x-default\""));
+    assert_eq!(between(&html, "type=\"hidden\" name=\"sort\" value=\"", "\""), ["price"], "the form keeps the order");
+    let chips = between(&html, "<li><a href=\"", "\" rel=\"nofollow\" data-list><span class=\"unseen\">");
+    assert_eq!(chips.len(), 3, "{chips:?}");
+    assert!(chips.contains(&"/odiah?price.to=600&o.size=s&sort=price".to_string()), "{chips:?}");
+    assert!(
+        html.contains("class=\"clear\" href=\"/odiah?sort=price\"") || html.contains("class=\"clear\" href=\"&#x2f;odiah?sort=price\""),
+        "{html}"
+    );
+    // Another language is the same choice. Another currency is not the same price.
+    let to = |mark: &str| {
+        between(&html, "<li><a href=\"", mark)
+            .into_iter()
+            .next_back()
+            .map(|p| p.rsplit("<li><a href=\"").next().unwrap().to_string())
+            .unwrap()
+    };
+    assert!(to("\" lang=\"en\"").starts_with("/en/odiah?brand="), "{}", to("\" lang=\"en\""));
+    let r = shop.get(&format!("/odiah?{chosen}&currency=EUR")).await;
+    assert_eq!(r.location(), "/odiah?brand=%D0%A2%D0%B5%D0%BF%D0%BB%D0%BE+%26+Co&o.size=s&sort=price");
+    let html = shop.get("/odiah?o.size=s&price.from=700").await.text();
+    assert!(html.contains("З такими фільтрами нічого нема") && html.contains("class=\"clear\""));
+    assert_eq!(shop.get("/odiah?o.size=s&page=2").await.status, 404);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_search_has_a_page_and_suggestions() {
+    let shop = Shop::new().await;
+    let found = shop.get("/search?q=%D1%84%D1%83%D1%82%D0%B1%D0%BE%D0%BB%D0%BE%D0%BA").await;
+    let html = found.text();
+    assert!(
+        found.status == 200
+            && html.contains("«футболок»")
+            && html.contains("1 товар<")
+            && html.contains("href=\"/futbolka-zirka-b\"") | html.contains("futbolka-zirka-b")
+    );
+    assert!(html.contains("content=\"noindex\"") && !html.contains("rel=\"canonical\""), "anybody can make any number of such pages");
+    assert!(html.contains("name=\"q\" value=\"футболок\""), "the field keeps what has been typed");
+    let en = shop.get("/en/search?q=t-shirts").await.text();
+    assert!(en.contains("T-shirt") && en.contains("1 product<"), "{en}");
+    assert!(
+        shop.get("/en/search?q=%D1%84%D1%83%D1%82%D0%B1%D0%BE%D0%BB%D0%BA%D0%B0").await.text().contains("1 product<"),
+        "in the main language too"
+    );
+    for (q, says) in [
+        ("", "Напишіть, що шукаєте"),
+        ("qwzx", "Нічого не знайшлося"),
+        ("%3Cscript%3Ealert(1)%3C/script%3E", "Нічого не знайшлося"),
+        ("%00%27%7C%26%21:*", "Нічого не знайшлося"),
+    ] {
+        let r = shop.get(&format!("/search?q={q}")).await;
+        assert!(r.status == 200 && r.text().contains(says), "{q}: {} {}", r.status, r.text());
+        assert!(!r.text().contains("<script>alert"));
+    }
+    let hints = shop.get("/search/suggest?q=%D1%84%D1%83%D1%82").await.text();
+    assert!(hints.contains("Футболка") && !hints.contains("<html"), "{hints}");
+    assert!(hints.contains("/search?q=%D1%84%D1%83%D1%82") || hints.contains("&#x2f;search?q=%D1%84%D1%83%D1%82"), "{hints}");
+    assert_eq!(shop.get("/search/suggest?q=").await.text().trim(), "");
+    assert_eq!(shop.get("/search/other").await.status, 404);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_strange_address_is_not_an_error() {
+    let shop = Shop::new().await;
+    for query in [
+        "brand=%00",
+        "o.a%00=x",
+        "o.=x",
+        "o.a.b.c=x",
+        "price.from=%00",
+        "price.=1",
+        "a.x.from=1",
+        "sku=%00",
+        "q=%00",
+        "page=-1",
+        "sort=%00",
+        "%00=%00",
+        "price.from=1e400",
+        "price.to=-0",
+    ] {
+        for path in ["odiah", "search", "search/suggest", "futbolka-zirka-b"] {
+            let r = shop.get(&format!("/{path}?{query}")).await;
+            assert!(matches!(r.status.as_u16(), 200 | 404), "{path} {query}: {} {}", r.status, r.text());
+        }
+    }
+    // As the field itself shows it in English, and what follows from it is the same in any language.
+    let html = shop.get("/en/clothes?price.to=1,500&sort=name").await.text();
+    assert!(html.contains("T-shirt") && html.contains("name=\"price.to\" value=\"1,500\""), "{html}");
+    assert!(html.contains("clothes?price.to=1500&amp;sort=name\" lang=\"uk\""), "{html}");
+    let r = shop.get("/en/clothes?price.to=1,500&sort=name&page=3&currency=EUR").await;
+    assert_eq!(r.location(), "/en/clothes?sort=name&page=3");
 }

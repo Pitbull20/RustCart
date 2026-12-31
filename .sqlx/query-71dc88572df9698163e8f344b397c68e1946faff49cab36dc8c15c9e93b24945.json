@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select product_id as \"id!\", max(ts_rank('{0.05, 0.3, 0.6, 1.0}', words, $1::text::tsquery, 1)) as \"rank!\" from (\n            select product_id, words from product_words where words @@ $1::text::tsquery and locale::text = any($2)\n            union all select product_id, words from product_words where product_id = any($3) and words @@ $1::text::tsquery) x\n         group by 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "rank!",
+        "type_info": "Float4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "71dc88572df9698163e8f344b397c68e1946faff49cab36dc8c15c9e93b24945"
+}

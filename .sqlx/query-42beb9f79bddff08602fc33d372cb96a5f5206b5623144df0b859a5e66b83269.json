@@ -1,0 +1,89 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select x.kind as \"kind!\", x.of as \"of!\", x.ref as \"ref!\", x.code as \"code!\", x.value as \"value!\", x.label, x.group_label,\n                x.swatch as \"swatch?\", x.unit as \"unit!\", x.group_place as \"group_place!\" from (\n            select 'brand' as kind, b.id as of, b.id as ref, '' as code, b.name as value, null::jsonb as label, null::jsonb as group_label,\n                   null as swatch, '' as unit, 0 as group_place, 0 as place from brand b where b.id = any($1)\n            union all select 'option', t.id, v.id, t.code, v.code, v.label, t.label, v.swatch, '', 0, v.position\n                      from option_value v join option_type t on t.id = v.option_type_id where v.id = any($2)\n            union all select a.kind, a.id, c.id, a.code, c.code, c.label, a.label, null, '', a.position, c.position\n                      from attribute_choice c join attribute a on a.id = c.attribute_id where c.id = any($3) and a.filterable\n            union all select a.kind, a.id, a.id, a.code, '', null, a.label, null, a.unit, a.position, 0\n                      from attribute a where a.id = any($4) and a.filterable and a.kind in ('bool', 'number')) x\n         order by x.place, lower(x.value), x.ref",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "of!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "ref!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "code!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "value!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "label",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "group_label",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "swatch?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "unit!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "group_place!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray",
+        "UuidArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "42beb9f79bddff08602fc33d372cb96a5f5206b5623144df0b859a5e66b83269"
+}

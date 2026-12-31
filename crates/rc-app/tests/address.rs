@@ -8,6 +8,7 @@ use rc_app::catalog::category::{DeleteCategory, GetCategory};
 use rc_app::catalog::product::{BulkEdit, CopyProduct, DeleteProduct, UpdateProduct};
 use rc_app::catalog::ready;
 use rc_app::store::UpdateStore;
+use rc_app::storefront::{self, Look, Visit};
 use rc_app::{Who, tax};
 use serde_json::{Value, json};
 use shop::{Shop, code, field, from};
@@ -258,7 +259,10 @@ async fn what_an_older_version_has_changed_is_mended() {
     sqlx::raw_sql(sqlx::AssertSqlSafe(old)).execute(&s.t.db.pool).await.unwrap();
     assert_eq!(mend().await, 3);
     assert_eq!((s.owner_of("lampa").await, s.owner_of("torsher").await, s.owner_of("svitlo").await), (Some(a), Some(b), Some(c)));
-    assert_eq!(s.count("select count(*) from category_listing").await, 1);
+    let front = storefront::find(&s.t.app, "shop.example", true).await.unwrap().unwrap();
+    let v = Visit::new(&s.t.app, front, "uk", None).unwrap();
+    let page = storefront::category(&s.t.app, &v, c, &Look { page: 1, ..Default::default() }).await.unwrap().unwrap();
+    assert_eq!(page.shelf.products.iter().map(|p| p.id).collect::<Vec<_>>(), [a]);
     assert_eq!(s.count("select min::int8 from product_price order by min limit 1").await, 15);
     assert_eq!(mend().await, 0);
 }

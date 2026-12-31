@@ -4,7 +4,7 @@
 mod format;
 mod texts;
 
-pub use format::{direction, language_name, same_sign};
+pub use format::{direction, language_name, read_number, same_sign};
 use minijinja::syntax::SyntaxConfig;
 use minijinja::value::{Kwargs, Serde, Value};
 use minijinja::{AutoEscape, Environment, Error, ErrorKind, Output, State, UndefinedBehavior};
@@ -174,6 +174,7 @@ fn functions(env: &mut Environment<'static>, texts: Arc<Texts>, public: HashMap<
         let several = state.lookup("ambiguous_currencies").is_some_and(|v| v.is_true());
         Ok(format::money(&locale(state), amount.as_str().unwrap_or_default(), currency.as_str().unwrap_or_default(), several))
     });
+    env.add_filter("sign", |currency: &str| format::sign(currency).to_string());
     env.add_filter("number", |state: &State, n: Value| format::number(&locale(state), &n.to_string()));
     env.add_filter("date", |state: &State, d: &str| format::date(&locale(state), d));
 }

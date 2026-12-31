@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select h.horizon::text as \"horizon!\", c.product_id as \"product_id?\", c.changed::text as changed\n         from (select pg_snapshot_xmin(pg_current_snapshot()) as horizon) h\n         left join product_change c on c.changed >= coalesce($1::text::xid8, h.horizon)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "horizon!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "product_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "product_change",
+            "name": "product_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "changed",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      true,
+      null
+    ]
+  },
+  "hash": "193b7bc2e0298d228ed45bd8fab7e8d0f52e00cbfe5b9323075bd7bd75594fd9"
+}

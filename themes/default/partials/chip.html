@@ -1,0 +1,5 @@
+{% if c.kind == "price" %}{{ t("price") }}: {% elif c.kind != "brand" %}{{ c.group.text }}: {% endif %}
+{% if c.end %}
+{% set value = {"amount": c.value, "currency": c.unit}|money if c.kind == "price" else c.value|number ~ (" " ~ c.unit if c.unit else "") %}
+{{ t("chosen-from", value=value) if c.end == "from" else t("chosen-to", value=value) }}
+{% else %}{{ c.name.text or t(c.value) }}{% endif %}

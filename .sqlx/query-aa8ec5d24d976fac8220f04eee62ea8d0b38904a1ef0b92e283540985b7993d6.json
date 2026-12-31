@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select s as \"s!\" from unnest($1::text[], $2::text[]) x(s, q)\n             where not exists (select from product_words p where p.words @@ x.q::tsquery and p.locale::text = any($3))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "s!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "aa8ec5d24d976fac8220f04eee62ea8d0b38904a1ef0b92e283540985b7993d6"
+}

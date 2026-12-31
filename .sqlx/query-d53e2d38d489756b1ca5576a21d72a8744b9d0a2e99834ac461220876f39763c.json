@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select distinct stem from search_word where locale::text = any($1) and stem = any($2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "stem",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "search_word",
+            "name": "stem"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d53e2d38d489756b1ca5576a21d72a8744b9d0a2e99834ac461220876f39763c"
+}

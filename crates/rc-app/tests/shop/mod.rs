@@ -124,6 +124,19 @@ impl Shop {
         run.await.unwrap();
         v
     }
+    /// Lets the background work until there is nothing left.
+    pub async fn work(&self) {
+        let stop = CancellationToken::new();
+        let w = system::register(Worker::new(self.t.app.clone(), 4, Duration::from_secs(30)));
+        let run = tokio::spawn(w.first_pause(Duration::from_millis(5)).run(stop.clone()));
+        let began = Instant::now();
+        while self.count("select count(*) from job where status in ('queued', 'running') and run_at <= now()").await > 0 {
+            assert!(began.elapsed() < Duration::from_secs(60), "there is no end of work");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        stop.cancel();
+        run.await.unwrap();
+    }
     pub async fn export(&self) -> String {
         let mut e = Export::new(&self.t.app, &self.owner, ProductFilter::default(), false, true).await.unwrap();
         let mut out = Vec::new();

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into search_word (locale, word, stem, latin) select * from unnest($1::text[], $2::text[], $3::text[], $4::text[]) x(l, w, s, t)\n         where not exists (select from search_word k where (k.locale, k.word, k.stem, k.latin) = (x.l, x.w, x.s, x.t))\n         on conflict (locale, word) do update set stem = excluded.stem, latin = excluded.latin\n           where (search_word.stem, search_word.latin) is distinct from (excluded.stem, excluded.latin)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e16dfa3f5e5b9e10eae843ab40663a20fb101ca75bd2f9d748d3e3bfe1659e7a"
+}

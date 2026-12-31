@@ -42,6 +42,8 @@ pub async fn serve(config: Config, with_worker: bool) -> Result {
     }
     system::ensure_schedules(&app).await?;
     rc_app::catalog::ready::mend_later(&app).await?;
+    // A big shop is read for a second or two, and it is better if the first visitor does not wait for that.
+    rc_app::storefront::warm(&app).await?;
     let modules = modules(&app, &config).await?;
     tokio::spawn(modules.clone().follow());
 

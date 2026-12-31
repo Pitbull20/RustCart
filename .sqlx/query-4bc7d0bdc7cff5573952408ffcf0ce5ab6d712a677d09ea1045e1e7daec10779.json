@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select s.id as \"id!\" from unnest($1::uuid[]) s(id) left join product_translation t on t.product_id = s.id and t.locale = $2\n         cross join lateral (select coalesce(t.name, (select d.name from product_translation d where d.product_id = s.id and d.locale = $3), '') as name) n\n         order by n.name collate \"und-x-icu\", s.id limit $4 offset $5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Text",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "4bc7d0bdc7cff5573952408ffcf0ce5ab6d712a677d09ea1045e1e7daec10779"
+}

@@ -1,6 +1,7 @@
 //! The first page. Blocks that the owner arranges come with the editor of layouts.
 
 use super::card::{Card, cards};
+use super::filter::Chosen;
 use super::{Tree, Visit};
 use crate::error::Result;
 use crate::exec::App;
@@ -29,5 +30,5 @@ pub async fn home(app: &App, v: &Visit) -> Result<HomePage> {
     )
     .fetch_all(&mut *db)
     .await?;
-    Ok(HomePage { newest: cards(&mut db, v, &ids).await?, tree: Tree::load(&mut db, v, &[]).await? })
+    Ok(HomePage { newest: cards(&mut db, v, &ids, &Chosen::default()).await?, tree: Tree::load(&mut db, v, &[]).await? })
 }

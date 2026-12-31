@@ -1,6 +1,6 @@
 //! What search engines and social networks read: titles, the one right address, other languages, structured data.
 
-use rc_app::storefront::{CategoryPage, Picture, Price, PriceTag, ProductPage, SortBy, Visit};
+use rc_app::storefront::{CategoryPage, Look, Picture, Price, PriceTag, ProductPage, SortBy, Visit};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -100,19 +100,26 @@ pub fn home(v: &Visit, site: &Site) -> Head {
     }
 }
 
-pub fn category(v: &Visit, site: &Site, p: &CategoryPage, sort: SortBy) -> Head {
-    let number = p.paging.page;
-    let page = if number > 1 { format!("?page={number}") } else { String::new() };
+/// A category with filters is a part of the same category, and there are millions of such parts.
+pub fn category(v: &Visit, site: &Site, p: &CategoryPage, look: &Look) -> Head {
+    let filtered = !look.wanted.is_empty();
+    let number = look.page;
+    let page = if number > 1 && !filtered { format!("?page={number}") } else { String::new() };
     Head {
         title: title(v, &p.meta_title, &p.name),
         description: p.meta_description.clone(),
         canonical: Some(site.full(canonical(v, &p.url, &p.languages)) + &page),
-        languages: if number > 1 { vec![] } else { translations(v, site, &p.languages) },
+        languages: if number > 1 || filtered { vec![] } else { translations(v, site, &p.languages) },
         // The same products in another order are not another page.
-        noindex: sort != SortBy::default(),
+        noindex: filtered || look.sort != SortBy::default(),
         picture: p.picture.as_ref().map(|x| site.picture(x)),
         structured: graph(vec![crumbs(v, site, &p.tree.crumbs)]),
     }
+}
+
+/// Anybody can make any number of such pages, with any words in the title.
+pub fn results(v: &Visit, text: &str) -> Head {
+    Head { title: if text.is_empty() { v.front.name.clone() } else { title(v, "", text) }, ..plain(v) }
 }
 
 pub fn product(v: &Visit, site: &Site, p: &ProductPage) -> Head {

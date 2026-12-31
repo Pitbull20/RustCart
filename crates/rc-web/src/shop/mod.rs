@@ -10,9 +10,9 @@ use crate::{Problem, Web};
 use axum::extract::State;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
-use page::View;
+use page::{Address, Listing, Suggestions, View};
 use place::Place;
-use rc_app::storefront::{self, Found, SortBy, Target, Visit};
+use rc_app::storefront::{self, Found, Target, Tree, Visit};
 use rc_app::{AppError, Who};
 use serde::Serialize;
 
@@ -38,6 +38,10 @@ pub async fn serve(State(web): State<Web>, Me(who): Me, method: Method, uri: Uri
 fn broken(e: &AppError) -> Response {
     // Only in a debug build: whoever changes the theme wants to see the line with the mistake.
     let why = if cfg!(debug_assertions) { format!("\n\n{e}") } else { String::new() };
+    if let AppError::Unavailable(_) = e {
+        let text = format!("There are too many visitors right now. Please try again in a moment.{why}");
+        return (StatusCode::SERVICE_UNAVAILABLE, [(header::RETRY_AFTER, "5")], text).into_response();
+    }
     let text = format!("Something went wrong. Please try again in a few minutes.{why}");
     (StatusCode::INTERNAL_SERVER_ERROR, text).into_response()
 }
@@ -94,15 +98,25 @@ impl Shop<'_> {
             let p = storefront::home(app, v).await?;
             return self.show(StatusCode::OK, "home", head::home(v, self.site), &p.tree, &p);
         }
-        match storefront::resolve(app, v.front.id, &place.path.to_lowercase()).await? {
+        let path = place.path.to_lowercase();
+        match path.strip_prefix(storefront::SEARCH) {
+            Some("") => return self.results().await,
+            Some("/suggest") => {
+                let found = storefront::suggest(app, v, &place.query.words).await?;
+                return self.show(StatusCode::OK, "suggest", head::plain(v), &Tree::default(), &Suggestions::new(&found));
+            }
+            _ => {}
+        }
+        match storefront::resolve(app, v.front.id, &path).await? {
             Some(Target::Category(id)) => {
-                let (sort, number) = (SortBy::parse(&place.query.sort), place.query.page);
-                let Some(p) = storefront::category(app, v, id, sort, number).await? else { return self.missing().await };
+                let look = &place.query.look;
+                let Some(p) = storefront::category(app, v, id, look).await? else { return self.missing().await };
                 if let Some(r) = self.elsewhere(&p.url) {
                     return Ok(r);
                 }
-                let view = page::Listing::new(&p, sort);
-                self.show(StatusCode::OK, "category", head::category(v, self.site, &p, sort), &p.tree, &view)
+                let at = Address { url: &p.url, words: "", picked: &p.shelf.filters.picked, sort: look.sort };
+                let view = Listing::new(&p, &p.shelf, &p.tree.children, at);
+                self.show(StatusCode::OK, "category", head::category(v, self.site, &p, look), &p.tree, &view)
             }
             Some(Target::Product(id)) => match storefront::product(app, v, id, place.query.sku.as_deref(), staff).await? {
                 Some(Found::Page(p)) => match self.elsewhere(&p.url) {
@@ -119,6 +133,12 @@ impl Shop<'_> {
         }
     }
 
+    async fn results(&self) -> Result<Response, AppError> {
+        let (v, look, words) = (self.v, &self.place.query.look, &self.place.query.words);
+        let Some(p) = storefront::results(&self.web.app, v, words, look).await? else { return self.missing().await };
+        let at = Address { url: &p.url, words, picked: &p.shelf.filters.picked, sort: look.sort };
+        self.show(StatusCode::OK, "search", head::results(v, words), &p.tree, &Listing::new(&p, &p.shelf, &[], at))
+    }
     /// There is one address for every page in every language. All others lead to it.
     fn elsewhere(&self, right: &str) -> Option<Response> {
         let here = self.v.link(&self.place.path);
@@ -164,9 +184,7 @@ fn closed(web: &Web, v: &Visit) -> Result<Response, AppError> {
 
 /// `?currency=EUR` is a link that works without scripts: it leaves a cookie and goes back to the same page.
 fn remember_currency(v: &Visit, place: &Place) -> Response {
-    let query = place.query.kept();
-    let query = if query.is_empty() { query } else { format!("?{}", query.trim_end_matches('&')) };
-    let mut r = redirect(StatusCode::SEE_OTHER, &format!("{}{query}", v.link(&place.path)));
+    let mut r = redirect(StatusCode::SEE_OTHER, &format!("{}{}", v.link(&place.path), place.query.for_currency()));
     let cookie = format!("currency={}; Path=/; Max-Age={CURRENCY_COOKIE_AGE}; SameSite=Lax; HttpOnly", v.currency.code());
     if let Ok(c) = HeaderValue::from_str(&cookie) {
         r.headers_mut().insert(header::SET_COOKIE, c);

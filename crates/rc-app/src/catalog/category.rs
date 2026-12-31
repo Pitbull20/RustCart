@@ -2,8 +2,8 @@
 
 use super::address::{self, Addresses, NewAddresses};
 use super::{
-    Languages, announce, check_pictures, check_stores, diff, given, html, invalid, languages, no_repeats, optional_text, removable,
-    removable_text, text,
+    Languages, announce, check_pictures, check_stores, diff, given, html, invalid, languages, no_repeats, optional_text, product,
+    removable, removable_text, text,
 };
 use crate::access::{Permission, Scope};
 use crate::error::{AppError, Result, violated};
@@ -273,6 +273,10 @@ impl Command for UpdateCategory {
             return ctx.nothing_changed();
         }
         sqlx::query!("update category set version = version + 1 where id = $1", self.id).execute(&mut *ctx.db).await?;
+        // Products are found by names of categories, but not of hidden ones.
+        if changes.keys().any(|k| k.starts_with("translations") || k == "status") {
+            product::refresh_later(ctx, product::Whose { category: Some(self.id), ..Default::default() }).await?;
+        }
         announce(ctx, Self::NAME, ("category", self.id), changes).await
     }
 }
@@ -338,6 +342,8 @@ impl Command for MoveCategory {
         changes.insert("position".into(), json!({ "to": at }));
         if old.parent_id != self.parent_id {
             changes.insert("parent_id".into(), json!({ "from": old.parent_id, "to": self.parent_id }));
+            // Products are found by names of all categories above them.
+            product::refresh_later(ctx, product::Whose { category: Some(self.id), ..Default::default() }).await?;
         }
         announce(ctx, Self::NAME, ("category", self.id), changes).await
     }
@@ -378,6 +384,10 @@ impl Command for DeleteCategory {
         .execute(&mut *ctx.db)
         .await?;
         sqlx::query!("delete from category where id = $1", self.id).execute(&mut *ctx.db).await?;
+        // Those products are not found by its name any more.
+        for ids in orphans.chunks(product::PORTION) {
+            product::refresh_later(ctx, product::Whose { ids: Some(ids.to_vec()), ..Default::default() }).await?;
+        }
         address::delete(&mut *ctx.db, self.id).await?;
         announce(ctx, Self::NAME, ("category", self.id), diff(&serde_json::to_value(old)?, &json!({}))).await
     }

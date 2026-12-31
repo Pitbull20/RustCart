@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with want as (select x.p, l, w::tsvector as w, p.version from unnest($1::uuid[], $2::text[], $3::text[]) x(p, l, w) join product p on p.id = x.p),\n              gone as (delete from product_words s where s.product_id = any($4) and not exists (select from want where p = s.product_id and l = s.locale))\n         insert into product_words as s (product_id, locale, words, version) select p, l, w, version from want\n         on conflict (product_id, locale) do update set words = excluded.words, version = excluded.version",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray",
+        "TextArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "58ecfd028db24bf86c528e7913b3119d894e9efda11df413560d3c91e0052138"
+}

@@ -246,7 +246,7 @@ async fn choices(db: &mut PgConnection, v: &Visit, product: Uuid, url: &str, all
     }
     Ok(out)
 }
-fn in_query(text: &str) -> String {
+pub(super) fn in_query(text: &str) -> String {
     super::visit::encode(text).replace('/', "%2F")
 }
 

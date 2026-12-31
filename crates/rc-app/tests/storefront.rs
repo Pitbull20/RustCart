@@ -6,7 +6,7 @@ mod shop;
 
 use rc_app::catalog::attribute::{AttributeChoiceInput, AttributeInput, SaveAttribute};
 use rc_app::catalog::price::PriceView;
-use rc_app::storefront::{self, CategoryPage, Found, PriceTag, ProductPage, SitemapPart, SortBy, Target, Visit};
+use rc_app::storefront::{self, CategoryPage, Found, Look, PriceTag, ProductPage, SitemapPart, SortBy, Target, Visit};
 use rc_app::tax;
 use serde_json::{Value, json};
 use shop::{Shop, from};
@@ -25,10 +25,11 @@ impl Shop {
         }
     }
     async fn list(&self, category: Uuid, sort: SortBy, page: i64) -> Option<CategoryPage> {
-        storefront::category(&self.t.app, &self.visit("uk", "UAH").await, category, sort, page).await.unwrap()
+        let look = Look { sort, page, ..Default::default() };
+        storefront::category(&self.t.app, &self.visit("uk", "UAH").await, category, &look).await.unwrap()
     }
     async fn names(&self, category: Uuid, sort: SortBy) -> Vec<String> {
-        self.list(category, sort, 1).await.unwrap().products.into_iter().map(|c| c.name).collect()
+        self.list(category, sort, 1).await.unwrap().shelf.products.into_iter().map(|c| c.name).collect()
     }
 }
 /// `100.00`, `від 100.00`, `100.00 (120.00)`
@@ -77,13 +78,13 @@ async fn only_what_is_on_sale_here_is_shown() {
     for (id, from, until) in [(early, 1, 2), (late, -2, -1)] {
         sqlx::query(dates).bind(id).bind(from).bind(until).execute(&s.t.db.pool).await.unwrap();
         // There is no command for dates yet, so what follows from them has to be asked for.
-        let refresh = rc_app::catalog::product::RefreshPortion { brand: None, after: None };
+        let refresh = rc_app::catalog::product::RefreshPortion { whose: Default::default(), after: None };
         s.t.app.execute(&rc_app::Who::system(), &refresh).await.unwrap();
         assert!(s.product(id, None).await.is_none());
     }
     assert_eq!(s.names(root, SortBy::Own).await, ["Біла"], "with everything deeper, each once");
     s.update(a, json!({ "categories": [inside, root] })).await.unwrap();
-    assert_eq!(s.list(root, SortBy::Own, 1).await.unwrap().paging.total, 1);
+    assert_eq!(s.list(root, SortBy::Own, 1).await.unwrap().shelf.paging.total, 1);
     let v = s.visit("uk", "UAH").await;
     let home = storefront::home(&s.t.app, &v).await.unwrap();
     assert_eq!(home.newest.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Біла"]);
@@ -124,11 +125,14 @@ async fn lists_are_sorted_and_cut_into_pages() {
         s.goods(&format!("Ще {n}"), c, "5").await;
     }
     let (first, second) = (s.list(c, SortBy::Own, 1).await.unwrap(), s.list(c, SortBy::Own, 2).await.unwrap());
-    assert_eq!((first.products.len(), second.products.len(), second.paging.pages, second.paging.total), (24, 1, 2, 25));
-    assert!(first.products.iter().all(|p| p.id != second.products[0].id));
+    assert_eq!(
+        (first.shelf.products.len(), second.shelf.products.len(), second.shelf.paging.pages, second.shelf.paging.total),
+        (24, 1, 2, 25)
+    );
+    assert!(first.shelf.products.iter().all(|p| p.id != second.shelf.products[0].id));
     assert!(s.list(c, SortBy::Own, 3).await.is_none(), "there is no such page");
     let empty = s.category("Порожня", None).await;
-    assert_eq!(s.list(empty, SortBy::Own, 1).await.unwrap().paging.total, 0);
+    assert_eq!(s.list(empty, SortBy::Own, 1).await.unwrap().shelf.paging.total, 0);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -153,7 +157,7 @@ async fn prices_are_shown_with_the_tax_of_the_country() {
         .unwrap();
     let shown = async || {
         let list = s.list(c, SortBy::Own, 1).await.unwrap();
-        list.products.iter().map(|p| tag(p.price.as_ref())).collect::<Vec<_>>()
+        list.shelf.products.iter().map(|p| tag(p.price.as_ref())).collect::<Vec<_>>()
     };
     assert_eq!(shown().await, ["від 120.00", "100.00 (150.00)"]);
     assert_eq!(s.product(id, None).await.unwrap().tax_included, None, "no country, no tax");
@@ -185,8 +189,9 @@ async fn prices_are_shown_with_the_tax_of_the_country() {
     s.set(|x| x.show_prices_with_tax = Some(true)).await;
 
     // Another currency is another price, and other rules about the tax.
-    let usd = storefront::category(&s.t.app, &s.visit("uk", "USD").await, c, SortBy::Own, 1).await.unwrap().unwrap();
-    assert_eq!(usd.products.iter().map(|p| tag(p.price.as_ref())).collect::<Vec<_>>(), ["—", "2.50"]);
+    let usd =
+        storefront::category(&s.t.app, &s.visit("uk", "USD").await, c, &Look { page: 1, ..Default::default() }).await.unwrap().unwrap();
+    assert_eq!(usd.shelf.products.iter().map(|p| tag(p.price.as_ref())).collect::<Vec<_>>(), ["—", "2.50"]);
 
     // Of two classes the dearer is the one that costs more, not the one with the bigger number in the catalogue.
     let books = s.t.app.execute(&s.owner, &tax::SaveTaxClass { id: None, name: "Книги".into() }).await.unwrap();
@@ -249,9 +254,9 @@ async fn what_is_not_translated_is_shown_in_the_main_language() {
     let c = s.category("Одяг", None).await;
     let a = s.goods("Шапка", c, "1").await;
     let en = s.visit("en", "UAH").await;
-    let list = storefront::category(&s.t.app, &en, c, SortBy::Own, 1).await.unwrap().unwrap();
+    let list = storefront::category(&s.t.app, &en, c, &Look { page: 1, ..Default::default() }).await.unwrap().unwrap();
     assert_eq!((list.name.as_str(), list.lang.as_deref(), list.url.as_str()), ("Одяг", Some("uk"), "/en/odiah"));
-    assert_eq!((list.products[0].url.as_str(), list.products[0].lang.as_deref()), ("/en/shapka", Some("uk")));
+    assert_eq!((list.shelf.products[0].url.as_str(), list.shelf.products[0].lang.as_deref()), ("/en/shapka", Some("uk")));
     assert_eq!(json!(list.languages), json!({ "uk": "/odiah" }), "there is no English page yet");
     s.update(a, json!({ "translations": { "en": { "name": "Hat" } } })).await.unwrap();
     let Some(Found::Page(p)) = storefront::product(&s.t.app, &en, a, None, false).await.unwrap() else { panic!() };
@@ -297,33 +302,49 @@ async fn what_is_not_translated_is_shown_in_the_main_language() {
     );
 }
 
-/// Lists are read from tables that are kept ready. Whatever happens to products, they have to be the same as if they
-/// were made anew.
+/// Lists are read from what is kept ready in memory and in tables. Whatever happens to products, it has to be the same
+/// as if it were made anew.
 #[tokio::test(flavor = "multi_thread")]
-async fn ready_tables_follow_every_change() {
+async fn what_is_kept_ready_follows_every_change() {
     let s = Shop::new().await;
+    let second = s.another_store("second").await;
+    sqlx::query("insert into store_domain (host, store_id) values ('second.example', $1)")
+        .bind(second)
+        .execute(&s.t.db.pool)
+        .await
+        .unwrap();
+    let (a, b) = (s.category("А", None).await, s.category("Б", None).await);
+    let lists = async |app: &rc_app::App| {
+        let mut out = Vec::new();
+        for (host, category) in [("shop.example", a), ("shop.example", b), ("second.example", a), ("second.example", b)] {
+            let front = storefront::find(app, host, true).await.unwrap().unwrap();
+            let v = Visit::new(app, front, "uk", None).unwrap();
+            let page = storefront::category(app, &v, category, &Look { page: 1, ..Default::default() }).await.unwrap();
+            out.push(page.map(|p| json!(p.shelf)));
+        }
+        out
+    };
     let wrong = async |after: &str| {
-        let listing = "select count(*) from (select s.store_id, c.category_id, p.id, c.position, s.available_from, s.available_until from product p
-                         join product_store s on s.product_id = p.id join product_category c on c.product_id = p.id where p.status = 'active') w
-                       full join category_listing l on (l.store_id, l.category_id, l.product_id) = (w.store_id, w.category_id, w.id)
-                       where (l.position, l.available_from, l.available_until) is distinct from (w.position, w.available_from, w.available_until) or w.id is null or l.product_id is null";
+        let files = rc_infra::Files::local(s.t.dir()).unwrap();
+        let fresh = rc_app::App::new(s.t.db.pool.clone(), s.t.clock.clone(), rc_infra::Keyring::generate(), files);
+        assert_eq!(lists(&s.t.app).await, lists(&fresh).await, "{after}");
         let prices = "select count(*) from (select x.price_list_id, v.product_id, min(x.amount) lo, max(x.amount) hi, p.tax_class_id,
                                                    (array_agg(x.compare_at order by x.amount, v.position))[1] as old
                          from product p join variant v on v.product_id = p.id join price x on x.variant_id = v.id where v.status = 'active' group by 1, 2, 5) w
                       full join product_price p on (p.price_list_id, p.product_id) = (w.price_list_id, w.product_id)
                       where (p.min, p.max, p.compare_at, p.tax_class_id) is distinct from (w.lo, w.hi, w.old, w.tax_class_id)";
-        assert_eq!((s.count(listing).await, s.count(prices).await), (0, 0), "{after}");
+        assert_eq!(s.count(prices).await, 0, "{after}");
         assert_eq!(rc_app::catalog::ready::mend(&s.t.app, &rc_app::Who::system()).await.unwrap(), 0, "{after}");
     };
-    let (a, b) = (s.category("А", None).await, s.category("Б", None).await);
+    wrong("nothing").await;
     let mut all = Vec::new();
     for n in 0..5 {
         all.push(s.goods(&format!("Товар {n}"), a, "10").await);
     }
     wrong("create").await;
-    assert_eq!(s.count("select count(*) from category_listing").await, 5);
-    let second = s.another_store("second").await;
+    assert_eq!(lists(&s.t.app).await[0].as_ref().unwrap()["paging"]["total"], 5);
     for action in [
+        json!({ "do": "remove_stores", "stores": [second] }),
         json!({ "do": "add_stores", "stores": [second] }),
         json!({ "do": "add_categories", "categories": [b] }),
         json!({ "do": "change_prices", "currency": "UAH", "percent": "50", "round_to": "1" }),
@@ -348,7 +369,9 @@ async fn ready_tables_follow_every_change() {
     wrong("copy").await;
     s.t.app.execute(&s.owner, &rc_app::catalog::category::DeleteCategory { id: b }).await.unwrap();
     wrong("a category is gone").await;
-    s.t.app.execute(&s.owner, &rc_app::catalog::product::DeleteProduct { id: all[1] }).await.unwrap();
+    let shown = lists(&s.t.app).await[0].as_ref().unwrap()["paging"]["total"].as_i64().unwrap();
+    s.t.app.execute(&s.owner, &rc_app::catalog::product::DeleteProduct { id: all[3] }).await.unwrap();
+    assert_eq!(lists(&s.t.app).await[0].as_ref().unwrap()["paging"]["total"], shown - 1);
     wrong("a product is gone").await;
 }
 

@@ -1,0 +1,48 @@
+{# A list of products with everything around it. `own` is what the usual order is called, `nothing` is what to say when there is nothing. #}
+{% set filters = page.filters.groups %}
+<div class="listing{% if filters %} sided{% endif %}" data-swap="listing">
+  {% if filters %}{% include "partials/filters.html" %}{% endif %}
+  <div class="found">
+    {% if page.chips %}
+    <ul class="chips" aria-label="{{ t("chosen-filters") }}">
+      {% for c in page.chips %}<li><a href="{{ c.url }}" rel="nofollow" data-list><span class="unseen">{{ t("remove-filter") }}: </span>{% include "partials/chip.html" %}</a></li>
+      {% endfor %}
+      <li><a class="clear" href="{{ page.clear }}" rel="nofollow" data-list>{{ t("clear-filters") }}</a></li>
+    </ul>
+    {% endif %}
+    {% if filters or page.paging.total > 1 %}
+    <div class="order">
+      {% if filters %}<a class="open-filters" href="#filters">{{ t("filters") }}{% if page.chips %} ({{ page.chips|length }}){% endif %}</a>{% endif %}
+      {% if page.paging.total > 1 %}
+      <nav class="sort" aria-label="{{ t("sort") }}">
+        <ul>
+          {% for s in page.sorts %}<li><a href="{{ s.url }}" rel="nofollow" data-list{% if s.current %} aria-current="true"{% endif %}>{{ t({"new": "sort-newest", "price": "sort-cheapest", "-price": "sort-dearest", "name": "sort-name"}[s.code]) if s.code else own }}</a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% if page.products %}
+    <h2 class="unseen">{{ t("products") }}</h2>
+    <ul class="shelf">
+      {% for card in page.products %}{% include "partials/card.html" %}{% endfor %}
+    </ul>
+    {% if page.pages %}
+    <nav class="pages" aria-label="{{ t("pages") }}">
+      {% if page.previous %}<a class="step" rel="prev" href="{{ page.previous }}">{{ t("previous") }}</a>{% endif %}
+      <ul>
+        {% for p in page.pages %}
+        <li>{% if p.number %}<a href="{{ p.url }}" aria-label="{{ t("page", number=p.number) }}"{% if p.current %} aria-current="page"{% endif %}>{{ p.number|number }}</a>{% else %}<span aria-hidden="true">…</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% if page.next %}<a class="step" rel="next" href="{{ page.next }}">{{ t("next") }}</a>{% endif %}
+    </nav>
+    {% endif %}
+    {% elif page.chips %}
+    <p class="empty">{{ t("nothing-with-filters") }}</p>
+    {% else %}
+    <p class="empty">{{ nothing }}</p>
+    {% endif %}
+  </div>
+</div>

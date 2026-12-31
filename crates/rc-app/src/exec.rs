@@ -4,6 +4,7 @@ use crate::access::{Actor, Mfa, Permission, Scope, Who};
 use crate::error::{AppError, Result};
 use crate::queue::{self, NewJob};
 use crate::settings;
+use crate::storefront::Stock;
 use crate::worker::Lease;
 use jiff::SignedDuration;
 use rc_db::Time;
@@ -15,6 +16,7 @@ use std::borrow::Cow;
 use std::future::Future;
 use std::ops::Deref;
 use std::sync::Arc;
+use tokio::sync::Semaphore;
 use uuid::Uuid;
 
 /// How long an entered password lets dangerous commands through.
@@ -170,6 +172,9 @@ pub struct Services {
     pub clock: Arc<dyn Clock>,
     pub keys: Keyring,
     pub files: Files,
+    pub(crate) stock: Stock,
+    /// How many people may search at once: fewer than there are connections to the database.
+    pub(crate) searches: Semaphore,
 }
 impl Deref for App {
     type Target = Services;
@@ -180,7 +185,7 @@ impl Deref for App {
 
 impl App {
     pub fn new(db: PgPool, clock: Arc<dyn Clock>, keys: Keyring, files: Files) -> Self {
-        App(Arc::new(Services { db, clock, keys, files }))
+        App(Arc::new(Services { db, clock, keys, files, stock: Stock::default(), searches: Semaphore::new(4) }))
     }
     pub fn now(&self) -> Time {
         self.clock.now().into()

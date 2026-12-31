@@ -1,7 +1,10 @@
 //! What the address says: the language, the page and a few parameters.
 
 use axum::http::Uri;
-use rc_app::storefront::{Front, encode};
+use rc_app::storefront::{Front, Look, SortBy, encode, plain_number};
+
+/// Nobody types more into a search field.
+const MOST_LETTERS: usize = 200;
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Place {
@@ -14,8 +17,10 @@ pub struct Place {
 /// Unknown parameters are not a mistake here: advertising systems add their own to every link.
 #[derive(Debug, Default, PartialEq)]
 pub struct Query {
-    pub page: i64,
-    pub sort: String,
+    /// The page, the order and filters.
+    pub look: Look,
+    /// What to search for.
+    pub words: String,
     pub sku: Option<String>,
     pub currency: Option<String>,
     /// All of it, with the question mark, to be kept in redirects.
@@ -41,29 +46,56 @@ impl Place {
             return Err(format!("{right}{raw}"));
         }
         let locale = language.or(front.languages.first()).map(|l| l.locale.clone()).unwrap_or_default();
-        Ok(Place { locale, path: path.into(), query: Query::read(uri.query().unwrap_or_default(), raw) })
+        let query = Query::read(uri.query().unwrap_or_default(), raw, &locale);
+        Ok(Place { locale, path: path.into(), query })
     }
 }
 impl Query {
-    fn read(text: &str, raw: String) -> Self {
-        let mut q = Query { page: 1, raw, ..Default::default() };
+    fn read(text: &str, raw: String, locale: &str) -> Self {
+        let mut q = Query { look: Look { page: 1, ..Default::default() }, raw, ..Default::default() };
         for (k, v) in url::form_urlencoded::parse(text.as_bytes()) {
             match k.as_ref() {
                 // Something that is not a page number is a page that does not exist.
-                "page" => q.page = v.parse().ok().filter(|n| (1..=100_000).contains(n)).unwrap_or(100_000),
-                "sort" => q.sort = v.into_owned(),
+                "page" => q.look.page = v.parse().ok().filter(|n| (1..=100_000).contains(n)).unwrap_or(100_000),
+                "sort" => q.look.sort = SortBy::parse(&v),
+                "q" => q.words = v.trim().chars().take(MOST_LETTERS).collect(),
                 "sku" => q.sku = Some(v.into_owned()),
                 "currency" => q.currency = Some(v.to_uppercase()),
-                _ => {}
+                // A form sends a number as the person has typed it.
+                k if k.ends_with(".from") || k.ends_with(".to") => {
+                    if let Some(n) = rc_theme::read_number(locale, &v) {
+                        q.look.wanted.add(k, &plain_number(n));
+                    }
+                }
+                k => q.look.wanted.add(k, &v),
             }
         }
         q
     }
-    /// What has to stay when another currency is chosen: `page=2&`.
-    pub fn kept(&self) -> String {
-        let is_currency = |p: &str| url::form_urlencoded::parse(p.as_bytes()).next().is_some_and(|(k, _)| k == "currency");
-        let rest = self.raw.trim_start_matches('?').split('&').filter(|p| !p.is_empty() && !is_currency(p));
-        rest.map(|p| format!("{p}&")).collect()
+    /// What has to stay when another currency is chosen. A price of 100 is another price then.
+    pub fn for_currency(&self) -> String {
+        self.kept(self.look.page, |key| !key.starts_with("price."))
+    }
+    /// And when another language is. Something else may be found there by the same words, so there may be no such page.
+    pub fn for_language(&self) -> String {
+        self.kept(1, |_| true)
+    }
+    /// `?o.color=red&page=2`, or nothing at all.
+    fn kept(&self, page: i64, filter: impl Fn(&str) -> bool) -> String {
+        let mut q = url::form_urlencoded::Serializer::for_suffix(String::from("?"), 1);
+        if !self.words.is_empty() {
+            q.append_pair("q", &self.words);
+        }
+        q.extend_pairs(self.sku.iter().map(|s| ("sku", s)));
+        q.extend_pairs(self.look.wanted.pairs().filter(|p| filter(p.0)));
+        if self.look.sort != SortBy::default() {
+            q.append_pair("sort", self.look.sort.key());
+        }
+        if page > 1 {
+            q.append_pair("page", &page.to_string());
+        }
+        let query = q.finish();
+        if query == "?" { String::new() } else { query }
     }
 }
 /// `//%D1%85/%2Fa/` → `х/a`. What is not text becomes a sign that no address has.

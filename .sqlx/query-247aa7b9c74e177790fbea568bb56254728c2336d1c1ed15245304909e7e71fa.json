@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select product_id, attribute_id, choice_id, value_number, value_bool from product_attribute\n         where product_id = any($1) and num_nonnulls(choice_id, value_number, value_bool) > 0",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "product_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "product_attribute",
+            "name": "product_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "attribute_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "product_attribute",
+            "name": "attribute_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "choice_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "product_attribute",
+            "name": "choice_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "value_number",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "product_attribute",
+            "name": "value_number"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "value_bool",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "product_attribute",
+            "name": "value_bool"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "247aa7b9c74e177790fbea568bb56254728c2336d1c1ed15245304909e7e71fa"
+}
