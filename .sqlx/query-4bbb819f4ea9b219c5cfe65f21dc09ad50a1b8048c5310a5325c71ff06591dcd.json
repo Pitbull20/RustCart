@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into content_entry (id, updated_at) values ($1, $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4bbb819f4ea9b219c5cfe65f21dc09ad50a1b8048c5310a5325c71ff06591dcd"
+}

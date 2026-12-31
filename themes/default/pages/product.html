@@ -36,4 +36,5 @@
   <div class="prose"{% if page.lang %} lang="{{ page.lang }}"{% endif %}>{{ page.description_html|safe }}</div>
 </section>
 {% endif %}
+{% set slot = "bottom" %}{% include "partials/blocks.html" %}
 {% endblock %}

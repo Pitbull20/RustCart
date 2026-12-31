@@ -1,22 +1,6 @@
 {% extends "layouts/page.html" %}
 {% block main %}
 <h1 class="unseen">{{ store.name }}</h1>
-{% if menu %}
-<section aria-labelledby="sections">
-  <h2 id="sections" class="unseen">{{ t("sections") }}</h2>
-  <ul class="tiles">
-    {% for tile in menu %}{% include "partials/tile.html" %}{% endfor %}
-  </ul>
-</section>
-{% endif %}
-{% if page.newest %}
-<section aria-labelledby="newest">
-  <h2 id="newest">{{ t("newest") }}</h2>
-  <ul class="shelf">
-    {% for card in page.newest %}{% include "partials/card.html" %}{% endfor %}
-  </ul>
-</section>
-{% elif not menu %}
-<p class="empty">{{ t("empty-shop") }}</p>
-{% endif %}
+{% set slot = "main" %}{% include "partials/blocks.html" %}
+{% if not blocks %}<p class="empty">{{ t("empty-shop") }}</p>{% endif %}
 {% endblock %}

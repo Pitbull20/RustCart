@@ -6,8 +6,12 @@
 mod shop;
 
 use rc_app::App;
-use rc_app::storefront::{self, Look, SortBy, Target, Visit, Wanted};
-use shop::Shop;
+use rc_app::content::layout::{PageKind, PublishLayout, SaveDraft, Whereabouts};
+use rc_app::content::menu::SaveMenu;
+use rc_app::content::page::CreatePage;
+use rc_app::storefront::{self, Found, Look, SortBy, Target, Visit, Wanted};
+use serde_json::{Value, json};
+use shop::{Shop, from};
 use sqlx::ConnectOptions;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -41,28 +45,86 @@ async fn the_number_of_queries_does_not_depend_on_the_number_of_products() {
     let pool = sqlx::postgres::PgPoolOptions::new().max_connections(1).connect_with(loud).await.unwrap();
     let files = rc_infra::Files::local(s.t.dir()).unwrap();
     let app = App::new(pool, s.t.clock.clone(), rc_infra::Keyring::generate(), files);
+    arrange(&s, few, last).await;
     let mut counted = Vec::new();
     // The first one is for warming up: a new connection asks about types of the database, and lists are read into memory.
-    for path in ["malo", "malo", "bahato", "tovar-23", "search", ""] {
+    for path in ["malo", "malo", "bahato", "tovar-23", "dostavka", "search", ""] {
         count.store(0, Ordering::Relaxed);
-        let front = storefront::find(&app, "shop.example", true).await.unwrap().unwrap();
-        let v = Visit::new(&app, front, "uk", None).unwrap();
-        match storefront::resolve(&app, v.front.id, path).await.unwrap() {
-            Some(Target::Category(c)) => {
-                let mut look = Look { sort: SortBy::Cheapest, page: 1, wanted: Wanted::default() };
-                look.wanted.add("price.from", "1");
-                look.wanted.add("brand", "nobody");
-                assert_ne!(storefront::category(&app, &v, c, &look).await.unwrap().unwrap().shelf.paging.total, 0);
-            }
-            Some(Target::Product(p)) => assert!(p == last && storefront::product(&app, &v, p, None, false).await.unwrap().is_some()),
-            None if path == storefront::SEARCH => {
-                let look = Look { page: 1, ..Default::default() };
-                assert_eq!(storefront::results(&app, &v, "тавар", &look).await.unwrap().unwrap().shelf.paging.total, 24, "with a mistake");
-            }
-            None => _ = storefront::home(&app, &v).await.unwrap(),
-        }
-        counted.push(count.load(Ordering::Relaxed));
+        page(&app, path, last).await;
+        counted.push((path, count.load(Ordering::Relaxed)));
     }
-    assert_eq!(counted[1], counted[2], "one product and twenty-four: {counted:?}");
-    assert!(counted[1..].iter().all(|n| (3..=12).contains(n)), "{counted:?}");
+    assert_eq!(counted[1].1, counted[2].1, "one product and twenty-four: {counted:?}");
+    assert!(counted[1..].iter().all(|n| (3..=12).contains(&n.1)), "{counted:?}");
+}
+
+/// Every kind of pages gets a menu of the owner and every kind of blocks.
+async fn arrange(s: &Shop, category: Uuid, product: Uuid) {
+    let run = async |v: Value| s.t.app.execute(&s.owner, &CreatePage { changes: from(v) }).await.unwrap();
+    let text = run(json!({ "status": "published", "translations": { "uk": { "title": "Доставка" } } })).await;
+    let items = json!([
+        { "target": { "kind": "categories" } }, { "target": { "kind": "page", "id": text } }, { "target": { "kind": "product", "id": product } },
+        { "target": { "kind": "heading" }, "label": { "uk": "Ще" }, "children": [{ "target": { "kind": "category", "id": category } }] },
+    ]);
+    s.t.app.execute(&s.owner, &SaveMenu { store: s.store, slot: "header".into(), items: from(items), version: None }).await.unwrap();
+    let picture = s.picture().await;
+    for kind in [PageKind::Home, PageKind::Category, PageKind::Product, PageKind::Page, PageKind::Search] {
+        let products = |source: Value| json!({ "kind": "products", "limit": 24, "source": source });
+        let all = [
+            products(json!({ "kind": "newest" })),
+            products(json!({ "kind": "category", "id": category })),
+            products(json!({ "kind": "chosen", "ids": [product] })),
+            json!({ "kind": "categories", "ids": [category] }),
+            json!({ "kind": "slides", "slides": [{ "media_id": picture, "title": { "uk": "x" }, "link": { "kind": "page", "id": text } }] }),
+            json!({ "kind": "text", "html": { "uk": "<p>x</p>" } }),
+        ];
+        let all = all.map(|content| json!({ "id": Uuid::now_v7(), "content": content }));
+        let at = Whereabouts { store: s.store, kind, entity: None };
+        let slots = from(json!({ kind.slots()[0]: all }));
+        s.t.app.execute(&s.owner, &SaveDraft { at, slots: Some(slots), version: None }).await.unwrap();
+        s.t.app.execute(&s.owner, &PublishLayout { at, version: None }).await.unwrap();
+    }
+}
+/// Everything that is read for one page, the same way as the web does it.
+async fn page(app: &App, path: &str, last: Uuid) {
+    let front = storefront::find(app, "shop.example", true).await.unwrap().unwrap();
+    let mut v = Visit::new(app, front, "uk", None).unwrap();
+    let target =
+        if path.is_empty() || path == storefront::SEARCH { None } else { storefront::resolve(app, v.front.id, path).await.unwrap() };
+    let tree = match target {
+        Some(Target::Category(id)) => {
+            v.arrange(PageKind::Category, Some(id), None);
+            let mut look = Look { sort: SortBy::Cheapest, page: 1, wanted: Wanted::default() };
+            look.wanted.add("price.from", "1");
+            look.wanted.add("brand", "nobody");
+            let p = storefront::category(app, &v, id, &look).await.unwrap().unwrap();
+            assert_ne!(p.shelf.paging.total, 0);
+            p.tree
+        }
+        Some(Target::Product(id)) => {
+            assert_eq!(id, last);
+            v.arrange(PageKind::Product, Some(id), None);
+            match storefront::product(app, &v, id, None, false).await.unwrap() {
+                Some(Found::Page(p)) => p.tree,
+                _ => panic!("it is on sale"),
+            }
+        }
+        Some(Target::Page(id)) => {
+            v.arrange(PageKind::Page, Some(id), None);
+            storefront::text_page(app, &v, id, false).await.unwrap().unwrap().tree
+        }
+        None if path == storefront::SEARCH => {
+            v.arrange(PageKind::Search, None, None);
+            let look = Look { page: 1, ..Default::default() };
+            let p = storefront::results(app, &v, "тавар", &look).await.unwrap().unwrap();
+            assert_eq!(p.shelf.paging.total, 24, "with a mistake");
+            p.tree
+        }
+        None => {
+            v.arrange(PageKind::Home, None, None);
+            storefront::menu(app, &v).await.unwrap()
+        }
+    };
+    assert_eq!(tree.menus["header"].len(), 4);
+    let blocks = storefront::blocks(app, &v, &tree).await.unwrap();
+    assert_eq!(blocks.values().map(Vec::len).sum::<usize>(), 6, "{path}");
 }

@@ -1,6 +1,15 @@
 /** Everything that comes from the server as a code. A test compares this with the source code of the server. */
 export default {
   errors: {
+    broken_words: "Braces do not close, or a choice of forms has no usual one marked with an asterisk.",
+    bad_dates: "It has to end after it begins.",
+    bad_link: "This address will not do. For example: https://example.com, /delivery, tel:+380441234567.",
+    has_own_children: "Categories appear here by themselves.",
+    nothing_to_publish: "There is no draft any more: somebody may have published it.",
+    strange_text: "There is something in braces that this text does not get. Keep only the names from the text of the theme.",
+    unknown_page: "This page is not there any more.",
+    unknown_place: "The theme has no such place.",
+    unknown_text: "The theme has no such text any more.",
     // Made up by this app, not by the server.
     network: "The server does not answer. Check the connection and try again.",
     unexpected: "The server has given an unexpected answer. Try again a bit later.",
@@ -123,7 +132,7 @@ export default {
 
     too_large: "The file is too large.",
     bad_type: "Files of this type are not accepted.",
-    media_in_use: "The file is used by a product, a category, a brand or an option. Remove it there first.",
+    media_in_use: "The file is used by a product, a category, a brand, an option or a block on a page. Remove it there first.",
 
     bad_package: "This is not a module package, or it is damaged.",
     bad_module: "The module cannot be started: its code does not suit this version of RustCart.",
@@ -146,6 +155,8 @@ export default {
   },
 
   permissions: {
+    "content.read": "See pages, menus, blocks and texts of the shop",
+    "content.write": "Change pages, menus, blocks and texts of the shop",
     "staff.read": "See employees, roles and API keys",
     "staff.write": "Invite employees, change their rights and roles",
     "store.read": "See stores",
@@ -169,6 +180,14 @@ export default {
 
   /** What happened, for the activity log. */
   actions: {
+    "layout.draft": "Draft of blocks changed",
+    "layout.publish": "Blocks published",
+    "layout.revert": "Another version of blocks shown",
+    "menu.update": "Menu changed",
+    "page.create": "Page created",
+    "page.delete": "Page deleted",
+    "page.update": "Page changed",
+    "words.update": "Texts of the shop changed",
     "attribute.add_choice": "Value of a characteristic added",
     "attribute.create": "Characteristic created",
     "attribute.delete": "Characteristic deleted",
@@ -249,6 +268,10 @@ export default {
   },
 
   targets: {
+    layout: "Blocks",
+    menu: "Menu",
+    page: "Page",
+    words: "Texts",
     api_client: "API key",
     attribute: "Characteristic",
     brand: "Brand",
@@ -283,6 +306,10 @@ export default {
 
   /** Names of fields in the activity log. */
   fields: {
+    body_html: "Text",
+    items: "Lines of the menu",
+    revision: "Version",
+    slots: "Blocks",
     addresses: "Addresses",
     classes: "Classes of products",
     country: "Country",

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from page_layout_media where layout_id = $1 and media_id <> all($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4d77d8568ef620e7895970bfb9e4f8692931696e322bfbe3e95b88475b39e030"
+}

@@ -1,0 +1,105 @@
+.found {
+  display: grid;
+  max-height: 24rem;
+  overflow: auto;
+}
+.found button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.found button:hover {
+  background: var(--sunken);
+}
+.lines {
+  display: grid;
+  gap: 0.5rem;
+}
+.lines .lines {
+  margin-block-start: 0.5rem;
+  padding-inline-start: 2rem;
+}
+.line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.line[data-wrong] {
+  border-color: var(--bad);
+}
+.said {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.blocks {
+  display: grid;
+  gap: 0.75rem;
+}
+.block {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.block > header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+.block > header button[aria-expanded] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  flex: 1;
+  min-width: 0;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.block > header button[aria-expanded="true"] svg {
+  rotate: 90deg;
+}
+.block > div {
+  padding: 0.75rem;
+  border-block-start: 1px solid var(--line);
+}
+.words {
+  margin-block-start: 1rem;
+}
+.word {
+  display: grid;
+  gap: 0.5rem 1.5rem;
+  padding: 1rem 0;
+  border-block-start: 1px solid var(--line);
+}
+.word pre {
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 48rem) {
+  .word {
+    grid-template-columns: 1fr 1fr;
+  }
+}

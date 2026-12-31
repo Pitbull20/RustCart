@@ -62,7 +62,8 @@ impl Stopwatch {
     pub async fn time(&mut self, name: &str, limit_ms: u128, mut work: impl AsyncFnMut(usize)) {
         work(0).await;
         let (began, mut all) = (Instant::now(), Vec::new());
-        while all.len() < 5 || (all.len() < 60 && began.elapsed() < Duration::from_secs(3)) {
+        // One answer of a hundred may be late for reasons of its own, so with few of them the 95th percentile is a lottery.
+        while all.len() < 5 || (all.len() < 300 && began.elapsed() < Duration::from_secs(3)) {
             let one = Instant::now();
             work(all.len() + 1).await;
             all.push(one.elapsed());

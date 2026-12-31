@@ -1,0 +1,66 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select l.page_kind, l.entity_id, l.draft is not null as \"has_draft!\", l.live,\n                    coalesce((select jsonb_object_agg(locale, name) from category_translation where category_id = l.entity_id),\n                             (select jsonb_object_agg(locale, name) from product_translation where product_id = l.entity_id),\n                             (select jsonb_object_agg(locale, title) from content_translation where entry_id = l.entity_id), '{}') as \"names!\"\n             from page_layout l where l.store_id = $1 and (l.draft is not null or l.live is not null) order by l.page_kind, l.entity_id nulls first",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "page_kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "page_layout",
+            "name": "page_kind"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "entity_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "page_layout",
+            "name": "entity_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "has_draft!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "live",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "page_layout",
+            "name": "live"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "names!",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      null,
+      true,
+      null
+    ]
+  },
+  "hash": "c775e959c66abef8ee6e454f536d14bca329351f0f96342a73c1c881ef195bd9"
+}

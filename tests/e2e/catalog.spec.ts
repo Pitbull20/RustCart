@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { type BrowserContext, expect, type Locator, type Page, test } from "@playwright/test";
-import { accessible, fits, MANAGER, OWNER, SESSION, settled, signIn, watch } from "./helpers";
+import { accessible, fits, MANAGER, noted, OWNER, SESSION, settled, signIn, watch } from "./helpers";
 
 // The second half of the story: `shop.spec.ts` has made the owner and two stores, here the owner fills them.
 test.describe.configure({ mode: "serial" });
@@ -8,7 +8,6 @@ test.describe.configure({ mode: "serial" });
 let context: BrowserContext;
 let page: Page;
 let errors: string[];
-const toast = (text: string) => page.locator("[aria-live=polite]").getByText(text).last();
 const main = () => page.getByRole("main");
 const save = () => page.getByRole("button", { name: "Зберегти", exact: true }).click();
 const dialog = () => page.getByRole("dialog");
@@ -52,7 +51,7 @@ test("a name and a price are enough for a product", async () => {
   await expect(page.getByLabel("Ціна, UAH", { exact: true })).toHaveAccessibleDescription(/Введіть число/);
   await page.getByLabel("Ціна, UAH", { exact: true }).fill("149,90");
   await page.keyboard.press("Enter");
-  await expect(toast("Товар створено")).toBeVisible();
+  await noted(page, "Товар створено");
   await expect(page.getByRole("heading", { level: 1, name: "Чай чорний цейлонський" })).toBeVisible();
   await expect(page.getByLabel("Артикул")).toHaveValue(/^\d+$/);
   await expect(page.getByLabel("Ціна, UAH", { exact: true })).toHaveValue("149,90");
@@ -62,7 +61,7 @@ test("a name and a price are enough for a product", async () => {
   await expect(page.getByLabel("Стара ціна, UAH")).toHaveAccessibleDescription(/Стара ціна має бути вищою/);
   await page.getByLabel("Стара ціна, UAH").fill("180");
   await save();
-  await expect(toast("Товар збережено")).toBeVisible();
+  await noted(page, "Товар збережено");
   await expect(page.getByText("Усе збережено")).toBeVisible();
 });
 
@@ -75,7 +74,7 @@ test("one more language and one more currency for the store", async () => {
   // The main ones stay.
   await expect(page.getByRole("list", { name: "Валюти" }).getByRole("button")).toHaveCount(1);
   await save();
-  await expect(toast("Магазин збережено")).toBeVisible();
+  await noted(page, "Магазин збережено");
   await open("Товари");
   await page.getByRole("link", { name: "Чай чорний цейлонський" }).click();
   await expect(page.getByLabel("Ціна, EUR", { exact: true })).toBeVisible();
@@ -95,7 +94,7 @@ test("one more language and one more currency for the store", async () => {
   await expect(page.getByRole("button", { name: /Англійська.*помилка/i }).first()).toHaveAttribute("aria-pressed", "true");
   await page.getByLabel("Назва", { exact: true }).fill("Ceylon black tea");
   await save();
-  await expect(toast("Товар збережено")).toBeVisible();
+  await noted(page, "Товар збережено");
 });
 
 test("categories are moved from the keyboard", async () => {
@@ -104,7 +103,7 @@ test("categories are moved from the keyboard", async () => {
     await page.getByRole("link", { name: "Додати категорію" }).click();
     await page.getByLabel("Назва", { exact: true }).fill(name);
     await page.getByRole("button", { name: "Додати категорію" }).click();
-    await expect(toast("Категорію створено")).toBeVisible();
+    await noted(page, "Категорію створено");
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
     await page.getByRole("link", { name: "Категорії", exact: true }).last().click();
   }
@@ -214,7 +213,7 @@ test("a product with two options, pictures and prices of variants", async () => 
   await expect(variants.getByLabel("Артикул: S / Чорний", { exact: true })).toHaveAccessibleDescription(/Такий артикул уже має/);
   await variants.getByLabel("Артикул: S / Чорний", { exact: true }).fill("TEE-S-B");
   await save();
-  await expect(toast("Товар створено")).toBeVisible();
+  await noted(page, "Товар створено");
 
   const id = page.url().split("/").at(-1);
   type Saved = {
@@ -236,7 +235,7 @@ test("a product with two options, pictures and prices of variants", async () => 
   await choose(dialog().getByRole("combobox", { name: "Розмір: значення" }), "S");
   await dialog().getByRole("button", { name: "Готово" }).click();
   await save();
-  await expect(toast("Товар збережено")).toBeVisible();
+  await noted(page, "Товар збережено");
   const wider = await api<Saved>(`/products/${id}`);
   expect(wider.variants).toHaveLength(8);
   expect(wider.variants.slice(0, 6).map((v) => v.id)).toEqual(saved.variants.map((v) => v.id));
@@ -276,7 +275,7 @@ test("the description is edited as it is going to look", async () => {
     document.activeElement?.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
   });
   const [request] = await Promise.all([page.waitForRequest((r) => r.method() === "PATCH"), save()]);
-  await expect(toast("Товар збережено")).toBeVisible();
+  await noted(page, "Товар збережено");
   const id = page.url().split("/").at(-1);
   const { translations } = await api<{ translations: Record<string, { description_html: string }> }>(`/products/${id}`);
   // The server cleans every description. If it changes ours, the form would never be "saved".
@@ -331,7 +330,7 @@ test("characteristics, a brand and categories of a product", async () => {
   await dialog().getByRole("button", { name: "Готово" }).click();
   await page.getByRole("button", { name: "Зробити головною: Одяг" }).click();
   await save();
-  await expect(toast("Товар збережено")).toBeVisible();
+  await noted(page, "Товар збережено");
   await page.reload();
   await expect(page.getByRole("list", { name: "Категорії" }).getByRole("listitem")).toHaveText([/Одяг.*головна/, /Подарунки/]);
   await expect(page.getByLabel("Щільність, г/м²")).toHaveValue("180,5");
@@ -339,7 +338,7 @@ test("characteristics, a brand and categories of a product", async () => {
   await expect(page.getByRole("combobox", { name: "Бренд" })).toHaveValue("Полотно");
   await page.getByRole("button", { name: "Прибрати: Щільність" }).click();
   await save();
-  await expect(toast("Товар збережено")).toBeVisible();
+  await noted(page, "Товар збережено");
   await page.reload();
   await expect(page.getByRole("list", { name: "Матеріал" })).toBeVisible();
   await expect(page.getByLabel("Щільність, г/м²")).toHaveCount(0);
@@ -359,7 +358,7 @@ test("values of an option have an order, colours and names in other languages", 
     .click();
   await page.getByLabel("Значення 1").fill("Black");
   await save();
-  await expect(toast("Опцію збережено")).toBeVisible();
+  await noted(page, "Опцію збережено");
   await page.reload();
   await expect(page.getByLabel("Значення 1")).toHaveValue("Чорний");
   await expect(page.getByLabel("Колір для «Чорний»")).toHaveValue("#101010");
@@ -379,13 +378,13 @@ test("values of an option have an order, colours and names in other languages", 
   await other.goto(page.url());
   await expect(other.getByLabel("Значення 2")).toHaveValue("Білий");
   await add(page, "Синій");
-  await expect(toast("Опцію збережено")).toBeVisible();
+  await noted(page, "Опцію збережено");
   await add(other, "Зелений");
   const notice = other.getByRole("alert").filter({ hasText: "хтось змінив" });
   await expect(notice).toContainText("Значення");
   await notice.getByRole("button", { name: "Накласти мої зміни поверх" }).click();
   await other.getByRole("button", { name: "Зберегти" }).click();
-  await expect(other.locator("[aria-live=polite]").getByText("Опцію збережено")).toBeVisible();
+  await noted(other, "Опцію збережено");
   await other.close();
   await page.reload();
   for (const [n, name] of ["Чорний", "Білий", "Зелений", "Синій"].entries()) {
@@ -705,7 +704,7 @@ test("what is seldom needed is folded, and a mistake unfolds it", async () => {
   await accessible(page, "an unfolded mistake");
   await title.fill("Ceylon tea");
   await save();
-  await expect(toast("Товар збережено")).toBeVisible();
+  await noted(page, "Товар збережено");
 
   // What is filled in is seen at once.
   await page.reload();
@@ -718,7 +717,7 @@ test("what is seldom needed is folded, and a mistake unfolds it", async () => {
     .click();
   await title.fill("");
   await save();
-  await expect(toast("Товар збережено")).toBeVisible();
+  await noted(page, "Товар збережено");
   await page.reload();
   await expect(seo).toHaveAttribute("aria-expanded", "false");
 });
@@ -733,7 +732,7 @@ test("a video in the gallery is only marked", async () => {
   const gallery = page.getByRole("list", { name: "Фото" }).getByRole("listitem");
   await expect(gallery).toHaveCount(1);
   await save();
-  await expect(toast("Товар збережено")).toBeVisible();
+  await noted(page, "Товар збережено");
   await page.reload();
   await expect(gallery.locator("svg").first()).toBeVisible();
   await expect(gallery.locator("img")).toHaveCount(0);
@@ -741,7 +740,7 @@ test("a video in the gallery is only marked", async () => {
   page.off("request", listen);
   await page.getByRole("button", { name: "Прибрати фото 1" }).click();
   await save();
-  await expect(toast("Товар збережено")).toBeVisible();
+  await noted(page, "Товар збережено");
   await open("Товари");
 });
 
@@ -753,7 +752,7 @@ test("two people edit the same product", async () => {
   await other.getByLabel("Ціна, UAH", { exact: true }).fill("139");
   await other.getByLabel("Стан").selectOption({ label: "Чернетка" });
   await other.getByRole("button", { name: "Зберегти" }).click();
-  await expect(other.locator("[aria-live=polite]").getByText("Товар збережено")).toBeVisible();
+  await noted(other, "Товар збережено");
   await other.close();
 
   await save();
@@ -768,7 +767,7 @@ test("two people edit the same product", async () => {
   await expect(page.getByLabel("Короткий опис")).toHaveValue("Міцний і духмяний");
   await expect(page.getByLabel("Ціна, UAH", { exact: true })).toHaveValue("139");
   await save();
-  await expect(toast("Товар збережено")).toBeVisible();
+  await noted(page, "Товар збережено");
   await page.reload();
   await expect(page.getByLabel("Короткий опис")).toHaveValue("Міцний і духмяний");
   await expect(page.getByLabel("Стан")).toHaveValue("draft");
@@ -776,14 +775,14 @@ test("two people edit the same product", async () => {
 
 test("a copy, the history and deleting", async () => {
   await page.getByRole("button", { name: "Зробити копію" }).click();
-  await expect(toast("Це копія. Вона поки що чернетка.")).toBeVisible();
+  await noted(page, "Це копія. Вона поки що чернетка.");
   await page.getByRole("link", { name: "Історія" }).click();
   await expect(page.getByText("Створено товар")).toBeVisible();
   await accessible(page, "the history of a product");
   await page.goBack();
   await page.getByRole("button", { name: "Видалити" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Видалити" }).click();
-  await expect(toast("Товар видалено")).toBeVisible();
+  await noted(page, "Товар видалено");
   await expect(page.getByRole("heading", { level: 1, name: "Товари" })).toBeVisible();
   await expect(page.getByRole("table", { name: "Товари" }).getByRole("rowheader")).toHaveCount(2);
 });
@@ -795,7 +794,7 @@ test("a person without the right to prices changes everything else", async ({ br
   await expect(page.getByLabel("Бачити товари")).toBeChecked();
   await expect(page.getByLabel("Змінювати ціни")).not.toBeChecked();
   await save();
-  await expect(toast("Роль збережено")).toBeVisible();
+  await noted(page, "Роль збережено");
 
   const theirs = await browser.newContext();
   const problems = watch(theirs);
@@ -822,12 +821,12 @@ test("a person without the right to prices changes everything else", async ({ br
   await expect(guest.getByLabel("Ціна: XXL / Білий", { exact: true })).toHaveValue("");
   await guest.getByLabel("Короткий опис").fill("На кожен день");
   await guest.getByRole("button", { name: "Зберегти" }).click();
-  await expect(guest.locator("[aria-live=polite]").getByText("Товар збережено")).toBeVisible();
+  await noted(guest, "Товар збережено");
   await guest.goto("/admin/products/new");
   await expect(guest.getByText("Ваша роль не дозволяє змінювати ціни.")).toBeVisible();
   await guest.getByLabel("Назва", { exact: true }).fill("Товар без ціни");
   await guest.getByRole("button", { name: "Зберегти" }).click();
-  await expect(guest.locator("[aria-live=polite]").getByText("Товар створено")).toBeVisible();
+  await noted(guest, "Товар створено");
   await guest.goto("/admin/products");
   await guest.getByRole("checkbox", { name: "Вибрати Товар без ціни" }).check();
   await guest.getByRole("button", { name: "Змінити…" }).click();
@@ -836,7 +835,7 @@ test("a person without the right to prices changes everything else", async ({ br
   // And one who may only look: nothing can be changed, but everything can be seen.
   await page.getByLabel("Створювати, змінювати й видаляти товари").uncheck();
   await save();
-  await expect(toast("Роль збережено")).toBeVisible();
+  await noted(page, "Роль збережено");
   await guest.goto("/admin/products");
   await expect(guest.getByRole("link", { name: "Додати товар" })).toHaveCount(0);
   await expect(guest.getByRole("checkbox")).toHaveCount(0);
@@ -910,7 +909,7 @@ test("tax rates, classes and prices without the tax", async () => {
   await page.getByRole("button", { name: "Додати клас" }).click();
   await dialog().getByLabel("Назва", { exact: true }).fill("Книги");
   await dialog().getByRole("button", { name: "Додати клас" }).click();
-  await expect(toast("Клас додано")).toBeVisible();
+  await noted(page, "Клас додано");
   await page.getByRole("button", { name: "Додати ставку" }).click();
   await dialog().getByLabel("Назва", { exact: true }).fill("ПДВ 20%");
   await choose(dialog().getByRole("combobox", { name: "Країна" }), "Україна");
@@ -961,7 +960,7 @@ test("the country of a store and prices with the tax", async () => {
   await choose(country, "Україна");
   await withTax.uncheck();
   await save();
-  await expect(toast("Магазин збережено")).toBeVisible();
+  await noted(page, "Магазин збережено");
   await page.reload();
   await expect(country).toHaveValue("Україна");
   await expect(withTax).not.toBeChecked();

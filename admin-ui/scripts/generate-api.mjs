@@ -10,7 +10,7 @@ const PREFIX = "/api/admin/v1";
 const doc = JSON.parse(readFileSync(input, "utf8"));
 
 const known = new Set(
-  "type required format items description additionalProperties properties $ref oneOf minimum maximum enum default title propertyNames".split(
+  "type required format items description additionalProperties properties $ref oneOf allOf minimum maximum enum default title propertyNames".split(
     " ",
   ),
 );
@@ -22,6 +22,8 @@ function type(s, where) {
   if (strange.length) throw new Error(`${where}: teach scripts/generate-api.mjs about ${strange.join(", ")}`);
   if (s.$ref) return s.$ref.split("/").pop();
   if (s.oneOf) return s.oneOf.map((x) => type(x, where)).join(" | ");
+  // A model with a few more fields next to it.
+  if (s.allOf) return s.allOf.map((x) => type(x, where)).join(" & ");
   if (s.enum) return s.enum.map((v) => JSON.stringify(v)).join(" | ");
   if (Array.isArray(s.type)) return s.type.map((t) => type({ ...s, type: t }, where)).join(" | ");
   switch (s.type) {

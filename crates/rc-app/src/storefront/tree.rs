@@ -2,9 +2,11 @@
 
 use super::Visit;
 use super::card::Picture;
+use super::links::{Mentioned, MenuLink, Things, mentioned, menus, things};
 use crate::error::Result;
 use serde::Serialize;
 use sqlx::PgConnection;
+use std::collections::BTreeMap;
 use uuid::Uuid;
 
 #[derive(Clone, Debug, Serialize)]
@@ -42,9 +44,13 @@ pub struct Tree {
     /// From the root to the category itself. Empty if it is not on show.
     pub crumbs: Vec<Crumb>,
     pub children: Vec<Tile>,
+    /// By places of the theme.
+    pub menus: BTreeMap<String, Vec<MenuLink>>,
+    /// What menus and blocks lead to.
+    pub(super) things: Things,
 }
 impl Tree {
-    /// `here` is the whole path of a category.
+    /// `here` is the whole path of a category, or the page itself: a menu marks it.
     pub(super) async fn load(db: &mut PgConnection, v: &Visit, here: &[Uuid]) -> Result<Tree> {
         let rows = sqlx::query!(
             "select c.id as \"id!\", c.parent_id, c.path as \"path!\", t.name as \"name!\", t.locale as \"locale!: String\", a.path as \"address?\",
@@ -66,7 +72,7 @@ impl Tree {
             ROOTS,
             INSIDE
         )
-        .fetch_all(db)
+        .fetch_all(&mut *db)
         .await?;
         let mut tree = Tree::default();
         // Ids of the menu, in the same order.
@@ -100,6 +106,11 @@ impl Tree {
                 _ => {}
             }
         }
+        let mut asked = Mentioned::default();
+        mentioned(&v.front.look.menus, &mut asked.pages);
+        v.arranged.mentioned(&mut asked);
+        tree.things = things(db, v, &asked).await?;
+        tree.menus = menus(v, &tree.things, &tree.menu, here);
         Ok(tree)
     }
 }

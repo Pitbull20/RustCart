@@ -14,9 +14,11 @@
   </ul>
 </nav>
 {% endif %}
+{% set slot = "top" %}{% include "partials/blocks.html" %}
 {% set own = t("sort-own") %}{% set nothing = t("empty-category") %}
 {% include "partials/listing.html" %}
 {% if page.description_html and page.paging.page == 1 %}
 <div class="prose"{% if page.lang %} lang="{{ page.lang }}"{% endif %}>{{ page.description_html|safe }}</div>
 {% endif %}
+{% set slot = "bottom" %}{% include "partials/blocks.html" %}
 {% endblock %}

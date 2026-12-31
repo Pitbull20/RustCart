@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select p.id from product p join product_store s on s.product_id = p.id and s.store_id = $1\n         where p.status = 'active' and s.available_from <= $2 and (s.available_until is null or s.available_until > $2) order by p.id desc limit 12",
+  "query": "select id from product where id = $1 for key share",
   "describe": {
     "columns": [
       {
@@ -17,13 +17,12 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Timestamptz"
+        "Uuid"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "c767ad6c5272d9b6858a22f3da18a83c01d18f67a1cdbdebb12d8561110f70b6"
+  "hash": "b3fe1708bb449fa807a8c5a82debbc9f366149de815aa35f44d955f708a514b1"
 }

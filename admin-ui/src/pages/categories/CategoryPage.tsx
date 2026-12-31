@@ -22,6 +22,7 @@ import { CatalogGate, useCatalog, useTextLanguage } from "../catalog/Catalog";
 import { useCategories } from "../catalog/categories";
 import { OpenInStore } from "../catalog/OpenInStore";
 import { checkNames, namesIn, wrongLanguage } from "../catalog/texts";
+import { BlocksLink } from "../content/BlocksLink";
 import { CategoryFields } from "./CategoryFields";
 import { changesOf, readCategory } from "./draft";
 
@@ -78,6 +79,7 @@ function CategoryForm({ category }: { category: api.Category }) {
         <LinkButton look="quiet" icon={Package} to={`/products?category=${id}`}>
           {c.showProducts}
         </LinkButton>
+        <BlocksLink kind="category" id={id} />
         <HistoryLink kind="category" id={id} />
         {editable && (
           <Button look="danger" icon={Trash2} busy={remove.busy} onClick={() => remove.start()}>

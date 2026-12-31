@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into page_layout_media (layout_id, media_id) select $1, id from media where id = any($2) on conflict do nothing",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e43bbf10e2256005625deeaf3a37ee894f049b2bc769a111a4a9a072909a0cf9"
+}

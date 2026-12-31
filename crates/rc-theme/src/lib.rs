@@ -6,16 +6,17 @@ mod texts;
 
 pub use format::{direction, language_name, read_number, same_sign};
 use minijinja::syntax::SyntaxConfig;
-use minijinja::value::{Kwargs, Serde, Value};
-use minijinja::{AutoEscape, Environment, Error, ErrorKind, Output, State, UndefinedBehavior};
+use minijinja::value::{Kwargs, Object, Serde, Value};
+use minijinja::{AutoEscape, Environment, Error, ErrorKind, Output, State, UndefinedBehavior, context};
 use rust_embed::RustEmbed;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use texts::Texts;
+pub use texts::{BadText, OwnWords};
 
 /// A debug build reads the files from the disk every time.
 #[derive(RustEmbed)]
@@ -45,6 +46,7 @@ pub struct Asset {
 pub struct Theme(Arc<Inner>);
 struct Inner {
     env: Environment<'static>,
+    texts: Arc<Texts>,
     /// By the public name, which has a fingerprint.
     assets: HashMap<String, Asset>,
 }
@@ -85,8 +87,8 @@ impl Theme {
             let locale = n.strip_prefix("locales/")?.strip_suffix(".ftl")?.to_string();
             Some((locale, String::from_utf8_lossy(&Files::get(&n)?.data).into_owned()))
         }))?);
-        functions(&mut env, texts, public);
-        Ok(Theme(Arc::new(Inner { env, assets })))
+        functions(&mut env, texts.clone(), public);
+        Ok(Theme(Arc::new(Inner { env, texts, assets })))
     }
 
     /// In a debug build the theme is read again, so a changed file is seen after a reload. Not more often than once
@@ -109,14 +111,35 @@ impl Theme {
     }
 
     /// `page` is the name of the file without the folder and the extension. The model must have `locale`.
-    pub fn render(&self, page: &str, model: &impl Serialize) -> Result<String, ThemeError> {
-        Ok(self.0.env.get_template(&format!("pages/{page}.html"))?.render(Serde(model))?)
+    pub fn render(&self, page: &str, model: &impl Serialize, own: Option<Arc<OwnWords>>) -> Result<String, ThemeError> {
+        let model = Value::from(Serde(model));
+        let model = match own {
+            Some(own) => context! { own_words => Value::from_object(Own(own)), ..model },
+            None => model,
+        };
+        Ok(self.0.env.get_template(&format!("pages/{page}.html"))?.render(model)?)
+    }
+    /// Every text with the language that it is really in.
+    pub fn texts(&self, locale: &str) -> BTreeMap<&str, (&str, &str)> {
+        self.0.texts.all(locale)
+    }
+    pub fn check_text(&self, key: &str, value: &str) -> Result<(), BadText> {
+        self.0.texts.check(key, value)
     }
 
     pub fn asset(&self, public: &str) -> Option<Asset> {
         self.0.assets.get(public).cloned()
     }
 }
+/// Travels through a template to the function `t`.
+struct Own(Arc<OwnWords>);
+impl std::fmt::Debug for Own {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("own words")
+    }
+}
+impl Object for Own {}
+
 fn mime(name: &str) -> &'static str {
     match name.rsplit('.').next().unwrap_or_default() {
         "css" => "text/css; charset=utf-8",
@@ -163,7 +186,11 @@ fn functions(env: &mut Environment<'static>, texts: Arc<Texts>, public: HashMap<
         for name in args.args() {
             given.push((name.to_string(), args.get::<Value>(name)?));
         }
-        texts.get(&locale(state), key, &given).ok_or_else(|| Error::new(ErrorKind::InvalidOperation, format!("there is no text \"{key}\"")))
+        let own = state.lookup("own_words");
+        let own = own.as_ref().and_then(|o| o.downcast_object_ref::<Own>()).map(|o| &*o.0);
+        texts
+            .get(own, &locale(state), key, &given)
+            .ok_or_else(|| Error::new(ErrorKind::InvalidOperation, format!("there is no text \"{key}\"")))
     });
     env.add_function("asset", move |name: &str| {
         public.get(name).cloned().ok_or_else(|| Error::new(ErrorKind::InvalidOperation, format!("there is no file assets/{name}")))
@@ -192,10 +219,10 @@ mod tests {
             "head": { "title": evil, "description": evil, "canonical": null, "languages": [], "noindex": true, "picture": null,
                       "structured": { "name": "</script><script>alert(1)</script>" } }
         });
-        let html = theme.render("closed", &model).unwrap();
+        let html = theme.render("closed", &model, None).unwrap();
         assert!(html.contains("<h1>&quot;&gt;&lt;script&gt;alert(&#39;1&#39;)&lt;/script&gt;&amp;amp;/x</h1>"), "{html}");
         assert_eq!(html.matches("<script").count(), 2, "the script of the theme and the data for search engines");
-        assert!(theme.render("closed", &serde_json::json!({ "locale": "uk" })).is_err(), "a missing field is a mistake");
+        assert!(theme.render("closed", &serde_json::json!({ "locale": "uk" }), None).is_err(), "a missing field is a mistake");
     }
 
     #[test]

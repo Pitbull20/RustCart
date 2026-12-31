@@ -48,7 +48,8 @@ impl Site {
         let t = TestApp::new().await;
         let modules = plain(&t).await;
         let config = Arc::new(Options { public_url: format!("{ORIGIN}/").parse().unwrap(), trusted_proxies: vec![], version: "0" });
-        let router = rc_web::router(Web { app: t.app.clone(), modules, config, theme: rc_theme::Theme::load().unwrap() });
+        let router =
+            rc_web::router(Web { app: t.app.clone(), modules, config, theme: rc_theme::Theme::load().unwrap(), words: Default::default() });
         Site { t, router }
     }
     pub async fn send(&self, r: Request<Body>) -> Reply {

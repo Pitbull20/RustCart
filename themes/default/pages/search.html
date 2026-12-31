@@ -9,4 +9,5 @@
 {% if page.loose %}<p class="aside">{{ t("loose") }}</p>{% endif %}
 {% set own = t("sort-best") %}{% set nothing = t("nothing-found") if page.text else t("nothing-typed") %}
 {% include "partials/listing.html" %}
+{% set slot = "bottom" %}{% include "partials/blocks.html" %}
 {% endblock %}

@@ -9,8 +9,11 @@ use uuid::Uuid;
 /// One file. It is named after the last thing of the previous one, so it does not move when something is added.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SitemapPart {
-    Categories,
-    Products { after: Option<Uuid> },
+    /// The first page, categories and pages with texts.
+    Sections,
+    Products {
+        after: Option<Uuid>,
+    },
 }
 pub struct SitemapEntry {
     pub url: String,
@@ -31,7 +34,7 @@ pub async fn sitemap(app: &App, v: &Visit) -> Result<Vec<SitemapPart>> {
     .fetch_all(&app.db)
     .await?;
     let products = std::iter::once(None).chain(ends.into_iter().map(Some)).map(|after| SitemapPart::Products { after });
-    Ok(std::iter::once(SitemapPart::Categories).chain(products).collect())
+    Ok(std::iter::once(SitemapPart::Sections).chain(products).collect())
 }
 
 /// Every page in every language that it has a text in.
@@ -39,16 +42,20 @@ pub async fn sitemap_part(app: &App, v: &Visit, part: SitemapPart) -> Result<Vec
     let spoken: Vec<String> = v.front.languages.iter().map(|l| l.locale.clone()).collect();
     let mut all: Vec<SitemapEntry> = Vec::new();
     match part {
-        SitemapPart::Categories => {
+        SitemapPart::Sections => {
             all.extend(spoken.iter().map(|l| SitemapEntry { url: v.link_in(l, ""), changed: None }));
             let rows = sqlx::query!(
-                "select a.locale as \"locale: String\", a.path from category_on_show c join url_canonical a on a.entity_id = c.id and a.store_id = c.store_id
-                 where c.store_id = $1 and a.locale::text = any($2) order by c.id, a.locale",
+                "select a.locale as \"locale!: String\", a.path as \"path!\", x.changed
+                 from (select id, null::timestamptz as changed, false as text from category_on_show where store_id = $1
+                       union all select e.id, e.updated_at, true from content_entry e join content_store s on s.entry_id = e.id and s.store_id = $1
+                                 where e.status = 'published') x
+                 join url_canonical a on a.entity_id = x.id and a.store_id = $1
+                 where a.locale::text = any($2) order by x.text, x.id, a.locale",
                 v.front.id,
                 &spoken
             );
             let rows = rows.fetch_all(&app.db).await?;
-            all.extend(rows.into_iter().map(|r| SitemapEntry { url: v.link_in(&r.locale, &r.path), changed: None }));
+            all.extend(rows.into_iter().map(|r| SitemapEntry { url: v.link_in(&r.locale, &r.path), changed: r.changed }));
         }
         SitemapPart::Products { after } => {
             let rows = sqlx::query!(

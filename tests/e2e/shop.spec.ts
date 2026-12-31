@@ -1,5 +1,19 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
-import { accessible, fits, MANAGER, module, OWNER, ownerLink, repack, SESSION, settled, signIn, totp, watch } from "./helpers";
+import {
+  accessible,
+  fits,
+  MANAGER,
+  module,
+  noted,
+  OWNER,
+  ownerLink,
+  repack,
+  SESSION,
+  settled,
+  signIn,
+  totp,
+  watch,
+} from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -8,7 +22,6 @@ let page: Page;
 let errors: string[];
 let secret = "";
 /** The same note may still be there from the previous test. */
-const toast = (text: string) => page.locator("[aria-live=polite]").getByText(text).last();
 
 test.beforeAll(async ({ browser }) => {
   context = await browser.newContext();
@@ -81,7 +94,7 @@ test("a strong action leads to two-factor sign-in and then finishes by itself", 
   await expect(dialog.getByRole("listitem")).toHaveCount(10);
   await dialog.getByRole("button", { name: "Коди збережено" }).click();
 
-  await expect(toast("Роль створено")).toBeVisible();
+  await noted(page, "Роль створено");
   await expect(page.getByRole("link", { name: "Контент-менеджер" })).toBeVisible();
 });
 
@@ -131,7 +144,7 @@ test("two stores", async () => {
   await page.getByLabel("Основний домен").fill("kava.example.com");
   await page.getByLabel("Стан").selectOption("live");
   await page.getByRole("button", { name: "Зберегти" }).click();
-  await expect(toast("Магазин збережено")).toBeVisible();
+  await noted(page, "Магазин збережено");
   await expect(page.getByRole("main").getByText("Відкрито").first()).toBeVisible();
 });
 
@@ -205,7 +218,7 @@ test("the password is asked again, and the same action finishes by itself", asyn
   expect(sent).toBe(1);
   await dialog.getByLabel("Пароль", { exact: true }).fill(OWNER.password);
   await page.keyboard.press("Enter");
-  await expect(toast("Дані співробітника оновлено")).toBeVisible();
+  await noted(page, "Дані співробітника оновлено");
   await expect(page.getByRole("heading", { level: 1, name: "Тарас Григорович Бондар" })).toBeVisible();
   expect(sent).toBe(2);
   await page.unroute("**/api/admin/v1/staff/*");
@@ -225,7 +238,7 @@ test("when the session ends, the work continues from the same place", async () =
   }).toPass({ intervals: [8_000], timeout: 50_000 });
   await expect(page.getByLabel("Ім'я")).toHaveValue(MANAGER.name);
   await page.getByRole("button", { name: "Зберегти" }).click();
-  await expect(toast("Дані співробітника оновлено")).toBeVisible();
+  await noted(page, "Дані співробітника оновлено");
 });
 
 test("a module: look inside, agree, set up, switch on", async () => {
@@ -261,11 +274,11 @@ test("a module: look inside, agree, set up, switch on", async () => {
   await expect(page.getByLabel("Валюта")).toHaveAccessibleDescription(/не відповідає формату/);
   await page.getByLabel("Валюта").fill("UAH");
   await page.getByRole("button", { name: "Зберегти" }).click();
-  await expect(toast("Налаштування збережено")).toBeVisible();
+  await noted(page, "Налаштування збережено");
   await accessible(page, "settings of the module");
 
   await page.getByRole("button", { name: "Увімкнути" }).click();
-  await expect(toast("Модуль увімкнено")).toBeVisible();
+  await noted(page, "Модуль увімкнено");
   await page.reload();
   await expect(page.getByLabel("Ціна, копійки")).toHaveValue("7000");
   await expect(page.getByLabel("Країни: 1", { exact: true })).toHaveValue("UA");
@@ -304,7 +317,7 @@ test("an update shows new permissions, and the previous version can be brought b
   await accessible(page, "the consent to an update");
   await page.getByLabel(/встановлюю його без підпису/).check();
   await page.getByRole("button", { name: "Дозволити й оновити" }).click();
-  await expect(toast("Модуль оновлено")).toBeVisible();
+  await noted(page, "Модуль оновлено");
 
   await page.getByRole("main").getByRole("link", { name: "Налаштування", exact: true }).click();
   await page.getByLabel("Токен").fill("very-secret-token");
@@ -313,7 +326,7 @@ test("an update shows new permissions, and the previous version can be brought b
   await page.getByLabel("Місто").fill("Київ");
   await page.getByLabel("Множник").fill("1,5");
   await page.getByRole("button", { name: "Зберегти" }).click();
-  await expect(toast("Налаштування збережено")).toBeVisible();
+  await noted(page, "Налаштування збережено");
   await expect(page.getByText("Збережено. Задля безпеки значення не показуємо.")).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Режим")).toHaveValue("cheap");
@@ -331,7 +344,7 @@ test("an update shows new permissions, and the previous version can be brought b
     .waitFor();
   await page.getByRole("button", { name: "Повернути попередню" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Повернути попередню" }).click();
-  await expect(toast("Знову працює попередня версія")).toBeVisible();
+  await noted(page, "Знову працює попередня версія");
   await expect(page.getByRole("main").getByText("0.1.0")).toBeVisible();
 });
 
@@ -364,7 +377,7 @@ test("removing a module keeps its data, erasing them needs its name", async () =
   await page.getByRole("link", { name: "Огляд" }).click();
   await page.getByRole("button", { name: "Видалити" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Видалити" }).click();
-  await expect(toast("Модуль видалено")).toBeVisible();
+  await noted(page, "Модуль видалено");
   await page.getByRole("button", { name: "Стерти дані" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/введіть id модуля/).fill("nova-post");
@@ -372,7 +385,7 @@ test("removing a module keeps its data, erasing them needs its name", async () =
   await expect(dialog.getByText("Це не id модуля.")).toBeVisible();
   await dialog.getByLabel(/введіть id модуля/).fill("acme.nova-post");
   await dialog.getByRole("button", { name: "Стерти дані" }).click();
-  await expect(toast("Дані модуля стерто")).toBeVisible();
+  await noted(page, "Дані модуля стерто");
   await expect(page.getByRole("main").getByText("acme.nova-post")).toHaveCount(0);
 });
 
@@ -384,7 +397,7 @@ test("two people edit the same settings", async () => {
   await other.goto("/admin/settings");
   await other.getByLabel("Скільки днів зберігати журнал").fill("100");
   await other.getByRole("button", { name: "Зберегти" }).last().click();
-  await expect(other.locator("[aria-live=polite]").getByText("Налаштування збережено")).toBeVisible();
+  await noted(other, "Налаштування збережено");
   await other.close();
 
   await page.getByRole("button", { name: "Зберегти" }).last().click();
@@ -394,7 +407,7 @@ test("two people edit the same settings", async () => {
   await accessible(page, "a conflict");
   await notice.getByRole("button", { name: "Накласти мої зміни поверх" }).click();
   await page.getByRole("button", { name: "Зберегти" }).last().click();
-  await expect(toast("Налаштування збережено")).toBeVisible();
+  await noted(page, "Налаштування збережено");
   await page.reload();
   await expect(days).toHaveValue("365");
 });
@@ -419,7 +432,7 @@ test("files", async () => {
   expect((await context.request.get(link.split("?")[0] ?? "")).status()).toBe(404);
   await dialog.getByRole("button", { name: "Видалити" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Видалити" }).click();
-  await expect(toast("Файл видалено")).toBeVisible();
+  await noted(page, "Файл видалено");
   await expect(page.getByRole("button", { name: /договір\.pdf/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /чашка\.png/ })).toBeVisible();
 });

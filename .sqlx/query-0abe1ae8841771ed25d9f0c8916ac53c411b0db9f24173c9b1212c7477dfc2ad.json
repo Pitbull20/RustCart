@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into page_layout (id, store_id, page_kind, entity_id, draft) values ($1, $2, $3, $4, $5)\n             on conflict (id) do update set draft = excluded.draft, version = page_layout.version + 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0abe1ae8841771ed25d9f0c8916ac53c411b0db9f24173c9b1212c7477dfc2ad"
+}

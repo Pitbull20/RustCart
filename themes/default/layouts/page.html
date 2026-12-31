@@ -1,5 +1,6 @@
 {% extends "layouts/base.html" %}
 {% block body %}
+  {% if draft %}<p class="notice">{{ t("draft-blocks") }}</p>{% endif %}
   {% if preview %}<p class="notice">{{ t("preview-store") }}</p>{% endif %}
   {% include "partials/header.html" %}
   <main id="main" tabindex="-1">

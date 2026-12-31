@@ -53,6 +53,7 @@ pub async fn serve(config: Config, with_worker: bool) -> Result {
         app: app.clone(),
         modules,
         theme: rc_theme::Theme::load()?,
+        words: Default::default(),
         config: Arc::new(Options {
             public_url: config.public_url.clone(),
             trusted_proxies: config.trusted_proxies.clone(),

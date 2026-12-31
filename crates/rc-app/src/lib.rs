@@ -9,6 +9,7 @@ pub mod api_client;
 pub mod audit;
 pub mod auth;
 pub mod catalog;
+pub mod content;
 pub mod error;
 pub mod exec;
 pub mod media;

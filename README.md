@@ -2,7 +2,7 @@
 
 Self-hosted e-commerce platform in Rust. Everything OpenCart does, without its architectural debts.
 
-> **Status: early development.** The foundation is ready: accounts and rights, audit, events and jobs, sandboxed modules, backups and upgrades. Products can be entered, imported, shown, searched and filtered, but there is no cart or checkout yet, so you cannot sell with it. See the [roadmap](docs/design/10-roadmap.md) (in Ukrainian).
+> **Status: early development.** The foundation is ready: accounts and rights, audit, events and jobs, sandboxed modules, backups and upgrades. Products can be entered, imported, shown, searched and filtered, and the first page is put together from blocks, but there is no cart or checkout yet, so you cannot sell with it. See the [roadmap](docs/design/10-roadmap.md) (in Ukrainian).
 
 [Українською](README.uk.md)
 

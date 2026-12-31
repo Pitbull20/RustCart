@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select key, value from text_override where store_id = $1 and locale::text = $2 and key = any($3)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "text_override",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "value",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "text_override",
+            "name": "value"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "051d4ca61ded485a0596983aa4451f01b366968dc1fffdaec0ee3ef925d4c878"
+}

@@ -46,6 +46,20 @@ export async function signIn(page: Page, who: { email: string; password: string 
   await page.getByRole("button", { name: "Увійти", exact: true }).click();
 }
 
+/**
+ * Waits for a note about what has just been done, and closes it. A note stays for some seconds, and an old one with the
+ * same words would say that the next thing is done too, before it really is.
+ */
+export async function noted(page: Page, text: string) {
+  const notes = page.locator("[aria-live=polite] > div").filter({ hasText: text });
+  await expect(notes.last()).toBeVisible();
+  // Not a real click: the focus has to stay where it was.
+  await notes.evaluateAll((all) => {
+    for (const note of all) note.querySelector("button")?.click();
+  });
+  await expect(notes).toHaveCount(0);
+}
+
 /** The page has drawn what it was waiting for. */
 export async function settled(page: Page) {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

@@ -18,6 +18,7 @@ import { HistoryLink } from "../audit/HistoryLink";
 import { CatalogGate, useCatalog, useTextLanguage } from "../catalog/Catalog";
 import { OpenInStore } from "../catalog/OpenInStore";
 import { namesIn, wrongLanguage } from "../catalog/texts";
+import { BlocksLink } from "../content/BlocksLink";
 import { checkProduct } from "./check";
 import { changesOf, mergeProducts, readProduct } from "./draft";
 import { ProductFields } from "./ProductFields";
@@ -63,6 +64,7 @@ function ProductForm({ product }: { product: api.Product }) {
       <PageHeader title={name} back={{ to: "/products", label: t.products.title }}>
         <ProductStatus status={base.status} />
         <OpenInStore stores={base.stores} addresses={base.addresses} language={lang} />
+        <BlocksLink kind="product" id={id} />
         <HistoryLink kind="product" id={id} />
         {editable && <Actions id={id} name={name} dirty={form.dirty} />}
       </PageHeader>

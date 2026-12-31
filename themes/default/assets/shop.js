@@ -182,6 +182,12 @@ document.addEventListener('click', (e) => {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     photo.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest', inline: 'start' });
   }
+  const slide = link?.matches('[data-slide]') && document.querySelector(link.hash);
+  if (slide) {
+    e.preventDefault();
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    slide.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest', inline: 'start' });
+  }
   // An open menu closes when something else is touched.
   for (const d of document.querySelectorAll('details.drop[open]')) if (!d.contains(e.target)) d.open = false;
 });

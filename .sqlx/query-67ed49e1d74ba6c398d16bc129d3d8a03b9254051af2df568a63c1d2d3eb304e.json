@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update content_entry set status = $2 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "67ed49e1d74ba6c398d16bc129d3d8a03b9254051af2df568a63c1d2d3eb304e"
+}

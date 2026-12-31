@@ -14,10 +14,12 @@ interface Props {
   onChange: (id: string | null) => void;
   error?: string;
   hint?: string;
+  /** It can be replaced, but not taken away. */
+  required?: boolean;
   disabled?: boolean;
 }
 /** One picture of something: a logo, a cover. */
-export function PictureField({ label, value, onChange, error, hint, disabled }: Props) {
+export function PictureField({ label, value, onChange, error, hint, required, disabled }: Props) {
   const { t } = useI18n();
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -37,7 +39,9 @@ export function PictureField({ label, value, onChange, error, hint, disabled }: 
             <span className="sr-only"> — {label}</span>
           </Button>
         )}
-        {value && !disabled && <IconButton label={t.controls.remove(label)} icon={X} onClick={() => onChange(null)} />}
+        {value && !required && !disabled && (
+          <IconButton label={t.controls.remove(label)} icon={X} onClick={() => onChange(null)} />
+        )}
       </div>
       <FieldError>{error}</FieldError>
       {hint && <p className="small soft">{hint}</p>}

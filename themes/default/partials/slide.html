@@ -1,0 +1,13 @@
+{% set words = s.title.text or s.text.text %}
+{% if s.url %}<a class="slide" href="{{ s.url }}">{% else %}<div class="slide">{% endif %}
+  <picture>
+    {% if s.narrow %}<source media="(max-width: 40rem)" srcset="/files/{{ s.narrow.id }}?w=960">{% endif %}
+    <img src="/files/{{ s.picture.id }}?w=1600" srcset="/files/{{ s.picture.id }}?w=960 960w, /files/{{ s.picture.id }}?w=1600 1600w" sizes="100vw" alt="{{ s.alt.text }}"{% if s.alt.lang %} lang="{{ s.alt.lang }}"{% endif %}{% if not loop.first %} loading="lazy"{% endif %} decoding="async"{% if s.picture.width and s.picture.height %} width="{{ s.picture.width }}" height="{{ s.picture.height }}"{% endif %}>
+  </picture>
+  {% if words %}
+  <div class="words">
+    {% if s.title.text %}<p class="label"{% if s.title.lang %} lang="{{ s.title.lang }}"{% endif %}>{{ s.title.text }}</p>{% endif %}
+    {% if s.text.text %}<p{% if s.text.lang %} lang="{{ s.text.lang }}"{% endif %}>{{ s.text.text }}</p>{% endif %}
+  </div>
+  {% endif %}
+{% if s.url %}</a>{% else %}</div>{% endif %}

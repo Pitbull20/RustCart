@@ -194,29 +194,12 @@ CREATE TABLE subscription_cycle (
 CREATE TABLE content_topic (
   id uuid PRIMARY KEY, label jsonb NOT NULL, position int NOT NULL DEFAULT 0
 );
-CREATE TABLE content_entry (
-  id            uuid PRIMARY KEY,
-  kind          text NOT NULL CHECK (kind IN ('page','article')),
-  topic_id      uuid REFERENCES content_topic,
-  author        text NOT NULL DEFAULT '',
-  media_id      uuid REFERENCES media,
-  status        text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','published','archived')),
-  published_at  timestamptz
-);
-CREATE TABLE content_translation (
-  entry_id          uuid NOT NULL REFERENCES content_entry ON DELETE CASCADE,
-  locale            locale_code NOT NULL,
-  title             text NOT NULL,
-  body_html         text NOT NULL DEFAULT '',
-  meta_title        text,
-  meta_description  text,
-  PRIMARY KEY (entry_id, locale)
-);
-CREATE TABLE content_store (
-  entry_id  uuid NOT NULL REFERENCES content_entry ON DELETE CASCADE,
-  store_id  uuid NOT NULL REFERENCES store ON DELETE CASCADE,
-  PRIMARY KEY (entry_id, store_id)
-);
+-- Сторінки, меню, макети й свої тексти вже в міграції 0007. Статтям блогу треба ще це.
+ALTER TABLE content_entry
+  ADD COLUMN topic_id      uuid REFERENCES content_topic,
+  ADD COLUMN author        text NOT NULL DEFAULT '',
+  ADD COLUMN media_id      uuid REFERENCES media,
+  ADD COLUMN published_at  timestamptz;
 -- Відгуки про товари, коментарі до статей і відповіді на них.
 CREATE TABLE feedback (
   id             uuid PRIMARY KEY,
@@ -234,16 +217,6 @@ CREATE TABLE feedback (
   CHECK (num_nonnulls(product_id, entry_id) = 1)
 );
 CREATE INDEX feedback_product ON feedback (product_id, created_at DESC) WHERE status = 'approved';
-
-CREATE TABLE menu (id uuid PRIMARY KEY, store_id uuid NOT NULL REFERENCES store ON DELETE CASCADE, slot text NOT NULL, UNIQUE (store_id, slot));
-CREATE TABLE menu_item (
-  id         uuid PRIMARY KEY,
-  menu_id    uuid NOT NULL REFERENCES menu ON DELETE CASCADE,
-  parent_id  uuid REFERENCES menu_item ON DELETE CASCADE,
-  label      jsonb NOT NULL,
-  target     jsonb NOT NULL,                            -- {"kind":"category","id":"…"} або {"kind":"url",…}
-  position   int NOT NULL DEFAULT 0
-);
 
 -- ---------- Теми й макети ----------
 CREATE TABLE theme (
@@ -266,24 +239,6 @@ CREATE TABLE theme_override (                           -- правки з ад�
   UNIQUE (theme_id, path, revision)
 );
 CREATE UNIQUE INDEX theme_override_live ON theme_override (theme_id, path) WHERE is_published;
-CREATE TABLE page_layout (                              -- дерево блоків для типу сторінки або однієї сутності
-  id           uuid PRIMARY KEY,
-  store_id     uuid NOT NULL REFERENCES store ON DELETE CASCADE,
-  page_kind    text NOT NULL,
-  entity_id    uuid,
-  revision     int NOT NULL,
-  blocks       jsonb NOT NULL,
-  is_published boolean NOT NULL DEFAULT false,
-  UNIQUE NULLS NOT DISTINCT (store_id, page_kind, entity_id, revision)
-);
-CREATE UNIQUE INDEX page_layout_live ON page_layout (store_id, page_kind, entity_id) NULLS NOT DISTINCT WHERE is_published;
-CREATE TABLE text_override (
-  store_id  uuid NOT NULL REFERENCES store ON DELETE CASCADE,
-  locale    locale_code NOT NULL,
-  key       text NOT NULL,
-  value     text NOT NULL,
-  PRIMARY KEY (store_id, locale, key)
-);
 
 -- ---------- Маркетинг ----------
 -- Правила балів: загальні, для групи, категорії або окремого товару (перемагає найконкретніше).

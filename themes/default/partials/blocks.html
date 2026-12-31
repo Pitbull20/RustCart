@@ -1,0 +1,36 @@
+{# What the owner has put into the place `slot`. #}
+{% for b in blocks[slot]|default([]) %}
+{% set name = "b-" ~ b.id %}
+{% if b.kind == "text" %}
+<section class="block prose"{% if b.lang %} lang="{{ b.lang }}"{% endif %}>{{ b.html|safe }}</section>
+{% elif b.kind == "slides" %}
+{% set many = b.slides|length > 1 %}
+<section class="block slides"{% if many %} role="group" aria-label="{{ t("slides") }}"{% endif %}>
+  <ul class="reel"{% if many %} tabindex="0"{% endif %}>
+    {% for s in b.slides %}
+    <li id="{{ name }}-{{ loop.index }}">{% include "partials/slide.html" %}</li>
+    {% endfor %}
+  </ul>
+  {% if many %}
+  <ol class="dots">
+    {% for s in b.slides %}<li><a href="#{{ name }}-{{ loop.index }}" data-slide><span class="unseen">{{ t("slide", number=loop.index) }}{% if s.title.text %}: {{ s.title.text }}{% endif %}</span></a></li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+</section>
+{% elif b.kind == "products" %}
+<section class="block" aria-labelledby="{{ name }}">
+  <h2 id="{{ name }}"{% if b.title.lang %} lang="{{ b.title.lang }}"{% endif %}>{{ b.title.text or t({"newest": "newest", "discounted": "discounted", "category": "products", "chosen": "chosen-by-us"}[b.source]) }}</h2>
+  <ul class="shelf">
+    {% for card in b.products %}{% include "partials/card.html" %}{% endfor %}
+  </ul>
+</section>
+{% elif b.kind == "categories" %}
+<section class="block" aria-labelledby="{{ name }}">
+  <h2 id="{{ name }}"{% if not b.title.text %} class="unseen"{% elif b.title.lang %} lang="{{ b.title.lang }}"{% endif %}>{{ b.title.text or t("sections") }}</h2>
+  <ul class="tiles">
+    {% for tile in b.tiles %}{% include "partials/tile.html" %}{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endfor %}

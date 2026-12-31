@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into menu (store_id, slot, items, version) select $1, $2, $3, look_version::int from store where id = $1\n                     on conflict (store_id, slot) do update set items = excluded.items, version = excluded.version",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "14c2148e551dfbf9d501a38363cb029c0e956cb7682080d59ad6e58b2919d200"
+}

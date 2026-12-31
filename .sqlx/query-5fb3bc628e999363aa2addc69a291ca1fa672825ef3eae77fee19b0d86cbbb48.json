@@ -1,0 +1,78 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select l.id, l.draft, l.live, r.blocks as \"published?\", l.version\n         from page_layout l left join page_layout_revision r on r.layout_id = l.id and r.number = l.live\n         where l.store_id = $1 and l.page_kind = $2 and l.entity_id is not distinct from $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "page_layout",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "draft",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "page_layout",
+            "name": "draft"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "live",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "page_layout",
+            "name": "live"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "published?",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "page_layout_revision",
+            "name": "blocks"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "page_layout",
+            "name": "version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "5fb3bc628e999363aa2addc69a291ca1fa672825ef3eae77fee19b0d86cbbb48"
+}

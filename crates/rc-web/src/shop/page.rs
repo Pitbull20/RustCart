@@ -2,8 +2,9 @@
 
 use super::head::Head;
 use super::place::Place;
-use rc_app::storefront::{self, Crumb, MenuItem, Picked, Shelf, SortBy, Suggested, Tile, Tree, Visit};
+use rc_app::storefront::{self, Blocks, Crumb, MenuItem, MenuLink, Picked, Shelf, SortBy, Suggested, Tile, Tree, Visit};
 use serde::Serialize;
+use std::collections::BTreeMap;
 
 #[derive(Serialize)]
 pub struct View<'a, P: Serialize> {
@@ -13,6 +14,12 @@ pub struct View<'a, P: Serialize> {
     pub store: Store<'a>,
     pub head: Head,
     pub menu: &'a [MenuItem],
+    /// By places of the theme.
+    pub menus: &'a BTreeMap<String, Vec<MenuLink>>,
+    /// What the owner has put on this page, by places. The first page has only these.
+    pub blocks: &'a Blocks,
+    /// Blocks are not published yet.
+    pub draft: bool,
     pub crumbs: &'a [Crumb],
     /// Empty if there is nothing to choose from.
     pub languages: Vec<Switch>,
@@ -46,7 +53,7 @@ pub struct Switch {
 }
 
 impl<'a, P: Serialize> View<'a, P> {
-    pub fn new(v: &'a Visit, place: &'a Place, tree: &'a Tree, head: Head, preview: bool, page: &'a P) -> Self {
+    pub fn new(v: &'a Visit, place: &'a Place, tree: &'a Tree, head: Head, (blocks, draft): (&'a Blocks, bool), page: &'a P) -> Self {
         let codes = || v.front.currencies.iter().map(|c| c.code.as_str());
         let more_than_one = |all: Vec<Switch>| if all.len() > 1 { all } else { vec![] };
         // The address may differ in another language, and the page itself knows the way: it answers with a redirect.
@@ -69,11 +76,14 @@ impl<'a, P: Serialize> View<'a, P> {
             store: Store { name: &v.front.name, url: v.link("") },
             head,
             menu: &tree.menu,
+            menus: &tree.menus,
+            blocks,
+            draft,
             crumbs: &tree.crumbs,
             languages: more_than_one(v.front.languages.iter().map(language).collect()),
             currencies: more_than_one(codes().map(currency).collect()),
             ambiguous_currencies: rc_theme::same_sign(codes()),
-            preview,
+            preview: v.front.status != "live",
             search: Search { url: v.link(storefront::SEARCH), text: &place.query.words },
             page,
         }

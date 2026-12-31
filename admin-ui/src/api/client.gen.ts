@@ -113,6 +113,13 @@ export interface AuditRecord {
   target_kind?: string | null;
 }
 
+/** Lines that the shop makes by itself. */
+export type AutoTarget = {
+  kind: "categories";
+} | {
+  kind: "heading";
+};
+
 export interface BackupView {
   bytes?: number | null;
   error?: string | null;
@@ -127,6 +134,35 @@ export interface BaseCurrency {
   exponent: number;
   prices_include_tax: boolean;
 }
+
+export interface Block {
+  content: BlockContent;
+  from?: Time | null;
+  /** Made by the editor and stays the same when the block is moved. */
+  id: string;
+  /** Languages that it is shown in. Empty means all of them. */
+  locales?: string[];
+  until?: Time | null;
+}
+
+export type BlockContent = {
+  html: Record<string, string>;
+  kind: "text";
+} | {
+  kind: "slides";
+  slides: Slide[];
+} | {
+  kind: "products";
+  /** Up to 24. */
+  limit: number;
+  source: ProductSource;
+  title?: Record<string, string>;
+} | {
+  /** In this order. Empty means all of the upper level. */
+  ids?: string[];
+  kind: "categories";
+  title?: Record<string, string>;
+};
 
 export interface BrandChanges {
   media_id?: string | null;
@@ -260,6 +296,18 @@ export interface Code {
   code: string;
 }
 
+export interface ContentPage {
+  /** In every language that has a text. */
+  addresses: Record<string, string>;
+  id: string;
+  /** `draft` or `published`. */
+  status: string;
+  stores: string[];
+  translations: Record<string, PageText>;
+  /** Pass it back when saving. */
+  version: number;
+}
+
 export interface Created {
   id: string;
 }
@@ -365,6 +413,42 @@ export interface Invited {
   link: string;
 }
 
+export type Layout = LayoutView & {
+  /** Goes to the address of the page as `?draft=…` and shows the draft to anybody for a week. */
+  preview: string;
+  /** Places that the theme has on such pages. */
+  slots: string[];
+};
+
+export interface LayoutLine {
+  entity_id?: string | null;
+  /** There is something that has not been published. */
+  has_draft: boolean;
+  kind: PageKind;
+  /** The revision on show. `null`: as the theme has it. */
+  live?: number | null;
+  /** Names of the thing in all languages, if it is a layout of one. */
+  names: Record<string, string>;
+}
+
+export interface LayoutView {
+  /** `standard` is what the owner has made for all pages of the kind. */
+  common: boolean;
+  /** What is being prepared; `null` if it is the same as what is on show. */
+  draft?: Record<string, Block[]> | null;
+  live?: number | null;
+  /** What visitors see; `null`: as the theme has it. */
+  published?: Record<string, Block[]> | null;
+  /** The latest go first. */
+  revisions: Revision[];
+  /** What stands there while this layout has nothing of its own: blocks of all such pages, or those of the theme. */
+  standard: Record<string, Block[]>;
+  /** Blocks that a newer version of the program has made and this one does not know. Saving loses them. */
+  unread: number;
+  /** Pass it back when changing something. 0 if nobody has touched it yet. */
+  version: number;
+}
+
 /** The token goes in the body, not in the address: addresses end up in logs. */
 export interface Link {
   token: string;
@@ -377,6 +461,23 @@ export interface LinkInfo {
   kind: string;
   name?: string | null;
 }
+
+/** Things are kept by their ids, so nothing breaks when an address or a name changes. */
+export type LinkTarget = {
+  kind: "home";
+} | {
+  id: string;
+  kind: "category";
+} | {
+  id: string;
+  kind: "product";
+} | {
+  id: string;
+  kind: "page";
+} | {
+  kind: "url";
+  url: string;
+};
 
 export interface LogView {
   at: Time;
@@ -401,6 +502,33 @@ export interface MediaView {
   visibility: string;
   /** In pixels, for pictures. */
   width?: number | null;
+}
+
+export interface MenuLine {
+  children?: MenuLine[];
+  /** In several languages. Without it the name of the thing itself is shown, always the current one. */
+  label?: Record<string, string>;
+  target: MenuTarget;
+}
+
+export type MenuTarget = AutoTarget | LinkTarget;
+
+export interface MenuView {
+  items: MenuLine[];
+  slot: string;
+  /** Lines that a newer version of the program has made and this one does not know. Saving loses them. */
+  unread: number;
+  /** Pass it back when saving. */
+  version: number;
+}
+
+export interface Menus {
+  /** Those that the owner has made. */
+  menus: MenuView[];
+  /** Places that the theme has. */
+  slots: string[];
+  /** What stands in the other places. */
+  standard: MenuLine[];
 }
 
 export interface ModuleState {
@@ -519,12 +647,49 @@ export interface PackageForm {
   file: Blob;
 }
 
+/** Missing fields stay as they are. */
+export interface PageChanges {
+  /** What is not mentioned stays as it is; `null` removes the entry. */
+  addresses?: Record<string, null | string> | null;
+  status?: string | null;
+  stores?: string[] | null;
+  /** What is not mentioned stays as it is; `null` removes the entry. */
+  translations?: Record<string, null | PageText> | null;
+}
+
+/** What sort of pages a layout is for. */
+export type PageKind = "home" | "category" | "product" | "page" | "search";
+
+/** One line of the list. */
+export interface PageLine {
+  id: string;
+  /** `draft` or `published`. */
+  status: string;
+  stores: string[];
+  /** In all languages. */
+  titles: Record<string, string>;
+  updated_at: Time;
+}
+
+export interface PageText {
+  body_html?: string;
+  meta_description?: string;
+  meta_title?: string;
+  title?: string;
+}
+
 export interface Password {
   password: string;
 }
 
 export interface PatchCategory {
   changes: CategoryChanges;
+  /** From the last read; protects from overwriting somebody else's changes. */
+  version?: number | null;
+}
+
+export interface PatchPage {
+  changes: PageChanges;
   /** From the last read; protects from overwriting somebody else's changes. */
   version?: number | null;
 }
@@ -553,6 +718,11 @@ export interface PatchStore {
   show_prices_with_tax?: boolean | null;
   status?: string | null;
   timezone?: string | null;
+}
+
+export interface PatchWords {
+  /** `null` returns the text of the theme. Keys that are not mentioned stay as they are. */
+  words: Record<string, string | null>;
 }
 
 export interface PermissionView {
@@ -676,6 +846,18 @@ export interface ProductRow {
   version: number;
 }
 
+export type ProductSource = {
+  kind: "newest";
+} | {
+  kind: "discounted";
+} | {
+  id: string;
+  kind: "category";
+} | {
+  ids: string[];
+  kind: "chosen";
+};
+
 export interface ProductText {
   description_html?: string;
   meta_description?: string;
@@ -695,6 +877,23 @@ export interface Profile {
   permissions: string[];
   /** `anonymous`, `needs_code` or `signed_in`. */
   state: string;
+}
+
+export interface Publish {
+  version?: number | null;
+}
+
+export interface PutDraft {
+  /** `null` throws the draft away. */
+  slots?: Record<string, Block[]> | null;
+  version?: number | null;
+}
+
+export interface PutMenu {
+  /** `null` forgets it, and the menu is as the theme has it. */
+  items?: MenuLine[] | null;
+  /** From the last read; 0 if there was no menu. */
+  version?: number | null;
 }
 
 export interface PutSettings {
@@ -718,6 +917,19 @@ export interface Resolve {
   id: string;
   /** `false` drops it. */
   retry: boolean;
+}
+
+export interface Revert {
+  /** `null`: as the theme has it. */
+  revision?: number | null;
+  version?: number | null;
+}
+
+export interface Revision {
+  number: number;
+  published_at: Time;
+  /** `null` if this person is not here any more. */
+  published_by?: string | null;
 }
 
 export interface Role {
@@ -767,6 +979,17 @@ export interface SignIn {
 export interface SignedIn {
   /** Ask for the code from the app next. */
   needs_code: boolean;
+}
+
+export interface Slide {
+  /** What the picture says to those who do not see it. Not needed if the title says the same. */
+  alt?: Record<string, string>;
+  link?: LinkTarget | null;
+  media_id: string;
+  /** For narrow screens, if the wide one is not readable there. */
+  narrow_media_id?: string | null;
+  text?: Record<string, string>;
+  title?: Record<string, string>;
 }
 
 export interface StaffView {
@@ -905,6 +1128,16 @@ export interface VariantInput {
   values?: string[];
   weight_g?: string | null;
   width_mm?: string | null;
+}
+
+export interface Word {
+  key: string;
+  /** What the owner has written instead. */
+  own?: string | null;
+  /** The text of the theme. */
+  theme: string;
+  /** The language that it is really in: the theme may not speak the one that has been asked for. */
+  theme_locale: string;
 }
 
 export const listApiClients = (signal?: AbortSignal) =>
@@ -1090,6 +1323,22 @@ export const deleteOption = (a: { id: string }, signal?: AbortSignal) =>
 export const addOptionValue = (a: { id: string; body: NewLabel }, signal?: AbortSignal) =>
   send<OptionValue>("POST", `/options/${encodeURIComponent(a.id)}/values`, { body: a.body, signal });
 
+export const listPages = (signal?: AbortSignal) =>
+  send<PageLine[]>("GET", "/pages", { signal });
+
+/** Without `stores` it appears in all of them. */
+export const createPage = (a: { body: PageChanges }, signal?: AbortSignal) =>
+  send<Created>("POST", "/pages", { body: a.body, signal });
+
+export const getPage = (a: { id: string }, signal?: AbortSignal) =>
+  send<ContentPage>("GET", `/pages/${encodeURIComponent(a.id)}`, { signal });
+
+export const deletePage = (a: { id: string }, signal?: AbortSignal) =>
+  send<void>("DELETE", `/pages/${encodeURIComponent(a.id)}`, { signal });
+
+export const updatePage = (a: { id: string; body: PatchPage }, signal?: AbortSignal) =>
+  send<void>("PATCH", `/pages/${encodeURIComponent(a.id)}`, { body: a.body, signal });
+
 /** Everything a role may contain, including what installed modules have added. */
 export const listPermissions = (signal?: AbortSignal) =>
   send<PermissionView[]>("GET", "/permissions", { signal });
@@ -1164,6 +1413,37 @@ export const createStore = (a: { body: NewStore }, signal?: AbortSignal) =>
 
 export const updateStore = (a: { id: string; body: PatchStore }, signal?: AbortSignal) =>
   send<void>("PATCH", `/stores/${encodeURIComponent(a.id)}`, { body: a.body, signal });
+
+export const listLayouts = (a: { store: string }, signal?: AbortSignal) =>
+  send<LayoutLine[]>("GET", `/stores/${encodeURIComponent(a.store)}/layouts`, { signal });
+
+export const getLayout = (a: { store: string; kind: PageKind; entity?: string | null }, signal?: AbortSignal) =>
+  send<Layout>("GET", `/stores/${encodeURIComponent(a.store)}/layouts/${encodeURIComponent(a.kind)}`, { query: { entity: a.entity }, signal });
+
+/** Visitors see nothing of it until it is published. */
+export const saveDraft = (a: { store: string; kind: PageKind; entity?: string | null; body: PutDraft }, signal?: AbortSignal) =>
+  send<void>("PUT", `/stores/${encodeURIComponent(a.store)}/layouts/${encodeURIComponent(a.kind)}`, { query: { entity: a.entity }, body: a.body, signal });
+
+/** Shows the draft to everybody. */
+export const publishLayout = (a: { store: string; kind: PageKind; entity?: string | null; body: Publish }, signal?: AbortSignal) =>
+  send<void>("POST", `/stores/${encodeURIComponent(a.store)}/layouts/${encodeURIComponent(a.kind)}/publish`, { query: { entity: a.entity }, body: a.body, signal });
+
+/** Shows what has already been on show once. The draft is thrown away. */
+export const showRevision = (a: { store: string; kind: PageKind; entity?: string | null; body: Revert }, signal?: AbortSignal) =>
+  send<void>("POST", `/stores/${encodeURIComponent(a.store)}/layouts/${encodeURIComponent(a.kind)}/revert`, { query: { entity: a.entity }, body: a.body, signal });
+
+export const listMenus = (a: { store: string }, signal?: AbortSignal) =>
+  send<Menus>("GET", `/stores/${encodeURIComponent(a.store)}/menus`, { signal });
+
+export const saveMenu = (a: { store: string; slot: string; body: PutMenu }, signal?: AbortSignal) =>
+  send<void>("PUT", `/stores/${encodeURIComponent(a.store)}/menus/${encodeURIComponent(a.slot)}`, { body: a.body, signal });
+
+/** Every text of the theme together with what the owner has written instead. */
+export const getWords = (a: { store: string; locale: string }, signal?: AbortSignal) =>
+  send<Word[]>("GET", `/stores/${encodeURIComponent(a.store)}/words/${encodeURIComponent(a.locale)}`, { signal });
+
+export const saveWords = (a: { store: string; locale: string; body: PatchWords }, signal?: AbortSignal) =>
+  send<void>("PATCH", `/stores/${encodeURIComponent(a.store)}/words/${encodeURIComponent(a.locale)}`, { body: a.body, signal });
 
 export const resolveFailed = (a: { body: Resolve }, signal?: AbortSignal) =>
   send<void>("POST", "/system/failed", { body: a.body, signal });

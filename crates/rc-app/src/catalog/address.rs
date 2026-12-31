@@ -14,6 +14,7 @@ pub type NewAddresses = BTreeMap<String, Option<String>>;
 
 pub(crate) const PRODUCT: &str = "product";
 pub(crate) const CATEGORY: &str = "category";
+pub(crate) const PAGE: &str = "page";
 
 /// First parts of addresses that belong to the program, now or at the next stages.
 const RESERVED: &[&str] = &[
@@ -259,6 +260,7 @@ async fn settle(db: &mut PgConnection, page: &Page<'_>, needs: &[Need<'_>]) -> R
 }
 
 pub(crate) async fn delete(db: &mut PgConnection, id: Uuid) -> Result<()> {
+    crate::content::layout::forget(&mut *db, id).await?;
     sqlx::query!("delete from url_canonical where entity_id = $1", id).execute(&mut *db).await?;
     sqlx::query!("delete from url_path where entity_id = $1", id).execute(db).await?;
     Ok(())

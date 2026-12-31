@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from text_override where store_id = $1 and locale::text = $2 and key = any($3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "796239d10926fa4fd1ff9a78776954916b267eddbb0fe695791eb959f7bd58d2"
+}

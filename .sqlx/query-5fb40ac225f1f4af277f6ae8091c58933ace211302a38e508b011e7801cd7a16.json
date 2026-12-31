@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from page_layout_revision where layout_id = $1 and number <= $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5fb40ac225f1f4af277f6ae8091c58933ace211302a38e508b011e7801cd7a16"
+}

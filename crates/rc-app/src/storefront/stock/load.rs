@@ -54,10 +54,13 @@ pub(super) async fn load(db: &mut PgConnection, ids: &[Uuid]) -> Result<Vec<Draf
             d.categories.push((r.category_id, r.position));
         }
     }
-    let rows = sqlx::query!("select product_id, price_list_id, min, tax_class_id from product_price where product_id = any($1)", ids);
+    let rows = sqlx::query!(
+        "select product_id, price_list_id, min, tax_class_id, coalesce(compare_at > min, false) as \"was_higher!\" from product_price where product_id = any($1)",
+        ids
+    );
     for r in rows.fetch_all(&mut *db).await? {
         if let Some(d) = drafts.get_mut(&r.product_id) {
-            d.prices.push(Cheapest { list: r.price_list_id, amount: r.min, tax_class: r.tax_class_id });
+            d.prices.push(Cheapest { list: r.price_list_id, amount: r.min, tax_class: r.tax_class_id, was_higher: r.was_higher });
         }
     }
     let rows = sqlx::query!(

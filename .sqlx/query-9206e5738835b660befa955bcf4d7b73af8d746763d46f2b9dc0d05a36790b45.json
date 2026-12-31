@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select locale as \"locale: String\", title, body_html, meta_title, meta_description from content_translation where entry_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "locale: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_translation",
+            "name": "locale"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_translation",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "body_html",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_translation",
+            "name": "body_html"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "meta_title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_translation",
+            "name": "meta_title"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "meta_description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "content_translation",
+            "name": "meta_description"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "9206e5738835b660befa955bcf4d7b73af8d746763d46f2b9dc0d05a36790b45"
+}

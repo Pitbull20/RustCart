@@ -1,15 +1,17 @@
 //! Which store the visitor has come to, and in which language and currency.
 
+use super::blocks::Arranged;
+use super::look::StoreLook;
 use crate::catalog::Labels;
 use crate::error::{AppError, Result};
 use crate::exec::App;
-use crate::tax;
 use rc_db::Time;
 use rc_domain::tax::Tax;
 use rc_kernel::Currency;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 use uuid::Uuid;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -40,6 +42,10 @@ pub struct Front {
     pub languages: Vec<Language>,
     /// The default one goes first.
     pub currencies: Vec<Offered>,
+    /// Grows with every change of the look.
+    pub look_version: i64,
+    /// Menus, blocks and words of the owner.
+    pub look: Arc<StoreLook>,
     show_with_tax: bool,
     percents: HashMap<Uuid, Decimal>,
 }
@@ -48,14 +54,18 @@ pub struct Front {
 /// without domains will do too.
 pub async fn find(app: &App, host: &str, main: bool) -> Result<Option<Front>> {
     let found = sqlx::query!(
-        "select s.id, s.name, s.status, s.country as \"country: String\", s.show_prices_with_tax,
+        "select s.id, s.name, s.status, s.show_prices_with_tax, s.look_version,
                 (select host from store_domain d where d.store_id = s.id and d.is_primary) as domain,
                 (select jsonb_agg(jsonb_build_object('locale', l.locale, 'prefix', l.url_prefix) order by l.locale <> s.default_locale, l.position, l.locale)
                  from store_locale l where l.store_id = s.id) as \"languages!\",
                 (select jsonb_agg(jsonb_build_object('code', c.code, 'exponent', c.exponent, 'list', p.id, 'includes_tax', p.prices_include_tax)
                                   order by c.code <> s.default_currency, c.code)
                  from store_currency x join currency c on c.code = x.currency join price_list p on p.currency = c.code and p.kind = 'base'
-                 where x.store_id = s.id) as \"currencies!\"
+                 where x.store_id = s.id) as \"currencies!\",
+                (select jsonb_object_agg(class, percent::text) from (
+                    select t.tax_class_id as class, sum(r.percent) as percent from tax_rule t join tax_rate r on r.id = t.tax_rate_id
+                    where exists (select from zone_rule z where z.zone_id = r.zone_id and z.country = s.country and z.region_id is null
+                                  and z.postcode_from is null and not z.is_exclusion) group by 1) x) as percents
          from store s
          where s.id = coalesce((select store_id from store_domain where host = $1),
                                (select x.id from store x where $2 and not exists (select from store_domain d where d.store_id = x.id) order by x.id limit 1))",
@@ -66,6 +76,8 @@ pub async fn find(app: &App, host: &str, main: bool) -> Result<Option<Front>> {
     .await?;
     let Some(s) = found else { return Ok(None) };
     Ok(Some(Front {
+        look: app.looks.get(&app.db, s.id, s.look_version).await?,
+        look_version: s.look_version,
         id: s.id,
         name: s.name,
         status: s.status,
@@ -73,7 +85,7 @@ pub async fn find(app: &App, host: &str, main: bool) -> Result<Option<Front>> {
         languages: serde_json::from_value(s.languages)?,
         currencies: serde_json::from_value(s.currencies)?,
         show_with_tax: s.show_prices_with_tax,
-        percents: tax::percents(&app.db, s.country.as_deref()).await?,
+        percents: s.percents.map(serde_json::from_value).transpose()?.unwrap_or_default(),
     }))
 }
 
@@ -93,6 +105,8 @@ pub struct Visit {
     pub(super) written: Tax,
     pub(super) wanted: Tax,
     pub(super) now: Time,
+    /// Blocks of the page that is being shown, see `arrange`.
+    pub(super) arranged: Arranged,
 }
 impl Visit {
     /// What the store does not have is replaced by its default: a cookie may be older than the choice.
@@ -109,6 +123,7 @@ impl Visit {
             written: Tax::included(c.includes_tax),
             wanted: Tax::included(front.show_with_tax),
             now: app.now(),
+            arranged: Arranged::default(),
             front,
         })
     }
@@ -129,6 +144,10 @@ impl Visit {
     pub(super) fn pick(&self, all: &Labels) -> Said {
         let best = all.get_key_value(&self.locale).or_else(|| all.get_key_value(self.default_locale())).or_else(|| all.iter().next());
         best.map(|(l, text)| Said { text: text.clone(), lang: self.foreign(l.clone()) }).unwrap_or_default()
+    }
+    /// Only what is written in the language of the visitor. For names that have something better to fall back on.
+    pub(super) fn own(&self, all: &Labels) -> Said {
+        Said { text: all.get(&self.locale).cloned().unwrap_or_default(), lang: None }
     }
     /// Which language a text is really in, if not in the one that the page promises.
     pub(super) fn foreign(&self, locale: String) -> Option<String> {

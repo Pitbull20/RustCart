@@ -93,6 +93,7 @@ const team: Messages["team"] = {
     groups: {
       team: "Команда",
       catalog: "Каталог",
+      look: "Вигляд",
       shop: "Магазин",
       settings: "Налаштування",
       modules: "Модулі",
