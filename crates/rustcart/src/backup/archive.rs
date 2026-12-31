@@ -55,7 +55,9 @@ pub async fn fetch_files(files: &Files, work: &Path) -> Result<BTreeMap<String, 
     use futures::TryStreamExt;
     std::fs::create_dir(work.join("files"))?;
     let mut out = BTreeMap::new();
-    for (i, (key, bytes)) in files.list().await?.into_iter().enumerate() {
+    // Small copies of pictures are made again when somebody asks for them.
+    let all = files.list().await?.into_iter().filter(|f| !f.0.starts_with(rc_app::thumbnail::FOLDER));
+    for (i, (key, bytes)) in all.enumerate() {
         let (_, mut stream) = files.stream(&key).await?;
         let (mut to, mut hash) = (BufWriter::new(File::create(work.join(file(i)))?), Sha256::new());
         while let Some(b) = stream.try_next().await? {

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select code from option_type where $1::uuid is null or id <> $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "code",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "option_type",
+            "name": "code"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "181468e9572754e4a6cbcf501e4568b2a168cff561927e7fd726e04325efb78e"
+}

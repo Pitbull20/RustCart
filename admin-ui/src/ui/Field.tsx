@@ -3,6 +3,7 @@ import { type HTMLAttributes, type InputHTMLAttributes, type ReactNode, useId, u
 import { useI18n } from "../i18n";
 import { IconButton } from "./Button";
 import css from "./Field.module.css";
+import { useReadOnly } from "./readOnly";
 
 interface Common {
   label: string;
@@ -72,6 +73,8 @@ type TextProps = Common & {
   value: string;
   onChange: (value: string) => void;
   mono?: boolean;
+  /** Enter does this instead of sending the form. */
+  onEnter?: () => void;
 } & Pick<
     InputHTMLAttributes<HTMLInputElement>,
     "name" | "type" | "autoComplete" | "inputMode" | "placeholder" | "disabled" | "maxLength" | "min"
@@ -91,11 +94,27 @@ export function TextField({
   value,
   onChange,
   mono,
+  onEnter,
   ...rest
 }: TextProps) {
+  const readOnly = useReadOnly();
   return (
     <Field {...{ label, hint, error, required, optional, wide, hideLabel }}>
-      {(w) => <input {...rest} {...w} className={inputClass(mono)} value={value} onChange={(e) => onChange(e.target.value)} />}
+      {(w) => (
+        <input
+          {...rest}
+          {...w}
+          disabled={rest.disabled || readOnly}
+          className={inputClass(mono)}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (!onEnter || e.key !== "Enter" || e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            onEnter();
+          }}
+        />
+      )}
     </Field>
   );
 }
@@ -112,13 +131,15 @@ export function AreaField({
   onChange,
   mono,
   ...rest
-}: Omit<TextProps, "type" | "min">) {
+}: Omit<TextProps, "type" | "min" | "onEnter">) {
+  const readOnly = useReadOnly();
   return (
     <Field {...{ label, hint, error, required, optional, wide, hideLabel }}>
       {(w) => (
         <textarea
           {...(rest as object)}
           {...w}
+          disabled={rest.disabled || readOnly}
           className={`${inputClass(mono)} ${css.area}`}
           value={value}
           onChange={(e) => onChange(e.target.value)}
@@ -128,7 +149,15 @@ export function AreaField({
   );
 }
 
-export function PasswordField({ label, hint, error, required, value, onChange, ...rest }: Omit<TextProps, "type" | "mono">) {
+export function PasswordField({
+  label,
+  hint,
+  error,
+  required,
+  value,
+  onChange,
+  ...rest
+}: Omit<TextProps, "type" | "mono" | "onEnter">) {
   const { t } = useI18n();
   const [visible, setVisible] = useState(false);
   return (
@@ -176,12 +205,14 @@ export function SelectField({
   children,
   ...rest
 }: SelectProps) {
+  const readOnly = useReadOnly();
   return (
     <Field {...{ label, hint, error, required, optional, wide, hideLabel }}>
       {(w) => (
         <select
           {...rest}
           {...w}
+          disabled={rest.disabled || readOnly}
           className={`${css.input} ${css.select}`}
           value={value}
           onChange={(e) => onChange(e.target.value)}
@@ -204,12 +235,14 @@ type CheckProps = {
 };
 export function CheckField({ label, hint, error, value, onChange, name, disabled }: CheckProps) {
   const id = useId();
+  const readOnly = useReadOnly();
   const about = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
   return (
     <div className={css.check}>
       <input
         type="checkbox"
-        {...{ id, name, disabled }}
+        {...{ id, name }}
+        disabled={disabled || readOnly}
         checked={value}
         aria-describedby={about || undefined}
         aria-invalid={error ? true : undefined}

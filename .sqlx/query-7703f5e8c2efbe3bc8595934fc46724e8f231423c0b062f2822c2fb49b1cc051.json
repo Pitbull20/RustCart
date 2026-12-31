@@ -1,0 +1,57 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select b.id, b.name, b.media_id, coalesce(n.n, 0) as \"products!\"\n             from brand b left join (select brand_id, count(*) n from product group by 1) n on n.brand_id = b.id\n             order by b.name collate \"und-x-icu\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "brand",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brand",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "media_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "brand",
+            "name": "media_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "products!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "7703f5e8c2efbe3bc8595934fc46724e8f231423c0b062f2822c2fb49b1cc051"
+}

@@ -90,6 +90,187 @@
         }
       }
     },
+    "/api/admin/v1/attributes": {
+      "get": {
+        "operationId": "list_attributes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Attribute"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "create_attribute",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttributeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/attributes/{id}": {
+      "put": {
+        "operationId": "update_attribute",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttributeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_attribute",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/attributes/{id}/choices": {
+      "post": {
+        "summary": "Adds one choice without touching the others. If there is one with this name or code already, returns it.",
+        "operationId": "add_attribute_choice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLabel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttributeChoice"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/v1/audit": {
       "get": {
         "operationId": "list_audit",
@@ -431,6 +612,545 @@
             }
           },
           "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/brands": {
+      "get": {
+        "operationId": "list_brands",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BrandView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "create_brand",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrandChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/brands/{id}": {
+      "delete": {
+        "operationId": "delete_brand",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update_brand",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrandChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/catalog": {
+      "get": {
+        "summary": "Languages, currencies and tax classes that forms of the catalogue are drawn from.",
+        "operationId": "catalog_meta",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogMeta"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/categories": {
+      "get": {
+        "summary": "The whole tree as a list: parents go before children, neighbours in their order.",
+        "operationId": "list_categories",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CategoryNode"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Without `stores` it appears in all of them.",
+        "operationId": "create_category",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCategory"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/categories/{id}": {
+      "get": {
+        "operationId": "get_category",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Category"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Products stay. Subcategories have to be moved or deleted first.",
+        "operationId": "delete_category",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update_category",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchCategory"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/categories/{id}/move": {
+      "post": {
+        "operationId": "move_category",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Move"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/imports": {
+      "get": {
+        "summary": "The last fifty.",
+        "operationId": "list_imports",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImportView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Reads and checks a CSV file. Nothing changes until it is started.",
+        "operationId": "upload_import",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/TableForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/imports/{id}": {
+      "get": {
+        "operationId": "get_import",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportView"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/imports/{id}/cancel": {
+      "post": {
+        "summary": "What has been done stays done.",
+        "operationId": "cancel_import",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/imports/{id}/rows": {
+      "get": {
+        "summary": "A hundred lines at a time.",
+        "operationId": "import_rows",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "errors",
+            "in": "query",
+            "description": "Only lines with errors.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The last line of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImportRowView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/imports/{id}/start": {
+      "post": {
+        "operationId": "start_import",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "409": {
             "content": {
               "application/json": {
                 "schema": {
@@ -964,6 +1684,187 @@
         }
       }
     },
+    "/api/admin/v1/options": {
+      "get": {
+        "operationId": "list_options",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OptionType"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "create_option",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/options/{id}": {
+      "put": {
+        "operationId": "update_option",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_option",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/options/{id}/values": {
+      "post": {
+        "summary": "Adds one value without touching the others. If there is one with this name or code already, returns it.",
+        "operationId": "add_option_value",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLabel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionValue"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/v1/permissions": {
       "get": {
         "summary": "Everything a role may contain, including what installed modules have added.",
@@ -977,6 +1878,556 @@
                   "items": {
                     "$ref": "#/components/schemas/PermissionView"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/product-bulk": {
+      "post": {
+        "summary": "A failure of one product does not stop the others.",
+        "operationId": "bulk_products",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Bulk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/product-export": {
+      "get": {
+        "summary": "All products that match as CSV, one line for a variant. The same file can be imported back, up to 64 MB of it.",
+        "operationId": "export_products",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words of a name in any language, a SKU, a barcode, a brand. All words must be there.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "`draft`, `active` or `archived`. Without it archived products are not shown.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "description": "Together with everything inside.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "direct",
+            "in": "query",
+            "description": "`true`: only those right in the `category`, without what lies in subcategories.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "uncategorized",
+            "in": "query",
+            "description": "`true`: only those that are in no category.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "brand",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "store",
+            "in": "query",
+            "description": "Sold in this store.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "uses",
+            "in": "query",
+            "description": "Those that have this option, value of an option, attribute or choice of an attribute.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "semicolon",
+            "in": "query",
+            "description": "`true` for Excel in countries where a comma separates kopecks.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "brief",
+            "in": "query",
+            "description": "`true`: without descriptions, which take most of the file.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/product-ids": {
+      "get": {
+        "summary": "Ids of everything that matches: for \"select all\" before a bulk action.",
+        "operationId": "product_ids",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words of a name in any language, a SKU, a barcode, a brand. All words must be there.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "`draft`, `active` or `archived`. Without it archived products are not shown.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "description": "Together with everything inside.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "direct",
+            "in": "query",
+            "description": "`true`: only those right in the `category`, without what lies in subcategories.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "uncategorized",
+            "in": "query",
+            "description": "`true`: only those that are in no category.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "brand",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "store",
+            "in": "query",
+            "description": "Sold in this store.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "uses",
+            "in": "query",
+            "description": "Those that have this option, value of an option, attribute or choice of an attribute.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/products": {
+      "get": {
+        "operationId": "list_products",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words of a name in any language, a SKU, a barcode, a brand. All words must be there.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "`draft`, `active` or `archived`. Without it archived products are not shown.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "description": "Together with everything inside.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "direct",
+            "in": "query",
+            "description": "`true`: only those right in the `category`, without what lies in subcategories.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "uncategorized",
+            "in": "query",
+            "description": "`true`: only those that are in no category.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "brand",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "store",
+            "in": "query",
+            "description": "Sold in this store.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "uses",
+            "in": "query",
+            "description": "Those that have this option, value of an option, attribute or choice of an attribute.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "`newest` if empty.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "newest",
+                "updated",
+                "name"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "`next` of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "50 if empty, up to 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductPage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Only a name is required. Without `stores` it is sold in all of them; without `variants` it gets one with a number for a SKU.",
+        "operationId": "create_product",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/products/{id}": {
+      "get": {
+        "operationId": "get_product",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_product",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "update_product",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchProduct"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/products/{id}/copy": {
+      "post": {
+        "summary": "A draft with the same contents, new SKUs and without barcodes.",
+        "operationId": "copy_product",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -1568,6 +3019,299 @@
           }
         }
       },
+      "Attribute": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "kind",
+          "unit",
+          "label",
+          "filterable",
+          "comparable",
+          "choices",
+          "products",
+          "version"
+        ],
+        "properties": {
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttributeChoice"
+            },
+            "description": "For `enum`."
+          },
+          "code": {
+            "type": "string"
+          },
+          "comparable": {
+            "type": "boolean"
+          },
+          "filterable": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`text`, `number`, `bool`, `date` or `enum`. Cannot be changed."
+          },
+          "label": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "products": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many products have it."
+          },
+          "unit": {
+            "type": "string",
+            "description": "For numbers: `W`, `cm`."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Pass it back when saving."
+          }
+        }
+      },
+      "AttributeChoice": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "label"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AttributeChoiceInput": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "default": null
+          },
+          "label": {
+            "type": "object",
+            "default": {},
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "AttributeInput": {
+        "type": "object",
+        "properties": {
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttributeChoiceInput"
+            },
+            "description": "All choices in their order. One without `id` is new; one that is not here is removed.",
+            "default": []
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Made from the label if empty.",
+            "default": null
+          },
+          "comparable": {
+            "type": "boolean",
+            "default": false
+          },
+          "filterable": {
+            "type": "boolean",
+            "default": false
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only for a new one: values of other products would lose their meaning.",
+            "default": null
+          },
+          "label": {
+            "type": "object",
+            "default": {},
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "unit": {
+            "type": "string",
+            "default": ""
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "From the last read; protects from overwriting somebody else's changes.",
+            "default": null
+          }
+        },
+        "additionalProperties": false
+      },
+      "AttributeValue": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "In several languages.",
+            "required": [
+              "value",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              },
+              "value": {
+                "type": "object",
+                "description": "In several languages.",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "value",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "number"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "value",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "bool"
+                ]
+              },
+              "value": {
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "`2026-12-31`",
+            "required": [
+              "value",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "date"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "description": "`2026-12-31`"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Ids of choices.",
+            "required": [
+              "value",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "enum"
+                ]
+              },
+              "value": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Ids of choices."
+              }
+            }
+          }
+        ],
+        "description": "Numbers and dates are strings, written exactly as they are stored."
+      },
       "AuditRecord": {
         "type": "object",
         "required": [
@@ -1666,6 +3410,544 @@
             ]
           }
         }
+      },
+      "BaseCurrency": {
+        "type": "object",
+        "required": [
+          "code",
+          "exponent",
+          "prices_include_tax"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "exponent": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Decimal places: 2 for UAH, 0 for JPY."
+          },
+          "prices_include_tax": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BrandChanges": {
+        "type": "object",
+        "properties": {
+          "media_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "default": null
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "additionalProperties": false
+      },
+      "BrandView": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "products"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "media_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "products": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Bulk": {
+        "type": "object",
+        "required": [
+          "ids",
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/BulkAction"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Up to 500."
+          }
+        },
+        "additionalProperties": false
+      },
+      "BulkAction": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "status",
+              "do"
+            ],
+            "properties": {
+              "do": {
+                "type": "string",
+                "enum": [
+                  "set_status"
+                ]
+              },
+              "status": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "do"
+            ],
+            "properties": {
+              "brand_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid",
+                "description": "`null` takes the brand away."
+              },
+              "do": {
+                "type": "string",
+                "enum": [
+                  "set_brand"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "categories",
+              "do"
+            ],
+            "properties": {
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "do": {
+                "type": "string",
+                "enum": [
+                  "add_categories"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "categories",
+              "do"
+            ],
+            "properties": {
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "do": {
+                "type": "string",
+                "enum": [
+                  "remove_categories"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "stores",
+              "do"
+            ],
+            "properties": {
+              "do": {
+                "type": "string",
+                "enum": [
+                  "add_stores"
+                ]
+              },
+              "stores": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "stores",
+              "do"
+            ],
+            "properties": {
+              "do": {
+                "type": "string",
+                "enum": [
+                  "remove_stores"
+                ]
+              },
+              "stores": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Changes base prices in one currency.",
+            "required": [
+              "currency",
+              "percent",
+              "round_to",
+              "do"
+            ],
+            "properties": {
+              "cross_out": {
+                "type": "boolean",
+                "description": "Shows the present price crossed out next to the new, lower one."
+              },
+              "currency": {
+                "type": "string"
+              },
+              "do": {
+                "type": "string",
+                "enum": [
+                  "change_prices"
+                ]
+              },
+              "percent": {
+                "type": "string",
+                "description": "`-10` makes everything ten per cent cheaper."
+              },
+              "round_to": {
+                "type": "string",
+                "description": "`1` rounds to whole hryvnias, `0.01` to kopecks."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "do"
+            ],
+            "properties": {
+              "do": {
+                "type": "string",
+                "enum": [
+                  "delete"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "BulkFailure": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "code",
+          "detail"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "Empty if there is no such product any more."
+          }
+        }
+      },
+      "BulkResult": {
+        "type": "object",
+        "required": [
+          "changed",
+          "unchanged",
+          "failed"
+        ],
+        "properties": {
+          "changed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BulkFailure"
+            }
+          },
+          "unchanged": {
+            "type": "integer",
+            "description": "Already were like that.",
+            "minimum": 0
+          }
+        }
+      },
+      "CatalogMeta": {
+        "type": "object",
+        "description": "What forms of the catalogue need to know before they can be drawn.",
+        "required": [
+          "main_language",
+          "languages",
+          "currencies",
+          "tax_classes"
+        ],
+        "properties": {
+          "currencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BaseCurrency"
+            },
+            "description": "Currencies that have a base price."
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The main one goes first."
+          },
+          "main_language": {
+            "type": "string"
+          },
+          "tax_classes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxClass"
+            }
+          }
+        }
+      },
+      "Category": {
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "translations",
+          "stores",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "media_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CategoryText"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Pass it back when saving."
+          }
+        }
+      },
+      "CategoryChanges": {
+        "type": "object",
+        "description": "Missing fields stay as they are.",
+        "properties": {
+          "media_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "default": null
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "stores": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "default": null
+          },
+          "translations": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "What is not mentioned stays as it is; `null` removes the entry.",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/CategoryText"
+                }
+              ]
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "CategoryNode": {
+        "type": "object",
+        "description": "One line of the tree.",
+        "required": [
+          "id",
+          "names",
+          "status",
+          "stores",
+          "products"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "media_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "names": {
+            "type": "object",
+            "description": "Names in all languages.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "products": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Products that lie right here, without those in subcategories: `direct=true` in the list shows the same ones.\nWith subcategories it would take a third of a second in a big shop."
+          },
+          "status": {
+            "type": "string",
+            "description": "`active` or `hidden`."
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "CategoryText": {
+        "type": "object",
+        "properties": {
+          "description_html": {
+            "type": "string",
+            "default": ""
+          },
+          "meta_description": {
+            "type": "string",
+            "default": ""
+          },
+          "meta_title": {
+            "type": "string",
+            "default": ""
+          },
+          "name": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "additionalProperties": false
       },
       "ChangePassword": {
         "type": "object",
@@ -1774,6 +4056,25 @@
           }
         }
       },
+      "HeaderCell": {
+        "type": "object",
+        "description": "How a title has been understood.",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "column": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`name:uk`, `price:UAH`… `null`: the column is not used."
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "Health": {
         "type": "object",
         "required": [
@@ -1825,6 +4126,143 @@
             "items": {
               "$ref": "#/components/schemas/ScheduleView"
             }
+          }
+        }
+      },
+      "ImportRowError": {
+        "type": "object",
+        "description": "How errors of lines look in the API.",
+        "required": [
+          "code",
+          "column",
+          "detail"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "column": {
+            "type": "string",
+            "description": "Empty if it is about the whole line."
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportRowView": {
+        "type": "object",
+        "required": [
+          "line",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Cells by column.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "error": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ImportRowError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "line": {
+            "type": "integer",
+            "format": "int32",
+            "description": "As a spreadsheet numbers them: the header is line 1."
+          }
+        }
+      },
+      "ImportView": {
+        "type": "object",
+        "required": [
+          "id",
+          "file_name",
+          "state",
+          "columns",
+          "total",
+          "processed",
+          "existing",
+          "created",
+          "updated",
+          "unchanged",
+          "failed",
+          "created_at"
+        ],
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeaderCell"
+            }
+          },
+          "created": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Products."
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "existing": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Lines that point to variants which already exist."
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Lines with errors, including those found while checking."
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "finished_at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "processed": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Lines that have been gone through."
+          },
+          "state": {
+            "type": "string",
+            "description": "`ready` (checked, waits for a decision), `running`, `stuck` (an error of the shop has stopped it, it can be\nstarted again), `done` or `cancelled`."
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Lines in the file."
+          },
+          "unchanged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updated": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -2001,6 +4439,13 @@
           "created_at": {
             "$ref": "#/components/schemas/Time"
           },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -2016,6 +4461,14 @@
           },
           "visibility": {
             "type": "string"
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "In pixels, for pictures."
           }
         }
       },
@@ -2097,6 +4550,28 @@
           }
         }
       },
+      "Move": {
+        "type": "object",
+        "properties": {
+          "before": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The neighbour to stand in front of; `null` is the last place."
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "`null` is the top level."
+          }
+        },
+        "additionalProperties": false
+      },
       "NewApiClient": {
         "type": "object",
         "required": [
@@ -2129,6 +4604,38 @@
               "null"
             ],
             "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewCategory": {
+        "type": "object",
+        "required": [
+          "changes"
+        ],
+        "properties": {
+          "changes": {
+            "$ref": "#/components/schemas/CategoryChanges"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewLabel": {
+        "type": "object",
+        "required": [
+          "label"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "In the main language."
           }
         },
         "additionalProperties": false
@@ -2178,6 +4685,191 @@
           }
         }
       },
+      "OptionInput": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Made from the label if empty.",
+            "default": null
+          },
+          "display": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`buttons` if empty.",
+            "default": null
+          },
+          "label": {
+            "type": "object",
+            "default": {},
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OptionValueInput"
+            },
+            "description": "All values in their order. A value without `id` is new; one that is not here is removed.",
+            "default": []
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "From the last read; protects from overwriting somebody else's changes.",
+            "default": null
+          }
+        },
+        "additionalProperties": false
+      },
+      "OptionType": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "label",
+          "display",
+          "values",
+          "products",
+          "version"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "display": {
+            "type": "string",
+            "description": "`buttons`, `select`, `swatch` or `image`."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "products": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many products have it."
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OptionValue"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Pass it back when saving."
+          }
+        }
+      },
+      "OptionValue": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "label"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "media_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "swatch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`#rrggbb`"
+          }
+        }
+      },
+      "OptionValueInput": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "default": null
+          },
+          "label": {
+            "type": "object",
+            "default": {},
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "media_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "default": null
+          },
+          "swatch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "additionalProperties": false
+      },
       "PackageForm": {
         "type": "object",
         "required": [
@@ -2216,6 +4908,46 @@
         },
         "additionalProperties": false
       },
+      "PatchCategory": {
+        "type": "object",
+        "required": [
+          "changes"
+        ],
+        "properties": {
+          "changes": {
+            "$ref": "#/components/schemas/CategoryChanges"
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "From the last read; protects from overwriting somebody else's changes."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PatchProduct": {
+        "type": "object",
+        "required": [
+          "changes"
+        ],
+        "properties": {
+          "changes": {
+            "$ref": "#/components/schemas/ProductChanges"
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "From the last read; protects from overwriting somebody else's changes."
+          }
+        },
+        "additionalProperties": false
+      },
       "PatchStaff": {
         "type": "object",
         "properties": {
@@ -2246,6 +4978,16 @@
       "PatchStore": {
         "type": "object",
         "properties": {
+          "currencies": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The whole list; the default currency has to stay."
+          },
           "domains": {
             "type": [
               "array",
@@ -2254,6 +4996,16 @@
             "items": {
               "type": "string"
             }
+          },
+          "locales": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The whole list; the default language has to stay."
           },
           "name": {
             "type": [
@@ -2292,6 +5044,41 @@
           }
         }
       },
+      "PriceRange": {
+        "type": "object",
+        "required": [
+          "min",
+          "max"
+        ],
+        "properties": {
+          "max": {
+            "type": "string"
+          },
+          "min": {
+            "type": "string"
+          }
+        }
+      },
+      "PriceView": {
+        "type": "object",
+        "description": "Amounts are strings: `\"149.90\"`. JSON numbers would pass through binary fractions on their way.",
+        "required": [
+          "amount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "compare_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The old price that is crossed out next to it."
+          }
+        },
+        "additionalProperties": false
+      },
       "Problem": {
         "type": "object",
         "required": [
@@ -2321,6 +5108,424 @@
             "minimum": 0
           }
         }
+      },
+      "Product": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "tax_class_id",
+          "min_qty",
+          "qty_step",
+          "translations",
+          "stores",
+          "categories",
+          "media",
+          "videos",
+          "attributes",
+          "options",
+          "variants",
+          "created_at",
+          "updated_at",
+          "version"
+        ],
+        "properties": {
+          "attributes": {
+            "type": "object",
+            "description": "By the id of the attribute.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AttributeValue"
+            },
+            "propertyNames": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "brand_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The main one goes first."
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`physical`, `digital` or `service`."
+          },
+          "max_qty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Pictures and videos in their order."
+          },
+          "min_qty": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Option types that variants differ in."
+          },
+          "qty_step": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "`draft`, `active` or `archived`."
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Where it is sold."
+          },
+          "tax_class_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProductText"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Variant"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Pass it back when saving."
+          },
+          "videos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Which of them are videos."
+          }
+        }
+      },
+      "ProductChanges": {
+        "type": "object",
+        "description": "Missing fields stay as they are.",
+        "properties": {
+          "attributes": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "What is not mentioned stays as it is; `null` removes the entry.",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/AttributeValue"
+                }
+              ]
+            }
+          },
+          "brand_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "default": null
+          },
+          "categories": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The first one is the main one.",
+            "default": null
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "max_qty": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "media": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Pictures and videos in their order.",
+            "default": null
+          },
+          "min_qty": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "options": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Changing the set of options needs `variants` too.",
+            "default": null
+          },
+          "qty_step": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "stores": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "default": null
+          },
+          "tax_class_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "default": null
+          },
+          "translations": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "What is not mentioned stays as it is; `null` removes the entry.",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/ProductText"
+                }
+              ]
+            }
+          },
+          "variants": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/VariantInput"
+            },
+            "description": "All variants in their order; those that are not here are removed.",
+            "default": null
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProductPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "total_is_partial"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductRow"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass it as `cursor` to get the next page. `null` on the last one."
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many there are in all, but not more than 10000."
+          },
+          "total_is_partial": {
+            "type": "boolean",
+            "description": "There are more than `total`."
+          }
+        }
+      },
+      "ProductRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "status",
+          "sku",
+          "variants",
+          "prices",
+          "stores",
+          "updated_at",
+          "version"
+        ],
+        "properties": {
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "media_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The first picture."
+          },
+          "prices": {
+            "type": "object",
+            "description": "By currency.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PriceRange"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "sku": {
+            "type": "string",
+            "description": "Of the first variant."
+          },
+          "status": {
+            "type": "string"
+          },
+          "stores": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In how many stores it is sold."
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "variants": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ProductText": {
+        "type": "object",
+        "properties": {
+          "description_html": {
+            "type": "string",
+            "default": ""
+          },
+          "meta_description": {
+            "type": "string",
+            "default": ""
+          },
+          "meta_title": {
+            "type": "string",
+            "default": ""
+          },
+          "name": {
+            "type": "string",
+            "default": ""
+          },
+          "summary": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "additionalProperties": false
       },
       "Profile": {
         "type": "object",
@@ -2658,11 +5863,20 @@
           "default_locale",
           "default_currency",
           "timezone",
-          "domains"
+          "domains",
+          "locales",
+          "currencies"
         ],
         "properties": {
           "code": {
             "type": "string"
+          },
+          "currencies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Currencies of the store, the default one goes first."
           },
           "default_currency": {
             "type": "string"
@@ -2680,6 +5894,13 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "locales": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Languages of the store, the default one goes first."
           },
           "name": {
             "type": "string"
@@ -2713,6 +5934,34 @@
           }
         },
         "additionalProperties": false
+      },
+      "TableForm": {
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary"
+          }
+        }
+      },
+      "TaxClass": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
       },
       "Time": {
         "type": "string",
@@ -2785,6 +6034,187 @@
           },
           "token": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Variant": {
+        "type": "object",
+        "required": [
+          "id",
+          "sku",
+          "values",
+          "status",
+          "codes",
+          "prices",
+          "media"
+        ],
+        "properties": {
+          "codes": {
+            "type": "object",
+            "description": "`ean`, `mpn`, …",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "height_mm": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "length_mm": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Pictures of the product that show exactly this variant."
+          },
+          "prices": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PriceView"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "sku": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "`active` or `hidden`."
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "A value of every option of the product, in the same order."
+          },
+          "weight_g": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "width_mm": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "VariantInput": {
+        "type": "object",
+        "description": "Everything about the variant: what is missing here is removed from it.",
+        "properties": {
+          "codes": {
+            "type": "object",
+            "default": {},
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "height_mm": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Without it the variant is looked for by its SKU, and if there is none, it is new.",
+            "default": null
+          },
+          "length_mm": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "default": []
+          },
+          "prices": {
+            "type": "object",
+            "default": {},
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PriceView"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "sku": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Given by the shop if empty.",
+            "default": null
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`active` if empty.",
+            "default": null
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "One value of every option of the product.",
+            "default": []
+          },
+          "weight_g": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "width_mm": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
           }
         },
         "additionalProperties": false

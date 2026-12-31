@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from import_run where created_at < $1 and state <> 'running'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2bc127ec3963c66a81c9ea43271d7aefca5a97bf0622f9ffe2e7f6f64ba5a85e"
+}

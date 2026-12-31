@@ -78,7 +78,7 @@ function Thumb({ media: m }: { media: api.MediaView }) {
   return (
     <span className={css.thumb}>
       {m.kind === "image" && !isPrivate(m) ? (
-        <img src={`/files/${m.id}`} alt="" loading="lazy" decoding="async" />
+        <img src={`/files/${m.id}?w=480`} alt="" loading="lazy" decoding="async" />
       ) : (
         <Icon size={36} strokeWidth={1.25} aria-hidden="true" />
       )}

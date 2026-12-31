@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update import_run set state = 'done', finished_at = $2 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8b016f9f200f2d757e7b5ec396ed5972df8450e687947cb8bddc9797958c95f3"
+}

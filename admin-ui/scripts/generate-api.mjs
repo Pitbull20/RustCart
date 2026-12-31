@@ -10,7 +10,7 @@ const PREFIX = "/api/admin/v1";
 const doc = JSON.parse(readFileSync(input, "utf8"));
 
 const known = new Set(
-  "type required format items description additionalProperties properties $ref oneOf minimum maximum enum default title".split(
+  "type required format items description additionalProperties properties $ref oneOf minimum maximum enum default title propertyNames".split(
     " ",
   ),
 );
@@ -78,6 +78,11 @@ function operation(path, method, op) {
   const quoted = url.includes("${") ? `\`${url}\`` : JSON.stringify(url);
   const good = Object.entries(op.responses).find(([status]) => status.startsWith("2"));
   if (!good) throw new Error(`${where}: no successful response`);
+  // A file is not read by scripts: the browser saves it from its address.
+  if (good[1].content && !good[1].content["application/json"]) {
+    return `${comment(op.summary ?? op.description)}export const ${camel(op.operationId)}Url = (a: { ${args.join("; ")} } = {}) =>
+  address(${quoted}, { ${parameters.map((p) => `${key(p.name)}: a.${p.name}`).join(", ")} });`;
+  }
   const answer = good[1].content ? type(good[1].content["application/json"].schema, where) : "void";
   const optional = parameters.every((p) => !p.required) && !op.requestBody;
   const input = args.length ? `a: { ${args.join("; ")} }${optional ? " = {}" : ""}, ` : "";
@@ -95,7 +100,7 @@ const operations = Object.entries(doc.paths).flatMap(([path, methods]) =>
   Object.entries(methods).map(([m, op]) => operation(path, m, op)),
 );
 const text = `// Generated from openapi.json by \`npm run generate\`. Do not edit.
-import { send } from "./http";
+import { address, send } from "./http";
 
 ${types.join("\n\n")}
 

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update import_row set product_id = $3 where run_id = $1 and line = any($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4Array",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b0a8ee58b33fc7fd1c5718704d182bc13846d4acc3b83d38d67f2351eea828c0"
+}

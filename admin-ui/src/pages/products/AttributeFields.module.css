@@ -1,0 +1,10 @@
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 32rem) auto;
+  align-items: start;
+  gap: 0.5rem;
+}
+/* On the level of the field, not of its name. */
+.line > button {
+  margin-top: 1.75rem;
+}

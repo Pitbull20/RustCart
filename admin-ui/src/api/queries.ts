@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, QueryClient, queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, keepPreviousData, QueryClient, queryOptions } from "@tanstack/react-query";
 import * as api from "./client.gen";
 import { ApiError } from "./http";
 
@@ -22,6 +22,35 @@ export const permissionsQuery = queryOptions({ queryKey: ["permissions"], queryF
 export const apiClientsQuery = queryOptions({ queryKey: ["api-clients"], queryFn: ({ signal }) => api.listApiClients(signal) });
 export const storesQuery = queryOptions({ queryKey: ["stores"], queryFn: ({ signal }) => api.listStores(signal) });
 export const modulesQuery = queryOptions({ queryKey: ["modules"], queryFn: ({ signal }) => api.listModules(signal) });
+export const catalogQuery = queryOptions({
+  queryKey: ["catalog"],
+  queryFn: ({ signal }) => api.catalogMeta(signal),
+  staleTime: 60_000,
+});
+export const categoriesQuery = queryOptions({ queryKey: ["categories"], queryFn: ({ signal }) => api.listCategories(signal) });
+export const categoryQuery = (id: string) =>
+  queryOptions({ queryKey: ["category", id], queryFn: ({ signal }) => api.getCategory({ id }, signal) });
+export const brandsQuery = queryOptions({ queryKey: ["brands"], queryFn: ({ signal }) => api.listBrands(signal) });
+export const optionsQuery = queryOptions({ queryKey: ["options"], queryFn: ({ signal }) => api.listOptions(signal) });
+export const attributesQuery = queryOptions({ queryKey: ["attributes"], queryFn: ({ signal }) => api.listAttributes(signal) });
+export const productQuery = (id: string) =>
+  queryOptions({ queryKey: ["product", id], queryFn: ({ signal }) => api.getProduct({ id }, signal) });
+export type ProductsAsked = NonNullable<Parameters<typeof api.listProducts>[0]>;
+export const productsQuery = (asked: ProductsAsked) =>
+  queryOptions({
+    queryKey: ["products", asked],
+    queryFn: ({ signal }) => api.listProducts(asked, signal),
+    // The old page stays until the new one comes: a list that blinks on every letter of the search cannot be read.
+    placeholderData: keepPreviousData,
+  });
+export const importsQuery = queryOptions({ queryKey: ["imports"], queryFn: ({ signal }) => api.listImports(signal) });
+/** Updates by itself while the work goes on. */
+export const importQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["import", id],
+    queryFn: ({ signal }) => api.getImport({ id }, signal),
+    refetchInterval: (q) => (q.state.data?.state === "running" ? 1_000 : false),
+  });
 export const settingsQuery = (namespace: string) =>
   queryOptions({ queryKey: ["settings", namespace], queryFn: ({ signal }) => api.getSettings({ namespace }, signal) });
 export const moduleSettingsQuery = (id: string, store: string | null) =>
@@ -51,3 +80,13 @@ export const mediaQuery = feed(["media"], 60, (before, s) => api.listMedia({ bef
 export const auditQuery = (target?: { kind: string; id: string }) =>
   feed(["audit", target], 50, (before, s) => api.listAudit({ before, target_kind: target?.kind, target_id: target?.id }, s));
 export const moduleLogQuery = (id: string) => feed(["module-log", id], 100, (before, s) => api.moduleLog({ id, before }, s));
+/** `count` is how many there are now: with every new one the list is read again. */
+export const importMistakesQuery = (id: string, count: number) =>
+  infiniteQueryOptions({
+    queryKey: ["import-mistakes", id, count],
+    placeholderData: keepPreviousData,
+    queryFn: ({ pageParam, signal }) => api.importRows({ id, errors: true, after: pageParam }, signal),
+    initialPageParam: 0,
+    getNextPageParam: (page) => (page.length < 100 ? undefined : page.at(-1)?.line),
+    select: (d) => d.pages.flat(),
+  });

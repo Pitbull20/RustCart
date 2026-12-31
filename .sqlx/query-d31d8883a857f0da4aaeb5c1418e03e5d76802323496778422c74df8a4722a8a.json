@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select lower(sku) as \"sku!\", product_id from variant where lower(sku) = any($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sku!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "product_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "variant",
+            "name": "product_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      false
+    ]
+  },
+  "hash": "d31d8883a857f0da4aaeb5c1418e03e5d76802323496778422c74df8a4722a8a"
+}

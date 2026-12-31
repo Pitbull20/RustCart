@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update attribute set version = version + 1 where id = $1 and $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7f1144e8e063a3ab62a9a75f6089cd0f32e70c3e1b4b50b7572afb98fe2e38f4"
+}

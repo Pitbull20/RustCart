@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from category_translation where category_id = $1 and locale = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7fdf7503ec31337dfd2278409306cd42314c060ab78cf3f471a7a7486d1337b3"
+}

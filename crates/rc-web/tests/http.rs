@@ -193,7 +193,7 @@ async fn module_is_installed_through_the_api() {
 #[tokio::test(flavor = "multi_thread")]
 async fn uploads_are_refused_before_they_are_read() {
     let s = Site::new().await;
-    for path in ["/media", "/modules", "/modules/inspect"] {
+    for path in ["/media", "/modules", "/modules/inspect", "/imports"] {
         // The body never ends: whoever tries to read it waits forever.
         let start = futures::stream::iter([Ok::<_, std::io::Error>(
             "--B\r\nContent-Disposition: form-data; name=\"file\"; filename=\"f\"\r\n\r\n",
@@ -273,9 +273,18 @@ async fn description_matches_the_router() {
                 "/system/failed" => json!({ "id": "x", "retry": true }),
                 "/modules/{id}/state" => json!({ "action": "enable" }),
                 "/modules/{id}/erase" => json!({ "confirm": "x" }),
+                "/categories/{id}/move" => json!({ "parent_id": null, "before": null }),
+                "/categories" | "/categories/{id}" | "/products/{id}" if method == "post" || method == "patch" => json!({ "changes": {} }),
+                "/brands" | "/brands/{id}" | "/options" | "/options/{id}" | "/attributes" | "/attributes/{id}" | "/products"
+                    if ["post", "put", "patch"].contains(&method.as_str()) =>
+                {
+                    json!({})
+                }
+                "/options/{id}/values" | "/attributes/{id}/choices" => json!({ "label": "x" }),
+                "/product-bulk" => json!({ "ids": [], "action": { "do": "delete" } }),
                 _ => Value::Null,
             };
-            let r = if ["/media", "/modules", "/modules/inspect"].contains(&short) && method == "post" {
+            let r = if ["/media", "/modules", "/modules/inspect", "/imports"].contains(&short) && method == "post" {
                 upload(&s, "", short, &[("file", b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR")]).await
             } else {
                 s.call("", &method.to_uppercase(), &uri, body).await
@@ -284,4 +293,69 @@ async fn description_matches_the_router() {
         }
     }
     let _ = settings::Place::default();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn catalogue_through_the_api() {
+    let s = Site::new().await;
+    let me = s.owner().await;
+    assert_eq!(s.call(&me, "GET", "/catalog", Value::Null).await.code(), "no_store");
+    let store = json!({ "code": "main", "name": "M", "locale": "uk", "currency": "UAH", "timezone": "UTC" });
+    let store = s.call(&me, "POST", "/stores", store).await.json()["id"].as_str().unwrap().to_string();
+    assert_eq!(s.call(&me, "PATCH", &format!("/stores/{store}"), json!({ "locales": ["en"] })).await.code(), "default_is_needed");
+    assert_eq!(
+        s.call(&me, "PATCH", &format!("/stores/{store}"), json!({ "locales": ["uk", "en"], "currencies": ["UAH", "EUR"] })).await.status,
+        204
+    );
+    let meta = s.call(&me, "GET", "/catalog", Value::Null).await.json();
+    assert_eq!(
+        (&meta["languages"], &meta["currencies"][0]["code"], meta["currencies"].as_array().unwrap().len()),
+        (&json!(["uk", "en"]), &json!("UAH"), 2)
+    );
+
+    let mut picture = std::io::Cursor::new(Vec::new());
+    image::RgbImage::from_pixel(800, 400, image::Rgb([9, 99, 9])).write_to(&mut picture, image::ImageFormat::Jpeg).unwrap();
+    let picture = upload(&s, &me, "/media", &[("file", picture.get_ref())]).await.json()["id"].as_str().unwrap().to_string();
+    assert_eq!(s.call(&me, "GET", "/media", Value::Null).await.json()[0]["width"], 800);
+    let get = async |path: String| s.send(Request::builder().uri(path).body(Body::empty()).unwrap()).await;
+    for _ in 0..2 {
+        let small = get(format!("/files/{picture}?w=160")).await;
+        assert_eq!((small.status.as_u16(), image::load_from_memory(&small.body).unwrap().width()), (200, 160));
+    }
+    assert_eq!(get(format!("/files/{picture}?w=161")).await.status, 422);
+
+    let body = json!({ "translations": { "uk": { "name": "Чашка" } }, "media": [picture], "variants": [{ "sku": "CUP", "prices": { "UAH": { "amount": "99.90" } } }] });
+    let id = s.call(&me, "POST", "/products", body).await.json()["id"].as_str().unwrap().to_string();
+    let p = s.call(&me, "GET", &format!("/products/{id}"), Value::Null).await.json();
+    assert_eq!((&p["version"], &p["variants"][0]["prices"]["UAH"]["amount"]), (&json!(1), &json!("99.9")));
+    let save = async |version: i32, changes: Value| {
+        s.call(&me, "PATCH", &format!("/products/{id}"), json!({ "version": version, "changes": changes })).await
+    };
+    assert_eq!(save(1, json!({ "status": "active", "brand_id": null })).await.status, 204);
+    assert_eq!(save(1, json!({ "status": "draft" })).await.code(), "stale");
+    let r = save(2, json!({ "variants": [{ "id": p["variants"][0]["id"], "sku": "CUP", "prices": { "UAH": { "amount": "-1" } } }] })).await;
+    assert_eq!((r.status.as_u16(), r.json()["field"].as_str()), (422, Some("variants.0.prices.UAH.amount")));
+    let list = s.call(&me, "GET", "/products?q=cup&sort=name&limit=10", Value::Null).await.json();
+    assert_eq!((&list["total"], &list["items"][0]["media_id"]), (&json!(1), &json!(picture)));
+    assert_eq!(s.call(&me, "GET", "/products?colour=red", Value::Null).await.status, 400);
+    let size = json!({ "label": { "uk": "Розмір" }, "values": [{ "label": { "uk": "S" } }] });
+    let size = s.call(&me, "POST", "/options", size).await.json()["id"].as_str().unwrap().to_string();
+    let value = s.call(&me, "POST", &format!("/options/{size}/values"), json!({ "label": "M" })).await.json();
+    let again = s.call(&me, "POST", &format!("/options/{size}/values"), json!({ "label": "m" })).await.json();
+    assert_eq!((&value["label"]["uk"], &value["id"]), (&json!("M"), &again["id"]));
+    assert_eq!(s.call(&me, "GET", &format!("/product-ids?uses={size}"), Value::Null).await.json(), json!([]));
+    // Forms are written after the description, so it has to say what may be null.
+    let api = serde_json::to_value(rc_web::openapi()).unwrap();
+    let entry = &api["components"]["schemas"]["ProductChanges"]["properties"]["translations"]["additionalProperties"]["oneOf"];
+    assert_eq!((&entry[0]["type"], &entry[1]["$ref"]), (&json!("null"), &json!("#/components/schemas/ProductText")));
+    assert_eq!(s.call(&me, "GET", "/product-ids", Value::Null).await.json(), json!([id]));
+
+    let file = s.call(&me, "GET", "/product-export?semicolon=true", Value::Null).await;
+    assert!(file.headers[header::CONTENT_DISPOSITION].to_str().unwrap().ends_with(".csv\""));
+    let import = upload(&s, &me, "/imports", &[("file", &file.body)]).await.json()["id"].as_str().unwrap().to_string();
+    let seen = s.call(&me, "GET", &format!("/imports/{import}"), Value::Null).await.json();
+    assert_eq!((&seen["state"], &seen["total"], &seen["existing"], &seen["failed"]), (&json!("ready"), &json!(1), &json!(1), &json!(0)));
+    assert_eq!(s.call(&me, "GET", &format!("/imports/{import}/rows"), Value::Null).await.json()[0]["data"]["name:uk"], "Чашка");
+    assert_eq!(s.call(&me, "POST", &format!("/imports/{import}/start"), Value::Null).await.status, 204);
+    assert_eq!(s.call(&me, "POST", &format!("/imports/{import}/cancel"), Value::Null).await.status, 204);
 }

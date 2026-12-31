@@ -12,7 +12,7 @@ import { CommandPalette } from "./CommandPalette";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { LanguageSelect } from "./LanguageSelect";
 import css from "./Shell.module.css";
-import { personal, sections } from "./sections";
+import { type PageProps, personal, type SectionPage, sections } from "./sections";
 
 export function Shell({ onSignedOut }: { onSignedOut: () => void }) {
   const { t } = useI18n();
@@ -67,13 +67,13 @@ function CurrentPage({ path }: { path: string }) {
   const { t } = useI18n();
   const can = useCan();
   const known = [...sections.filter((s) => can(s.needs)).flatMap((s) => Object.entries(s.pages)), ...Object.entries(personal)];
-  for (const [pattern, Page] of known) {
+  for (const [pattern, page] of known) {
     const params = match(pattern, path);
     if (!params) continue;
     return (
       <ErrorBoundary fallback={<Broken />}>
         <Suspense fallback={<Loading />}>
-          <Page params={params} />
+          <Open page={page} params={params} />
         </Suspense>
       </ErrorBoundary>
     );
@@ -81,6 +81,16 @@ function CurrentPage({ path }: { path: string }) {
   const closed = sections.some((s) => Object.keys(s.pages).some((pattern) => match(pattern, path)));
   if (!closed) return <NotFound />;
   return <Message title={t.common.noAccessTitle} text={t.common.noAccessText} />;
+}
+
+/**
+ * A page that has been fetched already is drawn at once. Through `lazy` even such a page would begin with "Loading…",
+ * and React does not take that away sooner than in 300 ms.
+ */
+function Open({ page, params }: { page: SectionPage } & PageProps) {
+  // Chosen once: another component in the middle of the work would lose everything that has been typed.
+  const [Page] = useState(() => page.ready ?? page.Lazy);
+  return <Page params={params} />;
 }
 
 function Broken() {
@@ -118,16 +128,20 @@ function Side({ onSearch, onClose, onSignedOut }: { onSearch?: () => void; onClo
         </button>
       )}
       <nav className={css.nav} aria-label={t.shell.mainMenu}>
-        {(["shop", "team", "system"] as const).map((group) => {
+        {(["catalog", "shop", "team", "system"] as const).map((group) => {
           const mine = sections.filter((s) => s.group === group && allows(me, s.needs));
           if (!mine.length) return null;
           return (
             <div key={group}>
               <h2>{t.shell.groups[group]}</h2>
               <ul>
-                {mine.map(({ id, path: to, icon: Icon }) => (
+                {mine.map(({ id, path: to, icon: Icon, pages }) => (
                   <li key={id}>
-                    <Link to={to} aria-current={path === to ? "page" : path.startsWith(`${to}/`) ? "true" : undefined}>
+                    <Link
+                      to={to}
+                      onPointerEnter={() => void pages[to]?.prepare().catch(() => {})}
+                      aria-current={path === to ? "page" : path.startsWith(`${to}/`) ? "true" : undefined}
+                    >
                       <Icon size={18} aria-hidden="true" />
                       {t.shell.sections[id]}
                     </Link>

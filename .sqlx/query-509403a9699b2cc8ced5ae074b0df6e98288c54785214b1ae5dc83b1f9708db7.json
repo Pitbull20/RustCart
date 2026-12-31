@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into variant_media select $1, v, m from unnest($2::uuid[], $3::uuid[]) x(v, m)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "509403a9699b2cc8ced5ae074b0df6e98288c54785214b1ae5dc83b1f9708db7"
+}

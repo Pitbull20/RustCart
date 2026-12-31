@@ -54,6 +54,19 @@ impl AppError {
         }
     }
 
+    /// The cause is in what has been given, not in the shop: the next item may well succeed. Values that only the
+    /// database knows to be impossible count too, or one cell would stop a whole import.
+    pub(crate) fn is_about_data(&self) -> bool {
+        match self {
+            AppError::Invalid { .. } | AppError::Conflict { .. } | AppError::NotFound(_) | AppError::Denied(_) => true,
+            AppError::Internal(e) => e
+                .downcast_ref::<sqlx::Error>()
+                .and_then(|e| e.as_database_error()?.code())
+                .is_some_and(|c| c.starts_with("22") || c.starts_with("23")),
+            _ => false,
+        }
+    }
+
     /// Serialization failure or deadlock: the database asks to run the transaction again.
     pub(crate) fn is_retryable(&self) -> bool {
         matches!(self, AppError::Internal(e) if e.downcast_ref::<sqlx::Error>().is_some_and(retryable))

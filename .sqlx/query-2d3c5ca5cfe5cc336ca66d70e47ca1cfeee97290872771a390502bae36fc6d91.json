@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select currency as \"currency: String\", id from price_list where kind = 'base'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "currency: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "price_list",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "price_list",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "2d3c5ca5cfe5cc336ca66d70e47ca1cfeee97290872771a390502bae36fc6d91"
+}

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update category set path = $2::uuid[] || path[$3:], parent_id = case when id = $1 then $4 else parent_id end where path @> array[$1::uuid]",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "Int4",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "434a394ac3b2c1999909fbfd82d761c53859ea9ff6f7de4bc3e21993fd747790"
+}

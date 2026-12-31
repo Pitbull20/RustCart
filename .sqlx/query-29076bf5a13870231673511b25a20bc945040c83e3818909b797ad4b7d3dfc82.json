@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select default_locale as \"l!: String\" from store order by id limit 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "l!: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "default_locale"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "29076bf5a13870231673511b25a20bc945040c83e3818909b797ad4b7d3dfc82"
+}

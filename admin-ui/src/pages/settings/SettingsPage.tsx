@@ -7,9 +7,9 @@ import { type Messages, useI18n } from "../../i18n";
 import { ask } from "../../ui/Dialog";
 import { CheckField, TextField } from "../../ui/Field";
 import { Card, Form, Loaded, PageHeader } from "../../ui/Page";
+import { StaleNotice, useVersionedForm } from "../../ui/versioned";
 import { HistoryLink } from "../audit/HistoryLink";
 import { BackupSchedule } from "./BackupSchedule";
-import { StaleNotice, useVersionedForm } from "./versioned";
 
 export default function SettingsPage() {
   const { t } = useI18n();
@@ -67,6 +67,7 @@ function Security({ view }: { view: api.SettingsView }) {
   const save = put("core.security");
   const { form, stale } = useVersionedForm({
     view,
+    saved: s.saved,
     query: queryOf("core.security"),
     read: (v) => ({ mfa_required: v.effective.mfa_required !== false }),
     async save(edits, version) {
@@ -89,6 +90,7 @@ function Backup({ view }: { view: api.SettingsView }) {
   const save = put("core.backup");
   const { form, stale } = useVersionedForm({
     view,
+    saved: s.saved,
     query: queryOf("core.backup"),
     read: (v) => ({ schedule: String(v.effective.schedule ?? ""), keep: String(v.effective.keep ?? "") }),
     check: (v): Record<string, string> => (whole(v.keep, 1, 365) ? {} : { keep: s.range(1, 365) }),
@@ -114,6 +116,7 @@ function Audit({ view }: { view: api.SettingsView }) {
   const save = put("core.audit");
   const { form, stale } = useVersionedForm({
     view,
+    saved: s.saved,
     query: queryOf("core.audit"),
     read: (v) => ({ keep_days: String(v.effective.keep_days ?? "") }),
     check: (v): Record<string, string> => (whole(v.keep_days, 30, 3650) ? {} : { keep_days: s.range(30, 3650) }),

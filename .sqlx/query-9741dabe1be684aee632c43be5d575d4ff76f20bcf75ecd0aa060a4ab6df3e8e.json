@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select distinct r.item, r.product_id as \"id!\" from import_row r join product p on p.id = r.product_id\n         where r.run_id = $1 and r.item = any($2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "item",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "import_row",
+            "name": "item"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "import_row",
+            "name": "product_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "9741dabe1be684aee632c43be5d575d4ff76f20bcf75ecd0aa060a4ab6df3e8e"
+}

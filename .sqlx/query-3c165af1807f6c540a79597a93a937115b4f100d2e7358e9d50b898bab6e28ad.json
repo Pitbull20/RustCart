@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from store_currency where store_id = $1 and currency::text <> all($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3c165af1807f6c540a79597a93a937115b4f100d2e7358e9d50b898bab6e28ad"
+}

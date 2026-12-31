@@ -2,9 +2,11 @@
 //! to forget here.
 
 mod auth;
+mod catalog;
 mod keys;
 mod media;
 mod modules;
+mod products;
 mod staff;
 mod stores;
 mod system;
@@ -35,11 +37,13 @@ pub fn router() -> OpenApiRouter<Web> {
         .merge(staff::router())
         .merge(keys::router())
         .merge(stores::router())
+        .merge(catalog::router())
+        .merge(products::router())
         .merge(media::router())
         .merge(system::router())
         .merge(modules::router());
     // Files are larger than anything else.
-    let uploads = media::uploads().merge(modules::uploads()).layer(DefaultBodyLimit::max(70 << 20));
+    let uploads = media::uploads().merge(modules::uploads()).merge(products::uploads()).layer(DefaultBodyLimit::max(70 << 20));
     OpenApiRouter::with_openapi(Doc::openapi()).nest("/api/admin/v1", api.merge(uploads))
 }
 

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update category set version = version + 1 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "caca974c9ec520718c5e9c39ae1b013e2311a766376cb5d9fad89aa238674643"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update product set version = version + 1, updated_at = $2 where id = any($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e538c122b1cedf5dfc93abaa7306fa8dac186fa8b3eca828022c2471cf08b6f4"
+}

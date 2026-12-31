@@ -11,3 +11,7 @@ export function describe(e: unknown, t: Messages): string {
 export function named(texts: Record<string, string>, code: string): string {
   return texts[code] ?? code;
 }
+/** One of the names by language: in the wanted language or in any other. */
+export function nameIn(names: Record<string, string>, language: string): string {
+  return names[language] || Object.values(names).find(Boolean) || "";
+}

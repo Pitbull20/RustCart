@@ -12,7 +12,7 @@ mkdir -p "$out"
 if [ "$1" = --keep ]; then
   shift
 else
-  "$here/../../dev/d" bash dev/ui-server.sh reset | grep -o 'http://.*/admin/link#.*' > "$out/owner-link"
+  "$here/../../dev/d" env "RUSTCART_BIN=${RUSTCART_BIN:-/t/debug/rustcart}" bash dev/ui-server.sh reset | grep -o 'http://.*/admin/link#.*' > "$out/owner-link"
 fi
 # Every name in the zone .dev, and `dev` itself, is on the browsers' built-in list of HTTPS-only sites. Browsers have
 # a policy for exactly this case: local names of one word that happen to be on the list.

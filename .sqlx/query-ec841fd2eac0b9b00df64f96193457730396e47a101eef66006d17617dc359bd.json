@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into store_locale (store_id, locale, url_prefix, position)\n         select $1, l, case when l = $3::text then '' else lower(l) end, n from unnest($2::text[]) with ordinality x(l, n)\n         on conflict (store_id, locale) do update set position = excluded.position",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ec841fd2eac0b9b00df64f96193457730396e47a101eef66006d17617dc359bd"
+}

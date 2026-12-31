@@ -34,5 +34,6 @@ export function useAction<A extends unknown[], R>(
       setBusy(false);
     }
   };
-  return { busy, problem, start: (...args: A) => void start(...args) };
+  /** `run` is `start` for those who need to know when it is over. */
+  return { busy, problem, start: (...args: A) => void start(...args), run: start };
 }

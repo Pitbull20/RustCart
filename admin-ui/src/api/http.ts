@@ -15,6 +15,7 @@ export class ApiError extends Error {
     super(detail || code);
   }
 }
+export const isCode = (e: unknown, code: string) => e instanceof ApiError && e.code === code;
 /** The person has changed their mind. Not a failure, so nothing is shown. */
 export class Cancelled extends Error {}
 
@@ -45,14 +46,14 @@ export function onSessionLost(handler: () => void) {
 }
 
 interface Extra {
-  query?: Record<string, string | null | undefined>;
+  query?: Record<string, string | number | boolean | null | undefined>;
   body?: unknown;
   form?: object;
   signal?: AbortSignal;
 }
 
-function address(path: string, query: Extra["query"] = {}) {
-  const q = new URLSearchParams(Object.entries(query).filter((e): e is [string, string] => e[1] != null));
+export function address(path: string, query: Extra["query"] = {}) {
+  const q = new URLSearchParams(Object.entries(query).flatMap(([k, v]) => (v == null ? [] : [[k, String(v)]])));
   return `/api/admin/v1${path}${q.size ? `?${q}` : ""}`;
 }
 

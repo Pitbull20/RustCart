@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select locale as \"l!: String\" from store_locale group by locale order by locale <> $1, min(position), locale",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "l!: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store_locale",
+            "name": "locale"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "1b08142abb01ed766e186ced7241f15c12936c4383062484f993430e3f0df272"
+}

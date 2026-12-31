@@ -16,3 +16,7 @@ test("reads every way the server describes a change", () => {
   ]);
   expect(readDiff({})).toEqual([]);
 });
+test("what was empty and stays empty is not a change", () => {
+  const diff = { summary: { from: null, to: "" }, media: { from: null, to: [] }, name: { from: null, to: "Чай" } };
+  expect(readDiff(diff)).toEqual([{ field: "name", kind: "changed", from: null, to: "Чай" }]);
+});

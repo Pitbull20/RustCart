@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into price_list (id, code, name, kind, currency) values ($1, 'base-' || lower($2::text), 'Base ' || $2::text, 'base', $2::text)\n         on conflict do nothing",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "022ce6bce4219bca51622583d3e0ea80319b96761ed55f09ca38511abd18d066"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from product_attribute where product_id = $1 and attribute_id = any($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a8bd8ae22653c3495c0d9bb1c9fee9299ee4e358e4d7c1b0b410bd3cdbb43bc2"
+}

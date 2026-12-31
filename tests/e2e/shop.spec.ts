@@ -7,7 +7,8 @@ let context: BrowserContext;
 let page: Page;
 let errors: string[];
 let secret = "";
-const toast = (text: string) => page.locator("[aria-live=polite]").getByText(text);
+/** The same note may still be there from the previous test. */
+const toast = (text: string) => page.locator("[aria-live=polite]").getByText(text).last();
 
 test.beforeAll(async ({ browser }) => {
   context = await browser.newContext();

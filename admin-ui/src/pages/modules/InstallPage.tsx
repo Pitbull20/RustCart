@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import * as api from "../../api/client.gen";
 import { localized, useI18n } from "../../i18n";
 import { useAction } from "../../lib/action";
@@ -8,10 +8,10 @@ import { navigate } from "../../lib/router";
 import { Tag } from "../../ui/Bits";
 import { Button } from "../../ui/Button";
 import { Callout, Problem } from "../../ui/Callout";
+import { DropZone } from "../../ui/DropZone";
 import { CheckField } from "../../ui/Field";
 import { Card, Form, PageHeader } from "../../ui/Page";
 import { toast } from "../../ui/Toasts";
-import css from "./InstallPage.module.css";
 import type { Manifest } from "./manifest";
 import { problemText } from "./manifest";
 import { PermissionList } from "./PermissionList";
@@ -38,8 +38,6 @@ export default function InstallPage() {
 
 function Choose({ onChecked }: { onChecked: (c: Checked) => void }) {
   const { t } = useI18n();
-  const input = useRef<HTMLInputElement>(null);
-  const [over, setOver] = useState(false);
   const inspect = useAction(
     async (file: File | undefined) => file && { file, about: await api.inspectModule({ body: { file } }) },
     (checked) => checked && onChecked(checked),
@@ -47,38 +45,16 @@ function Choose({ onChecked }: { onChecked: (c: Checked) => void }) {
   );
   return (
     <div className="stack">
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: dragging is an extra for the mouse, the button below does the same */}
-      <div
-        className={`${css.drop} ${over ? css.over : ""}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
-        }}
-        onDrop={(e) => {
-          e.preventDefault();
-          setOver(false);
-          inspect.start(e.dataTransfer.files[0]);
-        }}
-      >
-        <span>{inspect.busy ? t.modules.file.checking : t.modules.file.drop}</span>
-        <Button look="main" busy={inspect.busy} onClick={() => input.current?.click()}>
-          {t.modules.file.pick}
-        </Button>
-        <input
-          ref={input}
-          type="file"
-          accept=".rcm"
-          aria-label={t.modules.file.label}
-          hidden
-          onChange={(e) => {
-            inspect.start(e.target.files?.[0]);
-            e.target.value = "";
-          }}
-        />
-      </div>
+      <DropZone label={t.modules.file.label} accept=".rcm" onFiles={([file]) => inspect.start(file)}>
+        {(pick) => (
+          <div className="row">
+            <span>{inspect.busy ? t.modules.file.checking : t.modules.file.drop}</span>
+            <Button look="main" busy={inspect.busy} onClick={pick}>
+              {t.modules.file.pick}
+            </Button>
+          </div>
+        )}
+      </DropZone>
       <Problem error={inspect.problem} />
     </div>
   );

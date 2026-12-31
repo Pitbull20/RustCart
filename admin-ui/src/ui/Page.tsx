@@ -8,6 +8,7 @@ import { Link } from "../lib/router";
 import { Button, LinkButton } from "./Button";
 import { Problem } from "./Callout";
 import css from "./Page.module.css";
+import { useReadOnly } from "./readOnly";
 
 let first = true;
 
@@ -129,6 +130,16 @@ export function Loaded<T>({ query, children }: { query: UseQueryResult<T>; child
   return <Loading />;
 }
 
+/** What matters most goes to the left, and what is set once to the right. On a phone the right side goes below. */
+export function Columns({ children, side }: { children: ReactNode; side: ReactNode }) {
+  return (
+    <div className={css.columns}>
+      <div className="stack">{children}</div>
+      <div className="stack">{side}</div>
+    </div>
+  );
+}
+
 interface FormProps {
   form: FormState;
   /** The label of the button that saves. */
@@ -137,21 +148,32 @@ interface FormProps {
   /** There is something to save even without edits: an invitation, a request for a new key. */
   always?: boolean;
   extra?: ReactNode;
+  /** What can be done about an error that belongs to no field. */
+  help?: (error: ApiError) => ReactNode;
+  /** The form is a whole page of cards, not the contents of one: the button is always in sight. */
+  page?: boolean;
   children: ReactNode;
 }
-export function Form({ form, action, look, always, extra, children }: FormProps) {
+export function Form({ form, action, look, always, extra, help, page, children }: FormProps) {
+  const readOnly = useReadOnly();
   return (
     <form ref={form.element} onSubmit={form.onSubmit} noValidate>
       <div className="stack">
         {children}
-        {form.problem != null && <Problem error={form.problem} messages={form.messages} />}
+        {form.problem != null && (
+          <Problem error={form.problem} messages={form.messages}>
+            {form.problem instanceof ApiError && help?.(form.problem)}
+          </Problem>
+        )}
       </div>
-      <div className={css.actions} data-stuck={form.dirty && !always}>
-        <Button type="submit" look={look ?? "main"} busy={form.busy} idle={!always && !form.dirty}>
-          {action}
-        </Button>
-        {extra}
-      </div>
+      {!readOnly && (
+        <div className={page ? css.bar : css.actions} data-bar={page} data-stuck={form.dirty && !always}>
+          <Button type="submit" look={look ?? "main"} busy={form.busy} idle={!always && !form.dirty}>
+            {action}
+          </Button>
+          {extra}
+        </div>
+      )}
     </form>
   );
 }

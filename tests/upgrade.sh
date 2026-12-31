@@ -20,7 +20,7 @@ cat > "$work/restart" <<S
 nohup $work/rustcart serve >> $work/log 2>&1 & echo \$! > $work/pid
 S
 chmod +x "$work/restart"
-finish() { kill "$(cat "$work/pid")" 2>/dev/null || true; sleep 0.5; psql -d rustcart -Xqc "drop database if exists $db with (force)"; rm -rf "$work"; }
+finish() { kill "$(cat "$work/pid")" 2>/dev/null || true; sleep 0.5; psql -d rustcart -Xqc "drop database if exists $db" || true; rm -rf "$work"; }
 trap finish EXIT
 wait_ready() { for _ in $(seq 100); do curl -fs "$url/health/ready" > /dev/null && return; sleep 0.2; done; cat "$work/log"; echo "the server does not start"; exit 1; }
 version() { "$work/rustcart" --version | cut -d' ' -f2; }

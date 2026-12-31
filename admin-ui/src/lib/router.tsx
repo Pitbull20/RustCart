@@ -21,18 +21,31 @@ export function setAskToLeave(ask: typeof askToLeave) {
   askToLeave = ask;
 }
 
+interface How {
+  replace?: boolean;
+  force?: boolean;
+  /** Do not scroll to the top: only a part of the page is going to change. */
+  stay?: boolean;
+  /** Something to keep with the address that is of no use to anybody whom it is sent to. */
+  state?: object;
+}
 /**
  * Resolves to `false` if the person has decided to stay because of unsaved changes. With `force` nobody is asked:
  * for when they have just agreed to it, or there is nothing to save any more.
  */
-export async function navigate(to: string, { replace = false, force = false } = {}): Promise<boolean> {
+export async function navigate(
+  to: string,
+  { replace = false, force = false, stay = false, state = {} }: How = {},
+): Promise<boolean> {
   if (!force && hasUnsaved() && !(await askToLeave())) return false;
   if (!replace) index += 1;
-  history[replace ? "replaceState" : "pushState"]({ index }, "", BASE + to);
+  history[replace ? "replaceState" : "pushState"]({ ...state, index }, "", BASE + to);
   emit();
-  window.scrollTo(0, 0);
+  if (!stay) window.scrollTo(0, 0);
   return true;
 }
+/** What `navigate` has kept with the present address. It survives a reload and going back, unlike a variable. */
+export const kept = <T extends object>(): Partial<T> => history.state ?? {};
 
 window.addEventListener("popstate", async (e: PopStateEvent) => {
   const target: number | undefined = e.state?.index;

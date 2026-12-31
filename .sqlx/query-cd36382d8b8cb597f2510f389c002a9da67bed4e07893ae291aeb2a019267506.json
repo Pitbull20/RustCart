@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select store_id from category_store where category_id = $1 order by 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "store_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "category_store",
+            "name": "store_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "cd36382d8b8cb597f2510f389c002a9da67bed4e07893ae291aeb2a019267506"
+}

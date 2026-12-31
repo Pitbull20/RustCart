@@ -6,19 +6,24 @@ use axum::body::Body;
 use axum::extract::State;
 use axum::http::{HeaderValue, header};
 use axum::response::Response;
-use rc_app::{AppError, media};
+use rc_app::{AppError, media, thumbnail};
 use serde::Deserialize;
 use uuid::Uuid;
 
 #[derive(Deserialize)]
 pub struct Signed {
+    /// Width of a small copy.
+    w: Option<u32>,
     until: Option<i64>,
     sig: Option<String>,
 }
 
 pub async fn serve(State(web): State<Web>, Path(id): Path<Uuid>, Query(q): Query<Signed>) -> Result<Response, Problem> {
     let signature = q.until.zip(q.sig.as_deref());
-    let f = media::locate(&web.app, id, signature).await?;
+    let mut f = media::locate(&web.app, id, signature).await?;
+    if let Some(w) = q.w {
+        f = thumbnail::get(&web.app, f, w).await?;
+    }
     let (size, stream) = web.app.files.stream(&f.key).await.map_err(AppError::from)?;
     let mut r = Response::new(Body::from_stream(stream));
     let h = r.headers_mut();

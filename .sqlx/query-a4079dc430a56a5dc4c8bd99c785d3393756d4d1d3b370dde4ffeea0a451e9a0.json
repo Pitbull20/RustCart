@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from product_media where product_id = $1 and media_id <> all($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a4079dc430a56a5dc4c8bd99c785d3393756d4d1d3b370dde4ffeea0a451e9a0"
+}

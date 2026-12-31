@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update category set media_id = $2 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a3cbe4a289e2231794fb839e1a27d3d5b42a60585f331ebc35eab9a9c3e2b3a7"
+}

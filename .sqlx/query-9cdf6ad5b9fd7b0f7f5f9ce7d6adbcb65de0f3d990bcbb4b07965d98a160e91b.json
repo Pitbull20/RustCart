@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select p.currency as \"code!: String\", c.exponent, p.prices_include_tax from price_list p join currency c on c.code = p.currency\n                 where p.kind = 'base' order by p.currency <> (select default_currency from store order by id limit 1), p.currency",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "code!: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "price_list",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "exponent",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "currency",
+            "name": "exponent"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "prices_include_tax",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "price_list",
+            "name": "prices_include_tax"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "9cdf6ad5b9fd7b0f7f5f9ce7d6adbcb65de0f3d990bcbb4b07965d98a160e91b"
+}

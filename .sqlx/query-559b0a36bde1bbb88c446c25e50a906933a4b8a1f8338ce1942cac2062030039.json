@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select c.id, c.parent_id,\n                    (select name from category_translation t where t.category_id = c.id order by t.locale <> $1::text, t.locale limit 1) as \"name!\"\n             from category c order by cardinality(c.path), c.position, c.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "category",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "parent_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "category",
+            "name": "parent_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "559b0a36bde1bbb88c446c25e50a906933a4b8a1f8338ce1942cac2062030039"
+}

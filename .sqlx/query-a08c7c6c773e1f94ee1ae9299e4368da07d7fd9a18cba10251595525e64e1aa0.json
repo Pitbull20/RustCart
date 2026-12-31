@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into variant (product_id, id, sku, option_signature, status, weight_g, length_mm, width_mm, height_mm, position)\n         select $1, i, s, o, t, w::numeric, l::numeric, d::numeric, h::numeric, n - 1\n         from unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[]) with ordinality x(i, s, o, t, w, l, d, h, n)\n         on conflict (id) do update set sku = excluded.sku, option_signature = excluded.option_signature, status = excluded.status,\n            weight_g = excluded.weight_g, length_mm = excluded.length_mm, width_mm = excluded.width_mm, height_mm = excluded.height_mm,\n            position = excluded.position",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a08c7c6c773e1f94ee1ae9299e4368da07d7fd9a18cba10251595525e64e1aa0"
+}

@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select default_currency as \"c!: String\" from store order by id limit 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "c!: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "default_currency"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "6e8e9e7c20170f82faab2dc9d428243c2a8b15aaa2805655e3f6e95ea3bce000"
+}

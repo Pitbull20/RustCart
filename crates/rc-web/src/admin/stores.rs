@@ -45,10 +45,23 @@ struct PatchStore {
     status: Option<String>,
     timezone: Option<String>,
     domains: Option<Vec<String>>,
+    /// The whole list; the default language has to stay.
+    locales: Option<Vec<String>>,
+    /// The whole list; the default currency has to stay.
+    currencies: Option<Vec<String>>,
 }
 #[utoipa::path(patch, path = "/stores/{id}", request_body = PatchStore, params(("id" = Uuid, Path)), responses((status = 204), (status = 422, body = Problem)))]
 async fn update_store(State(web): State<Web>, Me(who): Me, Path(id): Path<Uuid>, Json(b): Json<PatchStore>) -> Done {
-    web.app.execute(&who, &store::UpdateStore { id, name: b.name, status: b.status, timezone: b.timezone, domains: b.domains }).await?;
+    let c = store::UpdateStore {
+        id,
+        name: b.name,
+        status: b.status,
+        timezone: b.timezone,
+        domains: b.domains,
+        locales: b.locales,
+        currencies: b.currencies,
+    };
+    web.app.execute(&who, &c).await?;
     DONE
 }
 

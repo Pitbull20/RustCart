@@ -130,6 +130,8 @@ The same file can be uploaded in the admin UI, which first shows the owner what 
 
 The full list, including payments, taxes and prices, is in [`wit/capabilities.wit`](../wit/capabilities.wit). The shop does not call the rest yet. Shipping is called from stage E3, when checkout appears; until then only `rustcart` itself and tests call it.
 
+Events of the core so far: `store.created`, `store.updated`, `setting.changed`, `module.installed`, `module.updated`, and `created`, `updated`, `deleted` for `product`, `category`, `brand`, `option` and `attribute`, for example `product.updated`. The payload of an update has `fields`: which parts have changed. An import of a hundred thousand products sends as many events.
+
 ## Permissions
 
 ```toml

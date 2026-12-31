@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update import_run set failed = failed + $2 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "69a4acdaa8194370a3b9bd851201a15b65b08df3e5a82f24dbebde853eaf1a69"
+}

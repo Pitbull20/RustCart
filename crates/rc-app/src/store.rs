@@ -21,6 +21,10 @@ pub struct StoreView {
     pub timezone: String,
     /// The first one is primary.
     pub domains: Vec<String>,
+    /// Languages of the store, the default one goes first.
+    pub locales: Vec<String>,
+    /// Currencies of the store, the default one goes first.
+    pub currencies: Vec<String>,
 }
 
 /// Only stores the reader has access to.
@@ -36,7 +40,9 @@ impl Query for ListStores {
         Ok(sqlx::query_as!(
             StoreView,
             "select id, code, name, status, default_locale as \"default_locale: String\", default_currency as \"default_currency: String\", timezone,
-                    array(select host from store_domain d where d.store_id = s.id order by is_primary desc, host) as \"domains!\"
+                    array(select host from store_domain d where d.store_id = s.id order by is_primary desc, host) as \"domains!\",
+                    array(select locale from store_locale l where l.store_id = s.id order by locale <> s.default_locale, position, locale) as \"locales!: Vec<String>\",
+                    array(select currency from store_currency c where c.store_id = s.id order by currency <> s.default_currency, currency) as \"currencies!: Vec<String>\"
              from store s where $1::uuid[] is null or id = any($1) order by code",
             visible.as_deref()
         )
@@ -104,6 +110,7 @@ impl Command for CreateStore {
             .bind(&self.currency)
             .execute(&mut *ctx.db)
             .await?;
+        crate::catalog::price::ensure_list(&mut *ctx.db, &self.currency).await?;
         // Every shop has a house vendor, a marketplace just has more of them.
         sqlx::query!(
             "insert into vendor (id, code, name, is_house, status) values ($1, 'house', $2, true, 'active') on conflict do nothing",
@@ -127,6 +134,10 @@ pub struct UpdateStore {
     pub timezone: Option<String>,
     /// Replaces the whole list; the first one becomes primary.
     pub domains: Option<Vec<String>>,
+    /// Replaces the whole list; the default one cannot be removed.
+    pub locales: Option<Vec<String>>,
+    /// Replaces the whole list; the default one cannot be removed.
+    pub currencies: Option<Vec<String>>,
 }
 impl Command for UpdateStore {
     type Output = ();
@@ -136,7 +147,7 @@ impl Command for UpdateStore {
         Scope::Store(self.id)
     }
     async fn run(&self, ctx: &mut Ctx<'_>) -> Result<()> {
-        let old = sqlx::query!("select name, status, timezone from store where id = $1 for update", self.id)
+        let old = sqlx::query!("select name, status, timezone, default_locale as \"locale: String\", default_currency as \"currency: String\" from store where id = $1 for update", self.id)
             .fetch_optional(&mut *ctx.db)
             .await?
             .ok_or(AppError::NotFound("store"))?;
@@ -184,6 +195,14 @@ impl Command for UpdateStore {
             }
             diff.insert("domains".into(), json!(domains));
         }
+        if let Some(all) = &self.locales {
+            set_locales(ctx, self.id, &old.locale, all).await?;
+            diff.insert("locales".into(), json!(all));
+        }
+        if let Some(all) = &self.currencies {
+            set_currencies(ctx, self.id, &old.currency, all).await?;
+            diff.insert("currencies".into(), json!(all));
+        }
         if diff.is_empty() {
             return Ok(());
         }
@@ -197,4 +216,46 @@ impl Command for UpdateStore {
         })
         .await
     }
+}
+
+/// Translations into a removed language stay where they are: it may come back.
+async fn set_locales(ctx: &mut Ctx<'_>, id: Uuid, default: &str, all: &[String]) -> Result<()> {
+    if !all.iter().any(|l| l == default) {
+        return Err(AppError::invalid("default_is_needed", "locales", format!("{default} is the default language of the store")));
+    }
+    crate::catalog::no_repeats("locales", &all.iter().map(String::as_str).collect::<Vec<_>>())?;
+    if let Some(bad) = all.iter().find(|l| l.parse::<Locale>().is_err()) {
+        return Err(AppError::invalid("bad_locale", "locales", format!("{bad}: for example uk or pt-BR")));
+    }
+    sqlx::query!("delete from store_locale where store_id = $1 and locale::text <> all($2)", id, all).execute(&mut *ctx.db).await?;
+    // The default language lives at the root, others under a prefix: /en/…
+    sqlx::query!(
+        "insert into store_locale (store_id, locale, url_prefix, position)
+         select $1, l, case when l = $3::text then '' else lower(l) end, n from unnest($2::text[]) with ordinality x(l, n)
+         on conflict (store_id, locale) do update set position = excluded.position",
+        id,
+        all,
+        default
+    )
+    .execute(&mut *ctx.db)
+    .await?;
+    Ok(())
+}
+async fn set_currencies(ctx: &mut Ctx<'_>, id: Uuid, default: &str, all: &[String]) -> Result<()> {
+    if !all.iter().any(|c| c == default) {
+        return Err(AppError::invalid("default_is_needed", "currencies", format!("{default} is the default currency of the store")));
+    }
+    crate::catalog::no_repeats("currencies", &all.iter().map(String::as_str).collect::<Vec<_>>())?;
+    let known = sqlx::query!("update currency set enabled = true where code::text = any($1)", all).execute(&mut *ctx.db).await?;
+    if known.rows_affected() != all.len() as u64 {
+        return Err(AppError::invalid("bad_currency", "currencies", "for example UAH"));
+    }
+    sqlx::query!("delete from store_currency where store_id = $1 and currency::text <> all($2)", id, all).execute(&mut *ctx.db).await?;
+    for c in all {
+        sqlx::query!("insert into store_currency (store_id, currency) values ($1, $2) on conflict do nothing", id, c as _)
+            .execute(&mut *ctx.db)
+            .await?;
+        crate::catalog::price::ensure_list(&mut *ctx.db, c).await?;
+    }
+    Ok(())
 }

@@ -1,7 +1,7 @@
 import { type Page, test } from "@playwright/test";
 import { module, OUT, repack, SESSION, settled } from "./helpers";
 
-// Pictures of every screen of the shop that `shop.spec.ts` has left behind, to be looked at by a person:
+// Pictures of every screen of the shop that the other two have left behind, to be looked at by a person:
 //   tests/e2e/run.sh --keep --project=screens
 /** The first answer to saving a person is made up; what the page does next is real. */
 async function refusedOnce(p: Page, code: string) {
@@ -75,6 +75,119 @@ const open: Record<string, (page: Page) => Promise<unknown>> = {
   module: (p) => p.goto("/admin/modules/acme.flat-rate"),
   "module-settings": (p) => p.goto("/admin/modules/acme.flat-rate/settings"),
   "module-log": (p) => p.goto("/admin/modules/acme.flat-rate/log"),
+  products: (p) => p.goto("/admin/products"),
+  "products-filters": async (p) => {
+    await p.goto("/admin/products?q=чай&category=none");
+    await settled(p);
+    const button = p.getByRole("button", { name: /^Фільтри/ });
+    if (await button.isVisible()) await button.click();
+  },
+  "products-selected": async (p) => {
+    await p.goto("/admin/products");
+    for (const name of ["Чай чорний цейлонський", "Футболка бавовняна"])
+      await p.getByRole("checkbox", { name: `Вибрати ${name}` }).check();
+  },
+  "products-prices": async (p) => {
+    await open["products-selected"]?.(p);
+    await p.getByRole("button", { name: "Змінити…" }).click();
+    await p.getByLabel("Що зробити").selectOption("change_prices");
+    await p.getByLabel("На скільки відсотків").fill("15");
+    await p.getByText("Наприклад").waitFor();
+  },
+  "products-export": async (p) => {
+    await p.goto("/admin/products");
+    await p.getByRole("button", { name: "Експорт" }).click();
+  },
+  "products-delete": async (p) => {
+    await open["products-selected"]?.(p);
+    await p.getByRole("button", { name: "Видалити" }).click();
+  },
+  "product-new": (p) => p.goto("/admin/products/new"),
+  "product-simple": async (p) => {
+    await p.goto("/admin/products");
+    await p.getByRole("link", { name: /^Чай/ }).first().click();
+  },
+  product: async (p) => {
+    await p.goto("/admin/products");
+    await p.getByRole("link", { name: "Футболка бавовняна" }).click();
+    await p.getByRole("textbox", { name: "Повний опис" }).waitFor();
+  },
+  "product-variant": async (p) => {
+    await open.product?.(p);
+    await p.getByRole("button", { name: "M / Чорний: усе про варіант" }).click();
+  },
+  "product-variants": async (p) => {
+    await open.product?.(p);
+    await p.getByRole("button", { name: "Змінити набір" }).click();
+  },
+  "product-categories": async (p) => {
+    await open.product?.(p);
+    await p.getByRole("button", { name: "Вибрати категорії…" }).click();
+    await p.getByRole("tree").waitFor();
+  },
+  "product-library": async (p) => {
+    await open.product?.(p);
+    await p.getByRole("button", { name: "З медіатеки" }).click();
+    await p.getByRole("list", { name: "Усі зображення" }).waitFor();
+  },
+  "product-mistakes": async (p) => {
+    await open.product?.(p);
+    await p.getByLabel("Ціна: S / Білий", { exact: true }).fill("дорого");
+    await p.getByRole("button", { name: "Вид і кількість" }).click();
+    await p.getByLabel("Найбільша кількість").fill("0");
+    await p.getByRole("button", { name: "Зберегти", exact: true }).click();
+  },
+  "product-history": async (p) => {
+    await open.product?.(p);
+    await p.getByRole("link", { name: "Історія" }).click();
+    await p.getByText("Подробиці").first().click();
+  },
+  import: (p) => p.goto("/admin/products/import"),
+  "import-done": async (p) => {
+    await p.goto("/admin/products/import");
+    await p.getByRole("link", { name: "товари.csv" }).first().click();
+  },
+  "import-ready": async (p) => {
+    await p.goto("/admin/products/import");
+    const file = "Артикул;Назва;Ціна;Нотатки\nTEE-S-B;;499;\nNEW-1;Шапка;дорого;x\nNEW-2;Шарф;350;x\n";
+    await p.getByLabel("Файл із товарами").setInputFiles({ name: "зима.csv", mimeType: "text/csv", buffer: Buffer.from(file) });
+    await p.getByRole("heading", { name: "Що буде" }).waitFor();
+  },
+  /** Shops seldom break in the middle of an import, so the state is made up. */
+  "import-stuck": async (p) => {
+    await p.route(/\/imports\/[\w-]+$/, async (r) => {
+      const response = await r.fetch();
+      await r.fulfill({ response, json: { ...(await response.json()), state: "stuck", processed: 3 } });
+    });
+    await open["import-done"]?.(p);
+    await p.getByRole("alert").waitFor();
+    await p.unrouteAll({ behavior: "wait" });
+  },
+  categories: async (p) => {
+    await p.goto("/admin/categories");
+    await p.getByRole("button", { name: "Розгорнути все" }).click();
+  },
+  category: async (p) => {
+    await p.goto("/admin/categories");
+    await p.getByRole("tree").getByRole("link", { name: "Напої" }).click();
+  },
+  "category-new": (p) => p.goto("/admin/categories/new"),
+  brands: (p) => p.goto("/admin/brands"),
+  brand: async (p) => {
+    await p.goto("/admin/brands");
+    await p.getByRole("button", { name: "Полотно" }).click();
+  },
+  options: (p) => p.goto("/admin/options"),
+  option: async (p) => {
+    await p.goto("/admin/options");
+    await p.getByRole("main").getByRole("link", { name: "Колір" }).click();
+  },
+  attributes: (p) => p.goto("/admin/attributes"),
+  attribute: async (p) => {
+    await p.goto("/admin/attributes");
+    await p.getByRole("main").getByRole("link", { name: "Матеріал" }).click();
+  },
+  "attribute-new": (p) => p.goto("/admin/attributes/new"),
   settings: (p) => p.goto("/admin/settings"),
   health: (p) => p.goto("/admin/health"),
   audit: (p) => p.goto("/admin/audit"),
@@ -96,16 +209,27 @@ const open: Record<string, (page: Page) => Promise<unknown>> = {
   link: (p) => p.goto("/admin/link#a-link-that-was-used"),
 };
 
+/** Long lists are drawn only near the visible part, so in a picture of a whole page they would have holes. */
+const drawEverything = (p: Page) =>
+  p.evaluate(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync("* { content-visibility: visible !important }");
+    document.adoptedStyleSheets.push(sheet);
+  });
+
 test.use({ storageState: SESSION });
 for (const colorScheme of ["light", "dark"] as const) {
   for (const width of [1280, 360]) {
     test(`${colorScheme}, ${width}`, async ({ page }) => {
-      test.setTimeout(180_000);
+      test.setTimeout(300_000);
       await page.emulateMedia({ colorScheme });
       await page.setViewportSize({ width, height: 800 });
       for (const [name, go] of Object.entries(open)) {
         await go(page);
         await settled(page);
+        // What is below comes only when it is about to be seen.
+        await page.waitForLoadState("networkidle");
+        await drawEverything(page);
         await page.screenshot({ path: `${OUT}/screens/${name}-${width}-${colorScheme}.png`, fullPage: true });
       }
     });

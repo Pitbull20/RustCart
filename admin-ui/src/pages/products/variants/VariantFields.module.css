@@ -1,0 +1,12 @@
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+.sizes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  align-items: start;
+  gap: 1rem;
+}

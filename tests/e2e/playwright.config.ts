@@ -1,3 +1,4 @@
+import { tmpdir } from "node:os";
 import { defineConfig, devices } from "@playwright/test";
 
 /**
@@ -24,9 +25,14 @@ export default defineConfig({
     locale: "uk-UA",
     timezoneId: "Europe/Kyiv",
     trace: "retain-on-failure",
+    // Next to the traces by default. When that is a folder of another system seen through Docker, the browser cannot
+    // finish writing there and calls the download "canceled".
+    launchOptions: { downloadsPath: `${tmpdir()}/downloads` },
   },
   projects: [
-    { name: "shop", testMatch: "shop.spec.ts" },
+    // `--project=shop` runs both, in this order: the catalogue needs the owner and the stores from the first part.
+    { name: "foundation", testMatch: "shop.spec.ts" },
+    { name: "shop", testMatch: "catalog.spec.ts", dependencies: ["foundation"] },
     // Pictures of every screen for looking at them with one's own eyes. Run after `shop`, on the same server.
     { name: "screens", testMatch: "screens.spec.ts" },
   ],

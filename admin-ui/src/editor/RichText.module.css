@@ -1,0 +1,15 @@
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3125rem;
+}
+.label {
+  font-weight: 580;
+}
+/* The height of an empty editor, so that nothing jumps when it comes. */
+.waiting {
+  height: 13.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--sunken);
+}

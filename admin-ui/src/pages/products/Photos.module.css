@@ -1,0 +1,46 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: 0.75rem;
+}
+.photo {
+  position: relative;
+  border-radius: var(--radius);
+}
+.photo[data-dragged] {
+  outline: 2px solid var(--rust);
+  opacity: 0.75;
+}
+.tools {
+  position: absolute;
+  inset: 0.25rem 0.25rem auto;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.tools button {
+  width: 1.75rem;
+  min-height: 1.75rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 1px 4px rgb(8 14 20 / 0.3);
+  color: var(--text);
+  pointer-events: auto;
+}
+.tools button:hover {
+  background: var(--sunken);
+}
+.tools button:only-child {
+  margin-left: auto;
+}
+.cover {
+  position: absolute;
+  bottom: 0.25rem;
+  left: 0.25rem;
+  padding: 0 0.375rem;
+  border-radius: 3px;
+  background: var(--plate);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 550;
+}

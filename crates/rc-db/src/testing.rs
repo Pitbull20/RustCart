@@ -48,7 +48,7 @@ impl TestDb {
         if !ready {
             Self::sweep(&mut admin).await;
             let draft = format!("{template}_draft");
-            run(&mut admin, format!("drop database if exists {draft} with (force)")).await;
+            crate::drop_database(&mut admin, &draft).await.expect("old draft");
             run(&mut admin, format!("create database {draft}")).await;
             migrate(&server.clone().database(&draft)).await.expect("template migrations");
             run(&mut admin, format!("alter database {draft} rename to {template}")).await;
@@ -71,7 +71,7 @@ impl TestDb {
         let hour_ago = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("clock").as_secs() - 3600;
         let age = |db: &String| db[2..].parse::<uuid::Uuid>().ok().and_then(|u| u.get_timestamp()).map_or(0, |t| t.to_unix().0);
         for db in all.into_iter().filter(|d| age(d) < hour_ago) {
-            run(admin, format!("drop database if exists {db} with (force)")).await;
+            crate::drop_database(admin, &db).await.expect("old database");
         }
     }
 }
@@ -88,7 +88,7 @@ impl Drop for TestDb {
             let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() else { return };
             rt.block_on(async {
                 if let Ok(mut c) = PgConnection::connect_with(&server).await {
-                    let _ = sqlx::raw_sql(AssertSqlSafe(format!("drop database if exists {name} with (force)"))).execute(&mut c).await;
+                    let _ = crate::drop_database(&mut c, &name).await;
                 }
             });
         })

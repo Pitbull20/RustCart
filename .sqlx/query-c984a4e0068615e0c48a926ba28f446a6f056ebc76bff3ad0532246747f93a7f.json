@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select path from category where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "path",
+        "type_info": "UuidArray",
+        "origin": {
+          "Table": {
+            "table": "category",
+            "name": "path"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c984a4e0068615e0c48a926ba28f446a6f056ebc76bff3ad0532246747f93a7f"
+}

@@ -84,6 +84,7 @@ pub struct Ctx<'a> {
     pub now: Time,
     pub keys: &'a Keyring,
     audited: bool,
+    woken: bool,
 }
 
 /// A fact about one entity. Subscribers get the facts of the same entity in order.
@@ -118,6 +119,12 @@ impl Ctx<'_> {
         Ok(())
     }
 
+    /// The command has found that everything is already as asked. Saving a form without changes is not news.
+    pub fn nothing_changed(&mut self) -> Result<()> {
+        self.audited = true;
+        Ok(())
+    }
+
     /// Writes the event in this very transaction: there is no change without its event and vice versa.
     pub async fn emit(&mut self, event: Event) -> Result<()> {
         // The row lock queues up transactions of the same entity, so numbers are committed in order.
@@ -142,7 +149,12 @@ impl Ctx<'_> {
         )
         .execute(&mut *self.db)
         .await?;
-        queue::wake(&mut *self.db).await
+        // Workers are woken by the commit, so once is enough for any number of events.
+        if !self.woken {
+            self.woken = true;
+            queue::wake(&mut *self.db).await?;
+        }
+        Ok(())
     }
 
     pub async fn enqueue(&mut self, job: NewJob) -> Result<Option<Uuid>> {
@@ -209,7 +221,7 @@ impl App {
         if let Some(l) = lease {
             l.complete(&mut tx).await?;
         }
-        let mut ctx = Ctx { db: &mut tx, who, now: self.now(), keys: &self.keys, audited: false };
+        let mut ctx = Ctx { db: &mut tx, who, now: self.now(), keys: &self.keys, audited: false, woken: false };
         let out = command.run(&mut ctx).await?;
         if C::AUDIT && !ctx.audited {
             ctx.audit(C::NAME, None, None).await?;

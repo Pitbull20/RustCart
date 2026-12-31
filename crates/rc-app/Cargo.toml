@@ -13,14 +13,19 @@ testing = ["rc-db/testing"]
 rc-db.workspace = true
 rc-infra.workspace = true
 rc-kernel.workspace = true
+ammonia = "4.2"
 base64 = "0.22"
 bytes.workspace = true
 jiff.workspace = true
+csv = "1.4"
+encoding_rs = "0.8"
 croner = { version = "5", default-features = false, features = ["jiff"] }
 futures.workspace = true
 hex.workspace = true
 infer = "0.22"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
 rand.workspace = true
+rust_decimal.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

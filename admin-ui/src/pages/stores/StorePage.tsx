@@ -10,11 +10,13 @@ import { useForm } from "../../lib/form";
 import { changed } from "../../lib/same";
 import { Facts, Tag } from "../../ui/Bits";
 import { Button, IconButton } from "../../ui/Button";
+import { Chips, type Choice, Combo } from "../../ui/Combo";
 import { ask } from "../../ui/Dialog";
 import { FieldError, SelectField, TextField } from "../../ui/Field";
 import { Card, Form, Loaded, NotFound, PageHeader } from "../../ui/Page";
 import { toast } from "../../ui/Toasts";
 import { HistoryLink } from "../audit/HistoryLink";
+import { useKnown } from "./known";
 import { StoreStatus } from "./StoreList";
 import css from "./StorePage.module.css";
 import { TimezoneField } from "./TimezoneField";
@@ -46,9 +48,10 @@ export default function StorePage({ params }: PageProps) {
 function StoreForm({ store }: { store: api.StoreView }) {
   const { t, f } = useI18n();
   const editable = useCanSomewhere("store.write");
-  const { name, status, timezone, domains } = store;
+  const { name, status, timezone, domains, locales, currencies } = store;
+  const known = useKnown();
   const form = useForm({
-    initial: { name, status, timezone, domains },
+    initial: { name, status, timezone, domains, locales, currencies },
     required: ["name"],
     async submit(v, base) {
       const closing = base.status === "live" && v.status !== "live";
@@ -81,6 +84,22 @@ function StoreForm({ store }: { store: api.StoreView }) {
             </SelectField>
             <TimezoneField {...form.field("timezone")} />
             <Domains {...form.field("domains")} />
+            <ManyOf
+              label={t.shop.stores.languages}
+              hint={t.shop.stores.languagesHint}
+              adding={t.shop.stores.addLanguage}
+              known={known.languages}
+              nameOf={f.language}
+              {...form.field("locales")}
+            />
+            <ManyOf
+              label={t.shop.stores.currencies}
+              hint={t.shop.stores.currenciesHint}
+              adding={t.shop.stores.addCurrency}
+              known={known.currencies}
+              nameOf={(c) => `${c} — ${f.currency(c)}`}
+              {...form.field("currencies")}
+            />
           </Form>
         </fieldset>
       </Card>
@@ -97,6 +116,46 @@ function StoreForm({ store }: { store: api.StoreView }) {
         </div>
       </Card>
     </div>
+  );
+}
+
+interface ManyProps {
+  label: string;
+  hint: string;
+  adding: string;
+  known: Choice[];
+  /** For what the server has and the browser has never heard of. */
+  nameOf: (id: string) => string;
+  /** The first one is the main, and it stays. */
+  value: string[];
+  onChange: (value: string[]) => void;
+  error?: string;
+}
+function ManyOf({ label, hint, adding, known, nameOf, value, onChange, error }: ManyProps) {
+  const { t } = useI18n();
+  const [main] = value;
+  return (
+    <fieldset className="stack-s">
+      <legend className="strong">{label}</legend>
+      <p className="small soft">{hint}</p>
+      <Chips
+        label={label}
+        items={value.map((id) => ({ id, name: nameOf(id) }))}
+        onRemove={(id) => onChange(value.filter((x) => x !== id))}
+        fixed={(id) => id === main}
+      >
+        {({ id }) => id === main && <span className="small soft">{t.shop.stores.main}</span>}
+      </Chips>
+      <Combo
+        label={adding}
+        hideLabel
+        placeholder={adding}
+        error={error}
+        choices={known.filter((k) => !value.includes(k.id))}
+        value={null}
+        onChange={(id) => id && onChange([...value, id])}
+      />
+    </fieldset>
   );
 }
 

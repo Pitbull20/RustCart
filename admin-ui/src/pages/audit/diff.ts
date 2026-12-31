@@ -6,6 +6,9 @@ export type Line =
   | { field: string; kind: "list"; added: unknown[]; removed: unknown[] }
   | { field: string; kind: "value"; value: unknown };
 
+export const isEmpty = (v: unknown): boolean =>
+  v == null || v === "" || (typeof v === "object" && Object.values(v).every(isEmpty));
+
 const isPair = (v: unknown): v is { from: unknown; to: unknown } =>
   typeof v === "object" && v !== null && !Array.isArray(v) && Object.keys(v).length === 2 && "from" in v && "to" in v;
 
@@ -26,5 +29,6 @@ export function readDiff(diff: Record<string, unknown>): Line[] {
   );
   if ("from" in diff && "to" in diff) lines.push(pair(Array.isArray(to) ? "permissions" : "version", from, to));
   else if ("from" in diff || "to" in diff) lines.push({ field: "to" in diff ? "to" : "from", kind: "value", value: to ?? from });
-  return lines;
+  // A new product has dozens of fields that nobody has filled in.
+  return lines.filter((l) => !(l.kind === "changed" && isEmpty(l.from) && isEmpty(l.to)));
 }
