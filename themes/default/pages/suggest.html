@@ -1,0 +1,13 @@
+{# Under the search field while somebody is typing. It is put into another page, so there is no layout around it. #}
+{% if page.products %}
+<ul aria-label="{{ t("suggestions") }}">
+  {% for card in page.products %}
+  <li><a href="{{ card.url }}">
+    {% if card.picture %}<img src="/files/{{ card.picture.id }}?w=160" alt="" width="48" height="48">{% else %}<span class="none" aria-hidden="true"></span>{% endif %}
+    <span{% if card.lang %} lang="{{ card.lang }}"{% endif %}>{{ card.name }}</span>
+    {% if card.price %}<strong>{% if card.price.from %}{{ t("price-from", price=card.price.price|money) }}{% else %}{{ card.price.price|money }}{% endif %}</strong>{% endif %}
+  </a></li>
+  {% endfor %}
+  <li><a class="every" href="{{ page.all }}">{{ t("everything-found", count=page.total) }}</a></li>
+</ul>
+{% endif %}

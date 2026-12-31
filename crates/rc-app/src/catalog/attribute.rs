@@ -226,6 +226,10 @@ async fn save(ctx: &mut Ctx<'_>, given_id: Option<Uuid>, i: &AttributeInput) -> 
             .execute(&mut *ctx.db)
             .await?;
         let action = if given_id.is_none() { "attribute.create" } else { "attribute.update" };
+        if old.is_some() {
+            // Names of values are a part of what products are found by.
+            super::product::refresh_later(ctx, super::product::Whose { uses: Some(id), ..Default::default() }).await?;
+        }
         announce(ctx, action, ("attribute", id), changes).await?;
     }
     Ok(id)

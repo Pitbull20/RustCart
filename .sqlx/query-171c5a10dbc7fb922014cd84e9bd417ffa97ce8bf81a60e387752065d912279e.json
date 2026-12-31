@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with w as (select * from unnest($1::text[], $2::text[], $3::text[]) with ordinality w(part, code, value, n))\n                 select w.part as \"part!\", w.value as \"value!\", x.kind as \"kind!\", x.of as \"of!\", x.ref as \"ref!\" from w cross join lateral (\n                    select 'brand' as kind, b.id as of, b.id as ref from brand b where w.part = 'brand' and lower(b.name) = lower(w.value)\n                    union all select 'option', t.id, v.id from option_type t join option_value v on v.option_type_id = t.id\n                              where w.part = 'o' and t.code = w.code and v.code = w.value\n                    union all select 'enum', a.id, c.id from attribute a join attribute_choice c on c.attribute_id = a.id\n                              where w.part = 'a' and a.code = w.code and c.code = w.value and a.filterable\n                    union all select a.kind, a.id, a.id from attribute a where a.code = w.code and a.filterable\n                              and (w.part = 'a' and a.kind = 'bool' and w.value in ('yes', 'no') or w.part in ('from', 'to') and a.kind = 'number')) x\n                 order by w.n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "part!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "value!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "kind!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "of!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "ref!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "171c5a10dbc7fb922014cd84e9bd417ffa97ce8bf81a60e387752065d912279e"
+}

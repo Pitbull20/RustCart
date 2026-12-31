@@ -1,5 +1,6 @@
 //! Numbers, money and dates in the way of each language. The table is made by dev/formats.mjs out of ICU.
 
+use rust_decimal::Decimal;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -49,6 +50,21 @@ fn of(locale: &str) -> &'static Format {
     }
 }
 
+/// What a person has typed: `1 234,5` or `1,234.5`, whichever is usual in their language. `None` if it is not a number.
+pub fn read_number(locale: &str, text: &str) -> Option<Decimal> {
+    let f = of(locale);
+    // Spaces of all kinds and the Swiss apostrophe stand between groups and never mean anything else.
+    let text: String = text.chars().filter(|c| !c.is_whitespace() && !"'’".contains(*c)).collect();
+    let (whole, part) = text.split_once(f.decimal).unwrap_or((&text, ""));
+    let mut groups = whole.trim_start_matches('-').split(f.group);
+    let first = groups.next().is_some_and(|g| (1..=3).contains(&g.len()));
+    let rest: Vec<usize> = groups.map(str::len).collect();
+    // `1,500` in English is one and a half thousand. `1,5` is not a group of anything, so it is one and a half.
+    let grouped = first && rest.iter().all(|n| (2..=3).contains(n)) && rest.last() == Some(&3);
+    let plain = if grouped { format!("{}.{part}", whole.replace(f.group, "")) } else { text.replace(',', ".") };
+    plain.trim_end_matches('.').parse().ok()
+}
+
 fn write(f: &Format, n: &str) -> String {
     let (minus, n) = n.strip_prefix('-').map_or(("", n), |n| ("-", n));
     let (whole, part) = n.split_once('.').unwrap_or((n, ""));
@@ -74,7 +90,8 @@ pub fn number(locale: &str, n: &str) -> String {
     write(of(locale), n)
 }
 
-fn sign(currency: &str) -> &str {
+/// `UAH` → `₴`
+pub fn sign(currency: &str) -> &str {
     TABLE.signs.get(currency).copied().unwrap_or(currency)
 }
 /// Whether some of the currencies are written with one sign: dollars of different countries, for example.
@@ -141,6 +158,37 @@ mod tests {
         assert_eq!([language_name("uk"), language_name("en"), language_name("de")], ["Українська", "English", "Deutsch"]);
         assert_eq!((language_name("uk-PL"), language_name("xx")), ("Українська (PL)".into(), "xx".into()));
         assert_eq!((direction("ar-EG"), direction("he"), direction("uk")), ("rtl", "rtl", "ltr"));
+    }
+
+    #[test]
+    fn numbers_are_read_as_people_write_them() {
+        let r = |l: &str, t: &str| read_number(l, t).map(|n| n.normalize().to_string()).unwrap_or("—".into());
+        for (locale, typed, n) in [
+            ("uk", "1 500,50", "1500.5"),
+            ("uk", "1500.5", "1500.5"),
+            ("en", "1,500", "1500"),
+            ("en", "12,345,678.9", "12345678.9"),
+            ("en", "1,5", "1.5"),
+            ("en-IN", "1,50,000", "150000"),
+            ("de", "1.500", "1500"),
+            ("de", "1.500,25", "1500.25"),
+            ("de", "20.5", "20.5"),
+            ("de", "1.1250", "1.125"),
+            ("de-CH", "1’500", "1500"),
+            ("uk", "-3", "-3"),
+            ("uk", "5,", "5"),
+            ("uk", "дорого", "—"),
+            ("en", "1,2,3", "—"),
+            ("uk", "", "—"),
+        ] {
+            assert_eq!(r(locale, typed), n, "{typed} in {locale}");
+        }
+        // What is shown in the field is read back.
+        for locale in ["uk", "en", "de", "pl", "fr", "en-IN", "de-CH", "ar", "es"] {
+            for n in ["1500", "1234567.5", "0.0375", "999", "1.125"] {
+                assert_eq!(r(locale, &number(locale, n)), n, "{locale}");
+            }
+        }
     }
 
     #[test]

@@ -8,7 +8,10 @@ publish.workspace = true
 
 [dependencies]
 rc-kernel.workspace = true
+deunicode = "1.6"
+rust-stemmers = "2"
 rust_decimal.workspace = true
+unicode-normalization = "0.1"
 
 [dev-dependencies]
 proptest = "1"

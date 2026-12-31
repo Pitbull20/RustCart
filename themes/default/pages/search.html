@@ -1,0 +1,12 @@
+{% extends "layouts/page.html" %}
+{% block title %}{{ t("search") }}: {{ head.title }}{% endblock %}
+{% block main %}
+{% set trail = [] %}{% include "partials/crumbs.html" %}
+<header class="heading">
+  <h1>{% if page.text %}«{{ page.text }}»{% else %}{{ t("search") }}{% endif %}</h1>
+  <div data-swap="count"><p aria-live="polite">{% if page.text %}{{ t("products-found", count=page.paging.total) }}{% endif %}</p></div>
+</header>
+{% if page.loose %}<p class="aside">{{ t("loose") }}</p>{% endif %}
+{% set own = t("sort-best") %}{% set nothing = t("nothing-found") if page.text else t("nothing-typed") %}
+{% include "partials/listing.html" %}
+{% endblock %}

@@ -3,25 +3,39 @@
 
 mod card;
 mod category;
+mod filter;
 mod home;
+mod listing;
 mod price;
 mod product;
+mod results;
+mod shelf;
 mod sitemap;
+mod stock;
 mod tree;
 mod visit;
 
 pub use card::{Card, Picture};
-pub use category::{CategoryPage, PER_PAGE, Paging, SortBy, category};
+pub use category::{CategoryPage, category};
+pub use filter::{FilterGroup, FilterRange, FilterValue, Filters, Picked, Wanted, plain_number};
 pub use home::{HomePage, home, menu};
 pub use price::{Price, PriceTag};
 pub use product::{AttributeLine, AttributeText, Choice, ChoiceValue, Chosen, Found, ProductPage, product};
+pub use results::{PATH as SEARCH, ResultsPage, Suggested, results, suggest};
+pub use shelf::{Look, PER_PAGE, Paging, Shelf, SortBy};
 pub use sitemap::{SitemapEntry, SitemapPart, sitemap, sitemap_part};
+pub use stock::Stock;
 pub use tree::{Crumb, MenuItem, Tile, Tree};
 pub use visit::{Front, Language, Offered, Said, Visit, encode, find};
 
 use crate::error::Result;
 use crate::exec::App;
 use uuid::Uuid;
+
+/// Reads what is on sale into memory. Without this the first visitor would wait for it.
+pub async fn warm(app: &App) -> Result<()> {
+    app.stock.catch_up(&mut *app.db.acquire().await?).await
+}
 
 /// What an address leads to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,4 +1,4 @@
-//! What the storefront reads instead of looking through the whole catalogue: `category_listing`, `product_price` and
+//! What the storefront reads instead of looking through the whole catalogue: `product_price`, words for the search and
 //! addresses. Every command keeps them right. An older version of the program knew nothing of them, and it may have
 //! worked with this very database a moment ago: after a rollback, or while an upgrade was going on. So every start
 //! of the program looks for what has fallen behind.
@@ -14,21 +14,14 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 pub(crate) async fn refresh(db: &mut PgConnection, ids: &[Uuid]) -> Result<()> {
-    listing(&mut *db, ids).await?;
-    prices(db, ids).await
+    prices(&mut *db, ids).await?;
+    changed(db, ids).await
 }
-/// Where the storefront shows it.
-async fn listing(db: &mut PgConnection, ids: &[Uuid]) -> Result<()> {
+/// Tells every process that these products are not what they were: see `storefront::stock`.
+pub(crate) async fn changed(db: &mut PgConnection, ids: &[Uuid]) -> Result<()> {
     sqlx::query!(
-        "with want as (select s.store_id, c.category_id, p.id, c.position, s.available_from, s.available_until
-                       from product p join product_store s on s.product_id = p.id join product_category c on c.product_id = p.id
-                       where p.id = any($1) and p.status = 'active'),
-              gone as (delete from category_listing l where l.product_id = any($1)
-                       and not exists (select from want w where w.store_id = l.store_id and w.category_id = l.category_id and w.id = l.product_id))
-         insert into category_listing as l select * from want
-         on conflict (store_id, category_id, product_id) do update
-           set position = excluded.position, available_from = excluded.available_from, available_until = excluded.available_until
-           where (l.position, l.available_from, l.available_until) is distinct from (excluded.position, excluded.available_from, excluded.available_until)",
+        "insert into product_change (product_id, changed) select id, pg_current_xact_id() from unnest($1::uuid[]) id order by id
+         on conflict (product_id) do update set changed = excluded.changed",
         ids
     )
     .execute(db)
@@ -61,6 +54,9 @@ pub async fn mend_later(app: &App) -> Result<()> {
 /// Finds what has fallen behind and brings it in line. Returns how many things there were.
 pub async fn mend(app: &App, who: &Who) -> Result<usize> {
     const PORTION: usize = 200;
+    // Numbers of transactions begin anew in a database that has been restored from a copy. Those of the old one are of
+    // the future here, and would look like news forever.
+    sqlx::query!("delete from product_change where changed >= pg_snapshot_xmax(pg_current_snapshot())").execute(&app.db).await?;
     // Nobody waits for it, so it does not need all processors. Besides, processes that share the work need shared
     // memory, and in a container there may be too little of it.
     let mut quiet = app.db.begin().await?;
@@ -72,18 +68,16 @@ pub async fn mend(app: &App, who: &Who) -> Result<usize> {
     .fetch_all(&mut *quiet)
     .await?;
     let products = sqlx::query_scalar!(
-        "with listing as (select s.store_id, c.category_id, p.id as product_id, c.position, s.available_from, s.available_until
-                          from product p join product_store s on s.product_id = p.id join product_category c on c.product_id = p.id where p.status = 'active'),
-              prices as (select x.price_list_id, v.product_id, min(x.amount) as min, max(x.amount) as max,
+        "with prices as (select x.price_list_id, v.product_id, min(x.amount) as min, max(x.amount) as max,
                                 (array_agg(x.compare_at order by x.amount, v.position, v.id))[1] as compare_at, p.tax_class_id
                          from product p join variant v on v.product_id = p.id join price x on x.variant_id = v.id and x.min_qty = 1
                          where v.status = 'active' group by x.price_list_id, v.product_id, p.id)
-         select product_id from (table listing except table category_listing) a
-         union select product_id from (table category_listing except table listing) b
-         union select product_id from (table prices except table product_price) c
+         select product_id from (table prices except table product_price) c
          union select product_id from (table product_price except table prices) d
          union select s.product_id from product_store s join product_translation t using (product_id)
                where not exists (select from url_canonical u where u.entity_id = s.product_id and u.store_id = s.store_id and u.locale = t.locale)
+         union select t.product_id from product_translation t join product p on p.id = t.product_id
+               left join product_words w on w.product_id = t.product_id and w.locale = t.locale where w.version is distinct from p.version
          order by 1"
     )
     .fetch_all(&mut *quiet)
@@ -138,6 +132,7 @@ impl Command for MendPortion {
         if self.kind == PRODUCT {
             let l = languages(&mut *ctx.db).await?;
             product::refresh(&mut *ctx.db, &l.main, &self.ids).await?;
+            crate::search::refresh(&mut *ctx.db, &l.main, &self.ids).await?;
         }
         Ok(())
     }

@@ -1,0 +1,49 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select t.n::int as \"n!\", w.word as \"word!\", w.stem as \"stem!\", w.how as \"how!\"\n         from unnest($1::text[], $2::text[], $4::text[]) with ordinality t(text, stem, heard, n) cross join lateral (\n            (select word, stem, 0 as how from search_word where locale::text = any($3) and stem = t.stem limit 1)\n            union all\n            (select word, stem, 1 from search_word where locale::text = any($3) and length(t.text) >= $6 and word like t.text || '%' order by length(word), word limit $5)\n            union all\n            (select word, stem, 2 from search_word where locale::text = any($3) and latin <> word and length(t.heard) > 2 and latin like t.heard || '%' order by length(word), word limit $5)\n         ) w",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "word!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "stem!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "how!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "68709eb2027a63f289eb462e1a50c48baa6c83ba2f8dc46c9ab6bea85c3fa6c1"
+}

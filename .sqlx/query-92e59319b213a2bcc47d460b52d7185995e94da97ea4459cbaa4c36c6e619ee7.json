@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into product_change (product_id, changed) select id, pg_current_xact_id() from unnest($1::uuid[]) id order by id\n         on conflict (product_id) do update set changed = excluded.changed",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "92e59319b213a2bcc47d460b52d7185995e94da97ea4459cbaa4c36c6e619ee7"
+}

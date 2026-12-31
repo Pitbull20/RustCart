@@ -2,7 +2,7 @@
 
 use super::head::Head;
 use super::place::Place;
-use rc_app::storefront::{CategoryPage, Crumb, MenuItem, SortBy, Tree, Visit};
+use rc_app::storefront::{self, Crumb, MenuItem, Picked, Shelf, SortBy, Suggested, Tile, Tree, Visit};
 use serde::Serialize;
 
 #[derive(Serialize)]
@@ -21,7 +21,14 @@ pub struct View<'a, P: Serialize> {
     pub ambiguous_currencies: bool,
     /// The store is not open yet, and only people who work here see it.
     pub preview: bool,
+    pub search: Search<'a>,
     pub page: &'a P,
+}
+#[derive(Serialize)]
+pub struct Search<'a> {
+    pub url: String,
+    /// What has been typed, on the page with results.
+    pub text: &'a str,
 }
 #[derive(Serialize)]
 pub struct Store<'a> {
@@ -39,20 +46,21 @@ pub struct Switch {
 }
 
 impl<'a, P: Serialize> View<'a, P> {
-    pub fn new(v: &'a Visit, place: &Place, tree: &'a Tree, head: Head, preview: bool, page: &'a P) -> Self {
+    pub fn new(v: &'a Visit, place: &'a Place, tree: &'a Tree, head: Head, preview: bool, page: &'a P) -> Self {
         let codes = || v.front.currencies.iter().map(|c| c.code.as_str());
         let more_than_one = |all: Vec<Switch>| if all.len() > 1 { all } else { vec![] };
         // The address may differ in another language, and the page itself knows the way: it answers with a redirect.
         let language = |l: &rc_app::storefront::Language| Switch {
             code: l.locale.clone(),
             name: rc_theme::language_name(&l.locale),
-            url: v.link_in(&l.locale, &place.path),
+            url: v.link_in(&l.locale, &place.path) + &place.query.for_language(),
             current: l.locale == v.locale,
         };
+        let kept = place.query.for_currency();
         let currency = |c: &str| Switch {
             code: c.into(),
             name: c.into(),
-            url: format!("?{}currency={c}", place.query.kept()),
+            url: format!("{kept}{}currency={c}", if kept.is_empty() { "?" } else { "&" }),
             current: c == v.currency.code(),
         };
         View {
@@ -66,20 +74,28 @@ impl<'a, P: Serialize> View<'a, P> {
             currencies: more_than_one(codes().map(currency).collect()),
             ambiguous_currencies: rc_theme::same_sign(codes()),
             preview,
+            search: Search { url: v.link(storefront::SEARCH), text: &place.query.words },
             page,
         }
     }
 }
 
+/// A page with a list of products: a category or what has been found.
 #[derive(Serialize)]
-pub struct Listing<'a> {
+pub struct Listing<'a, P: Serialize> {
     #[serde(flatten)]
-    category: &'a CategoryPage,
-    children: &'a [rc_app::storefront::Tile],
+    page: &'a P,
+    children: &'a [Tile],
     sorts: Vec<Switch>,
     pages: Vec<PageLink>,
     previous: Option<String>,
     next: Option<String>,
+    /// Filters that have been chosen, with links that take them away.
+    chips: Vec<Chip<'a>>,
+    /// Takes away all of them.
+    clear: Option<String>,
+    /// What a form with filters has to send besides them.
+    kept: Vec<Hidden<'a>>,
 }
 /// `null` stands for a gap: 1 … 5 6 7 … 40.
 #[derive(Debug, PartialEq, Serialize)]
@@ -88,29 +104,81 @@ pub struct PageLink {
     pub url: String,
     pub current: bool,
 }
-impl<'a> Listing<'a> {
-    pub fn new(p: &'a CategoryPage, sort: SortBy) -> Self {
-        let url = |sort: SortBy, number: i64| {
-            let sort = Some(sort.key()).filter(|k| !k.is_empty()).map(|k| format!("sort={k}"));
-            let number = (number > 1).then(|| format!("page={number}"));
-            let query = [sort, number].into_iter().flatten().collect::<Vec<_>>().join("&");
-            if query.is_empty() { p.url.clone() } else { format!("{}?{query}", p.url) }
-        };
-        let (now, last) = (p.paging.page, p.paging.pages);
+#[derive(Serialize)]
+struct Chip<'a> {
+    #[serde(flatten)]
+    picked: &'a Picked,
+    url: String,
+}
+#[derive(Serialize)]
+struct Hidden<'a> {
+    name: &'static str,
+    value: &'a str,
+}
+
+/// Where the list lives, and what has been asked for.
+pub struct Address<'a> {
+    pub url: &'a str,
+    pub words: &'a str,
+    pub picked: &'a [Picked],
+    pub sort: SortBy,
+}
+impl Address<'_> {
+    /// `keep` says which of the filters stay.
+    fn link(&self, keep: impl Fn(&Picked) -> bool, sort: SortBy, page: i64) -> String {
+        let mut q = url::form_urlencoded::Serializer::new(String::new());
+        if !self.words.is_empty() {
+            q.append_pair("q", self.words);
+        }
+        for p in self.picked.iter().filter(|p| keep(p)) {
+            q.append_pair(&p.key, &p.value);
+        }
+        if sort != SortBy::default() {
+            q.append_pair("sort", sort.key());
+        }
+        if page > 1 {
+            q.append_pair("page", &page.to_string());
+        }
+        let query = q.finish();
+        if query.is_empty() { self.url.into() } else { format!("{}?{query}", self.url) }
+    }
+}
+
+impl<'a, P: Serialize> Listing<'a, P> {
+    pub fn new(page: &'a P, shelf: &'a Shelf, children: &'a [Tile], at: Address<'a>) -> Self {
+        let (now, last) = (shelf.paging.page, shelf.paging.pages);
+        let to = |number: i64| at.link(|_| true, at.sort, number);
+        let sort = |s: SortBy| Switch { code: s.key().into(), name: s.key().into(), url: at.link(|_| true, s, 1), current: s == at.sort };
+        let chip = |p: &'a Picked| Chip { picked: p, url: at.link(|other| !std::ptr::eq(p, other), at.sort, 1) };
+        let hidden = [("q", at.words), ("sort", at.sort.key())];
         Listing {
-            category: p,
-            children: &p.tree.children,
-            sorts: SortBy::ALL
-                .into_iter()
-                .map(|s| Switch { code: s.key().into(), name: s.key().into(), url: url(s, 1), current: s == sort })
-                .collect(),
+            page,
+            children,
+            sorts: SortBy::ALL.into_iter().map(sort).collect(),
             pages: numbers(now, last)
                 .into_iter()
-                .map(|n| PageLink { number: n, url: n.map(|n| url(sort, n)).unwrap_or_default(), current: n == Some(now) })
+                .map(|n| PageLink { number: n, url: n.map(to).unwrap_or_default(), current: n == Some(now) })
                 .collect(),
-            previous: (now > 1).then(|| url(sort, now - 1)),
-            next: (now < last).then(|| url(sort, now + 1)),
+            previous: (now > 1).then(|| to(now - 1)),
+            next: (now < last).then(|| to(now + 1)),
+            chips: at.picked.iter().map(chip).collect(),
+            clear: (!at.picked.is_empty()).then(|| at.link(|_| false, at.sort, 1)),
+            kept: hidden.into_iter().filter(|h| !h.1.is_empty()).map(|(name, value)| Hidden { name, value }).collect(),
         }
+    }
+}
+/// The best few, while the visitor is still typing.
+#[derive(Serialize)]
+pub struct Suggestions<'a> {
+    #[serde(flatten)]
+    found: &'a Suggested,
+    /// Where all of them are.
+    all: String,
+}
+impl<'a> Suggestions<'a> {
+    pub fn new(found: &'a Suggested) -> Self {
+        let at = Address { url: &found.url, words: &found.text, picked: &[], sort: SortBy::default() };
+        Suggestions { found, all: at.link(|_| true, SortBy::default(), 1) }
     }
 }
 /// The first, the last and those around the current one.

@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id from product where ($1::uuid is null or brand_id = $1) and ($2::uuid is null or id > $2)\n               and ($6::uuid[] is null or id = any($6)) and ($4::uuid is null or id in (select pc.product_id from product_category pc join category c on c.id = pc.category_id where c.path @> array[$4]))\n               and ($5::uuid is null or id in (select product_id from product_option where option_type_id = $5 union all select product_id from product_attribute where attribute_id = $5))\n             order by id limit $3 for update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "product",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int8",
+        "Uuid",
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "95b0de32011fb844f83678cbdb608ddb0e0068e3b61626d58f2f24cade62f885"
+}

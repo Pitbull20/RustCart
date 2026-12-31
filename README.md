@@ -2,7 +2,7 @@
 
 Self-hosted e-commerce platform in Rust. Everything OpenCart does, without its architectural debts.
 
-> **Status: early development.** The foundation is ready: accounts and rights, audit, events and jobs, sandboxed modules, backups and upgrades. Products can be entered, imported and shown to customers, but there is no cart or checkout yet, so you cannot sell with it. See the [roadmap](docs/design/10-roadmap.md) (in Ukrainian).
+> **Status: early development.** The foundation is ready: accounts and rights, audit, events and jobs, sandboxed modules, backups and upgrades. Products can be entered, imported, shown, searched and filtered, but there is no cart or checkout yet, so you cannot sell with it. See the [roadmap](docs/design/10-roadmap.md) (in Ukrainian).
 
 [Українською](README.uk.md)
 
@@ -11,6 +11,7 @@ Self-hosted e-commerce platform in Rust. Everything OpenCart does, without its a
 - **Modules cannot break the shop.** They are WebAssembly components with declared permissions and limits on time, memory and database use. A hundred hostile calls at once delay other requests by less than a millisecond, even on one core.
 - **Nothing is lost or done twice.** Every change is written together with its event and audit record in one transaction. Workers can be killed at any moment.
 - **Backups that are known to restore.** Every scheduled backup is encrypted, restored into a temporary database and compared with the original.
+- **Search that understands people.** Word forms, typos, product codes and the wrong keyboard layout, in Ukrainian and English: the right product is among the first five for 195 of 200 test queries. A category of 13,000 products with all its filters and their counts is made in under 30 ms.
 - **Upgrades that return by themselves** if the new version does not work.
 - **One program and PostgreSQL.** No Redis, no nginx, no PHP.
 

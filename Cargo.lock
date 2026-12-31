@@ -3329,9 +3329,12 @@ dependencies = [
 name = "rc-domain"
 version = "0.1.0"
 dependencies = [
+ "deunicode",
  "proptest",
  "rc-kernel",
+ "rust-stemmers",
  "rust_decimal",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -3425,6 +3428,7 @@ dependencies = [
  "hex",
  "minijinja",
  "rust-embed",
+ "rust_decimal",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -3651,6 +3655,16 @@ checksum = "915e33dccbe7deb2b8a342dc4c517503fe85e0230ddbae40a4fb0220493dad9b"
 dependencies = [
  "sha2 0.11.3",
  "walkdir",
+]
+
+[[package]]
+name = "rust-stemmers"
+version = "2.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c2d16936dc8f41e2a0790d07ee4fb88f08c0204e0071d56e728eed93afcd4d3f"
+dependencies = [
+ "serde",
+ "serde_derive",
 ]
 
 [[package]]

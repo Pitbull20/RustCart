@@ -17,6 +17,9 @@ impl Price {
         let places = self.0.amount().scale().max(self.0.currency().exponent().into());
         format!("{:.1$}", self.0.amount(), places as usize)
     }
+    pub(super) fn amount(&self) -> Decimal {
+        self.0.amount()
+    }
     pub fn currency(&self) -> String {
         self.0.currency().to_string()
     }

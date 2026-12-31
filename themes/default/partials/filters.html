@@ -1,0 +1,24 @@
+<form class="filters" id="filters" action="{{ page.url }}" aria-label="{{ t("filters") }}">
+  {% for k in page.kept %}<input type="hidden" name="{{ k.name }}" value="{{ k.value }}">{% endfor %}
+  {% for g in filters %}
+  <fieldset>
+    <legend{% if g.name.lang %} lang="{{ g.name.lang }}"{% endif %}>{% if g.kind == "price" %}{{ t("price") }}, {{ g.range.unit|sign }}{% elif g.kind == "brand" %}{{ t("brand") }}{% else %}{{ g.name.text }}{% if g.range and g.range.unit %}, {{ g.range.unit }}{% endif %}{% endif %}</legend>
+    {% if g.range %}
+    <div class="range">
+      <label><span>{{ t("range-from") }}</span> <input inputmode="decimal" autocomplete="off" name="{{ g.key }}.from" value="{{ g.range.from|number if g.range.from else "" }}" placeholder="{{ g.range.low|number }}"></label>
+      <label><span>{{ t("range-to") }}</span> <input inputmode="decimal" autocomplete="off" name="{{ g.key }}.to" value="{{ g.range.to|number if g.range.to else "" }}" placeholder="{{ g.range.high|number }}"></label>
+    </div>
+    {% else %}
+    <ul>{% for v in g["values"][:8] %}{% include "partials/check.html" %}{% endfor %}</ul>
+    {% set rest = g["values"][8:] %}
+    {% if rest %}
+    <details{% if rest|selectattr("chosen")|list %} open{% endif %} data-group="{{ g.key }}">
+      <summary>{{ t("more-values", count=rest|length) }}</summary>
+      <ul>{% for v in rest %}{% include "partials/check.html" %}{% endfor %}</ul>
+    </details>
+    {% endif %}
+    {% endif %}
+  </fieldset>
+  {% endfor %}
+  <button class="button">{{ t("show-filtered") }}</button>
+</form>

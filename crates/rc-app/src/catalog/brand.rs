@@ -90,7 +90,7 @@ impl Command for SaveBrand {
         }
         if old.is_some_and(|o| o.name != name) {
             // The brand is a part of what products are found by, and there may be thousands of them.
-            product::refresh_later(ctx, json!({ "brand": id })).await?;
+            product::refresh_later(ctx, product::Whose { brand: Some(id), ..Default::default() }).await?;
         }
         let action = if self.id.is_none() { "brand.create" } else { "brand.update" };
         announce(ctx, action, ("brand", id), changes).await?;

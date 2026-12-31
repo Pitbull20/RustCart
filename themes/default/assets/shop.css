@@ -163,6 +163,7 @@ main:focus {
   position: relative;
   z-index: 2;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem 1.5rem;
   padding: 1rem var(--gap);
@@ -173,8 +174,105 @@ main:focus {
   text-decoration: none;
 }
 .top .name {
+  flex: 1 1 0;
+  min-width: 5rem;
+}
+.search {
+  position: relative;
+  order: 1;
+  flex: 1 0 100%;
+  display: flex;
+  border: 0.125rem solid var(--ink);
+}
+.search input {
   flex: 1;
   min-width: 0;
+  height: 2.625rem;
+  padding: 0 0.875rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  appearance: none;
+}
+.search input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.search:has(input:focus-visible) {
+  outline: 0.1875rem solid var(--yellow);
+}
+.search button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+:is(.search, .range) input::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+.hints {
+  position: absolute;
+  inset-block-start: calc(100% + 0.125rem);
+  inset-inline: -0.125rem;
+  z-index: 3;
+  max-height: 70vh;
+  overflow: auto;
+  background: var(--paper);
+  border: 0.125rem solid var(--ink);
+  box-shadow: 0 1.5rem 3rem -1.5rem rgb(21 24 27 / 0.45);
+}
+.hints a {
+  display: grid;
+  grid-template-columns: 3rem 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.875rem 0.5rem 0.5rem;
+  text-decoration: none;
+}
+.hints li + li a {
+  border-block-start: 1px solid var(--hair);
+}
+.hints a:hover,
+.hints a:focus-visible {
+  background: var(--wall);
+}
+.hints a:focus-visible {
+  outline-offset: -0.1875rem;
+  box-shadow: none;
+}
+.hints img,
+.hints .none {
+  width: 3rem;
+  height: 3rem;
+  object-fit: contain;
+  background: var(--wall);
+  mix-blend-mode: multiply;
+}
+.hints strong {
+  white-space: nowrap;
+}
+.hints a.every {
+  display: block;
+  padding: 0.75rem 0.875rem;
+  font-weight: 650;
+}
+@media (min-width: 48rem) {
+  .top {
+    flex-wrap: nowrap;
+  }
+  .top .name {
+    flex: 0 1 auto;
+  }
+  .search {
+    order: 0;
+    flex: 1;
+  }
 }
 .drop > summary {
   display: flex;
@@ -352,6 +450,156 @@ main > .prose {
   text-decoration: underline;
   text-decoration-thickness: 0.16em;
 }
+.order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  margin-block-start: 1.5rem;
+}
+.order .sort {
+  margin: 0;
+}
+.open-filters {
+  padding: 0.5rem 1rem;
+  border: 0.125rem solid var(--ink);
+  font-weight: 650;
+  text-decoration: none;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-start: 1.5rem;
+  font-size: 0.9375rem;
+}
+.chips a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.75rem;
+  background: var(--ink);
+  color: #fff;
+  text-decoration: none;
+}
+.chips a:not(.clear)::after {
+  content: "×" / "";
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.chips a:hover {
+  text-decoration: underline;
+}
+.chips .clear {
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+}
+.aside {
+  max-width: 44rem;
+  color: var(--soft);
+}
+/* On a phone filters are behind a link that works without scripts too: it leads to them, and they appear. */
+.filters {
+  display: none;
+  margin-block-start: 1.5rem;
+  padding: 1.25rem;
+  border: 0.125rem solid var(--ink);
+}
+.filters:target,
+.filters.open {
+  display: grid;
+  gap: 1.5rem;
+}
+.filters fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.filters legend {
+  padding: 0 0 0.375rem;
+  font-weight: 700;
+}
+.filters li label {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.25rem;
+  cursor: pointer;
+}
+.filters li label:hover span {
+  text-decoration: underline;
+}
+.filters li span {
+  min-width: 0;
+}
+.filters [type="checkbox"] {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+}
+.filters small {
+  margin-inline-start: auto;
+  font-size: 0.875rem;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.filters summary {
+  width: fit-content;
+  padding-block: 0.375rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+.filters .button {
+  border: 0;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.range {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+.range label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.range input {
+  width: 100%;
+  min-width: 0;
+  height: 2.75rem;
+  padding: 0 0.625rem;
+  border: 0.0625rem solid var(--soft);
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+}
+[aria-busy="true"] .shelf {
+  opacity: 0.55;
+}
+@media (min-width: 60rem) {
+  .sided {
+    display: grid;
+    grid-template-columns: 16rem minmax(0, 1fr);
+    gap: clamp(2rem, 3.5vw, 3.5rem);
+    align-items: start;
+  }
+  .sided .filters {
+    display: grid;
+    gap: 1.75rem;
+    padding: 0;
+    border: 0;
+  }
+  .open-filters {
+    display: none;
+  }
+}
 .empty {
   margin-block: 3rem;
   font-size: 1.25rem;
@@ -452,6 +700,16 @@ main > section:has(.tiles) {
   padding: 1.25rem 1.25rem 0;
   background: var(--wall);
   border-block-end: var(--edge) solid var(--ink);
+}
+/* Whole pixels, or the edge of the shelf would jump between neighbours. */
+@supports (height: round(1px, 1px)) {
+  .item {
+    container-type: inline-size;
+  }
+  .item .wall {
+    aspect-ratio: auto;
+    height: round(100cqi, 1px);
+  }
 }
 .wall img,
 .wall video {
@@ -854,6 +1112,9 @@ section > .prose {
 }
 @media print {
   .top .drop,
+  .search,
+  .filters,
+  .order,
   .bottom,
   .crumbs,
   .thumbs {

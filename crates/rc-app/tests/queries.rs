@@ -6,7 +6,7 @@
 mod shop;
 
 use rc_app::App;
-use rc_app::storefront::{self, SortBy, Target, Visit};
+use rc_app::storefront::{self, Look, SortBy, Target, Visit, Wanted};
 use shop::Shop;
 use sqlx::ConnectOptions;
 use std::sync::Arc;
@@ -42,18 +42,27 @@ async fn the_number_of_queries_does_not_depend_on_the_number_of_products() {
     let files = rc_infra::Files::local(s.t.dir()).unwrap();
     let app = App::new(pool, s.t.clock.clone(), rc_infra::Keyring::generate(), files);
     let mut counted = Vec::new();
-    // The first one is for warming up: a new connection asks about types of the database.
-    for path in ["malo", "malo", "bahato", "tovar-23", ""] {
+    // The first one is for warming up: a new connection asks about types of the database, and lists are read into memory.
+    for path in ["malo", "malo", "bahato", "tovar-23", "search", ""] {
         count.store(0, Ordering::Relaxed);
         let front = storefront::find(&app, "shop.example", true).await.unwrap().unwrap();
         let v = Visit::new(&app, front, "uk", None).unwrap();
         match storefront::resolve(&app, v.front.id, path).await.unwrap() {
-            Some(Target::Category(c)) => assert!(storefront::category(&app, &v, c, SortBy::Cheapest, 1).await.unwrap().is_some()),
+            Some(Target::Category(c)) => {
+                let mut look = Look { sort: SortBy::Cheapest, page: 1, wanted: Wanted::default() };
+                look.wanted.add("price.from", "1");
+                look.wanted.add("brand", "nobody");
+                assert_ne!(storefront::category(&app, &v, c, &look).await.unwrap().unwrap().shelf.paging.total, 0);
+            }
             Some(Target::Product(p)) => assert!(p == last && storefront::product(&app, &v, p, None, false).await.unwrap().is_some()),
+            None if path == storefront::SEARCH => {
+                let look = Look { page: 1, ..Default::default() };
+                assert_eq!(storefront::results(&app, &v, "тавар", &look).await.unwrap().unwrap().shelf.paging.total, 24, "with a mistake");
+            }
             None => _ = storefront::home(&app, &v).await.unwrap(),
         }
         counted.push(count.load(Ordering::Relaxed));
     }
     assert_eq!(counted[1], counted[2], "one product and twenty-four: {counted:?}");
-    assert!(counted.iter().all(|n| (3..=12).contains(n)), "{counted:?}");
+    assert!(counted[1..].iter().all(|n| (3..=12).contains(n)), "{counted:?}");
 }

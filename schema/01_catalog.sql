@@ -26,11 +26,6 @@ ALTER TABLE variant DROP CONSTRAINT variant_status_check,
   ADD CONSTRAINT variant_status_check CHECK (status IN ('active','hidden','archived')),
   ADD COLUMN track_inventory boolean NOT NULL DEFAULT true;
 
--- Пошук вітрини: свій текст для кожної мови.
-ALTER TABLE product_translation ADD COLUMN search_text text NOT NULL DEFAULT '',
-  ADD COLUMN search tsvector GENERATED ALWAYS AS (to_tsvector('simple', search_text)) STORED;
-CREATE INDEX product_translation_search ON product_translation USING gin (search);
-
 -- ---------- Модифікатори: доповнюють позицію, але варіанта не утворюють ----------
 CREATE TABLE modifier (
   id          uuid PRIMARY KEY,

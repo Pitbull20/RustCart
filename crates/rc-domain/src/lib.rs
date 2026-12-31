@@ -2,3 +2,4 @@
 //! same result, so a million cases can be checked in a second.
 
 pub mod tax;
+pub mod words;

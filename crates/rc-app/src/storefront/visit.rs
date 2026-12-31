@@ -147,17 +147,6 @@ impl Visit {
     pub(super) fn percent(&self, class: Uuid) -> Decimal {
         self.front.percents.get(&class).copied().unwrap_or_default()
     }
-    /// What prices of each class have to be multiplied by, to compare those of different classes. Empty if there is
-    /// nothing to recalculate.
-    pub(super) fn factors(&self) -> (Vec<Uuid>, Vec<Decimal>) {
-        let factor = |p: &Decimal| match (self.written, self.wanted) {
-            (Tax::Excluded, Tax::Included) => Decimal::ONE + p / Decimal::ONE_HUNDRED,
-            (Tax::Included, Tax::Excluded) => Decimal::ONE / (Decimal::ONE + p / Decimal::ONE_HUNDRED),
-            _ => Decimal::ONE,
-        };
-        let all = self.front.percents.iter().map(|(c, p)| (*c, factor(p)));
-        if self.written == self.wanted { Default::default() } else { all.unzip() }
-    }
 }
 
 /// Letters of other alphabets, as browsers send them. Paths have nothing else that needs it.

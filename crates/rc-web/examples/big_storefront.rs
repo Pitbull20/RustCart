@@ -8,6 +8,7 @@ use axum::body::Body;
 use axum::http::{Request, header};
 use http_body_util::BodyExt;
 use rc_app::catalog::ready;
+use rc_app::storefront::encode;
 use rc_app::testing::Stopwatch;
 use rc_app::{App, Who};
 use rc_infra::{Files, Keyring};
@@ -16,6 +17,12 @@ use rc_web::{Options, Web};
 use std::sync::Arc;
 use std::time::Instant;
 use tower::ServiceExt;
+
+/// In megabytes.
+fn resident() -> i64 {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap();
+    status.lines().find_map(|l| l.strip_prefix("VmRSS:")).unwrap().trim_end_matches("kB").trim().parse::<i64>().unwrap() / 1024
+}
 
 #[tokio::main]
 async fn main() {
@@ -31,7 +38,12 @@ async fn main() {
     let mended = ready::mend(&app, &Who::system()).await.unwrap();
     println!("     {mended} things brought in line in {:.1?}", began.elapsed());
     sqlx::query("update store set status = 'live'").execute(&db).await.unwrap();
+    // The worst case: everything can be filtered by.
+    sqlx::query("update attribute set filterable = true").execute(&db).await.unwrap();
     sqlx::query("vacuum analyze").execute(&db).await.unwrap();
+    let (began, before) = (Instant::now(), resident());
+    rc_app::storefront::warm(&app).await.unwrap();
+    println!("     what is on sale has been read in {:.1?} and takes {} MB", began.elapsed(), resident() - before);
 
     let config = Arc::new(Options { public_url: "https://shop.example/".parse().unwrap(), trusted_proxies: vec![], version: "0" });
     let theme = rc_theme::Theme::load().unwrap();
@@ -67,6 +79,64 @@ async fn main() {
     {
         b.time(&format!("big category, {what}"), 80, async |n| _ = get(&format!("/{}{query}", roots[n % roots.len()])).await).await;
     }
+    let filters = String::from_utf8(get(&format!("/{}", roots[0])).await.to_vec()).unwrap();
+    let mut all = String::from("?price.from=10");
+    for (key, values) in ["brand", "o.color", "o.size", "a.material"].map(|k| {
+        let mark = format!("type=\"checkbox\" name=\"{k}\" value=\"");
+        (k, filters.split(&mark).skip(1).take(2).map(|p| encode(p.split('"').next().unwrap())).collect::<Vec<_>>())
+    }) {
+        assert!(!values.is_empty(), "there is nothing to filter by in {key}");
+        let query: Vec<String> = values.iter().map(|v| format!("{key}={v}")).collect();
+        all += &format!("&{}", query.join("&"));
+        b.time(&format!("big category, filter {key}"), 80, async |n| {
+            _ = get(&format!("/{}?{}", roots[n % roots.len()], query.join("&"))).await
+        })
+        .await;
+    }
+    b.time("big category, all filters", 80, async |n| _ = get(&format!("/{}{all}", roots[n % roots.len()])).await).await;
+    for (what, prefix, q) in [
+        ("a common word", "", "футболка"),
+        ("two words", "", "чорна футболка"),
+        ("a beginning", "", "навуш"),
+        ("a mistake", "", "футблка"),
+        ("a model", "", "лампа 9999"),
+        ("SKU", "", "SKU-77777"),
+        ("nothing", "", "щосьтакечогонемає"),
+        ("words that are never together", "", "чайник рюкзак"),
+        ("wrong layout", "", "aen,jkrf"),
+        ("in English", "/en", "shirt"),
+        ("in another language", "/en", "футболка"),
+    ] {
+        b.time(&format!("search, {what}"), 80, async |_| _ = get(&format!("{prefix}/search?q={}", encode(q))).await).await;
+    }
+    // A fifth of the shop has these words. It says almost nothing, and still has to be answered.
+    b.time("search, words that everything has", 150, async |_| _ = get(&format!("/search?q={}", encode("категорія 7"))).await).await;
+    b.time("suggestions", 50, async |n| _ = get(&format!("/search/suggest?q={}", encode(["фу", "футб", "футболка"][n % 3]))).await).await;
+    // The most expensive thing that can be asked for, by forty people at once. Others must not notice.
+    let nasty = format!("/search/suggest?q={}", encode("пок кам мат нав лам сум тор рюк"));
+    b.time("suggestions, the most expensive ones", 1000, async |_| _ = get(&nasty).await).await;
+    let crowd: Vec<_> = (0..40)
+        .map(|_| {
+            let (router, nasty) = (router.clone(), nasty.clone());
+            tokio::spawn(async move {
+                loop {
+                    let r = Request::builder().uri(&nasty).header(header::HOST, "shop.example").body(Body::empty()).unwrap();
+                    let _ = router.clone().oneshot(r).await;
+                }
+            })
+        })
+        .collect();
+    b.time("first page beside them", 80, async |_| _ = get("/").await).await;
+    b.time("big category beside them", 150, async |n| _ = get(&format!("/{}", roots[n % roots.len()])).await).await;
+    crowd.iter().for_each(|c| c.abort());
+    // Somebody is saving products all the time.
+    let touch = "insert into product_change select id, pg_current_xact_id() from product order by md5(id::text) limit 50
+                 on conflict (product_id) do update set changed = excluded.changed";
+    let work = async |n: usize| {
+        sqlx::query(touch).execute(&db).await.unwrap();
+        get(&format!("/{}", roots[n % roots.len()])).await;
+    };
+    b.time("big category, 50 products have just changed", 160, work).await;
     let english: Vec<String> = roots.iter().map(|r| r.replace("katehoriia", "kategoriia").replace("-uk", "-en")).collect();
     b.time("big category, by name, another language", 80, async |n| _ = get(&format!("/en/{}?sort=name", english[n % roots.len()])).await)
         .await;

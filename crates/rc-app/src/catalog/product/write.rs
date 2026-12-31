@@ -399,6 +399,11 @@ pub(crate) async fn finish(ctx: &mut Ctx<'_>, l: &Languages, before: &[Product],
             .execute(&mut *ctx.db)
             .await?;
     }
+    // After the version: words remember which one they are of.
+    changed.extend(new);
+    if !changed.is_empty() {
+        crate::search::refresh(&mut *ctx.db, &l.main, &changed).await?;
+    }
     if out.iter().all(|o| *o == Outcome::Unchanged) {
         ctx.nothing_changed()?;
     }
@@ -545,6 +550,7 @@ pub(super) async fn delete(ctx: &mut Ctx<'_>, old: &Product) -> Result<()> {
     // Variants go first: they point to options of the product, and a cascade takes those away in any order.
     sqlx::query!("delete from variant where product_id = $1", old.id).execute(&mut *ctx.db).await?;
     sqlx::query!("delete from product where id = $1", old.id).execute(&mut *ctx.db).await?;
+    super::super::ready::changed(&mut *ctx.db, &[old.id]).await?;
     address::delete(&mut *ctx.db, old.id).await?;
     // Enough to understand what it was; the whole product would only fill the log.
     let mut gone = Map::<String, Value>::new();

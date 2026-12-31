@@ -315,15 +315,30 @@ async fn refresh_text(db: &mut PgConnection, main: &str, ids: &[Uuid]) -> Result
 }
 
 pub const REFRESH: &str = "catalog.refresh";
-/// The same in the background, for all products of a brand or for the whole catalogue.
-pub(crate) async fn refresh_later(ctx: &mut Ctx<'_>, which: Value) -> Result<()> {
-    let key = which.to_string();
-    ctx.enqueue(NewJob::new(REFRESH, which).unique(key)).await.map(|_| ())
+/// Whose products: of a brand, of a category with everything inside, with an option or an attribute. Nothing means
+/// the whole catalogue.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Whose {
+    pub brand: Option<Uuid>,
+    pub category: Option<Uuid>,
+    pub uses: Option<Uuid>,
+    /// Not more than `PORTION`.
+    pub ids: Option<Vec<Uuid>>,
+}
+pub(crate) const PORTION: usize = 300;
+/// The same in the background: a brand or a category has got another name, and products are found by it.
+pub(crate) async fn refresh_later(ctx: &mut Ctx<'_>, whose: Whose) -> Result<()> {
+    let payload = serde_json::to_value(&whose)?;
+    let key = payload.to_string();
+    let job = NewJob::new(REFRESH, payload);
+    // A list is long for a key, and nobody asks for the same one twice.
+    ctx.enqueue(if whose.ids.is_some() { job } else { job.unique(key) }).await.map(|_| ())
 }
 /// One portion of it. Repeating is harmless. Products are locked first: somebody may be saving one of them, and
 /// what has been read before their commit would overwrite the new name with the old one.
 pub struct RefreshPortion {
-    pub brand: Option<Uuid>,
+    pub whose: Whose,
     pub after: Option<Uuid>,
 }
 impl Command for RefreshPortion {
@@ -336,18 +351,24 @@ impl Command for RefreshPortion {
         Scope::All
     }
     async fn run(&self, ctx: &mut Ctx<'_>) -> Result<Option<Uuid>> {
-        const PORTION: i64 = 1000;
         let ids = sqlx::query_scalar!(
-            "select id from product where ($1::uuid is null or brand_id = $1) and ($2::uuid is null or id > $2) order by id limit $3 for update",
-            self.brand,
+            "select id from product where ($1::uuid is null or brand_id = $1) and ($2::uuid is null or id > $2)
+               and ($6::uuid[] is null or id = any($6)) and ($4::uuid is null or id in (select pc.product_id from product_category pc join category c on c.id = pc.category_id where c.path @> array[$4]))
+               and ($5::uuid is null or id in (select product_id from product_option where option_type_id = $5 union all select product_id from product_attribute where attribute_id = $5))
+             order by id limit $3 for update",
+            self.whose.brand,
             self.after,
-            PORTION
+            PORTION as i64,
+            self.whose.category,
+            self.whose.uses,
+            self.whose.ids.as_deref()
         )
         .fetch_all(&mut *ctx.db)
         .await?;
         let l = languages(&mut *ctx.db).await?;
         refresh(&mut *ctx.db, &l.main, &ids).await?;
-        Ok(if ids.len() as i64 == PORTION { ids.last().copied() } else { None })
+        crate::search::refresh(&mut *ctx.db, &l.main, &ids).await?;
+        Ok(if ids.len() == PORTION { ids.last().copied() } else { None })
     }
 }
 

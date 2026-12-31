@@ -10,6 +10,7 @@ publish.workspace = true
 fluent-bundle = "0.16"
 minijinja = { version = "3.1", default-features = false, features = ["builtins", "debug", "fuel", "json", "macros", "multi_template", "serde", "std_collections"] }
 rust-embed = "8"
+rust_decimal.workspace = true
 serde.workspace = true
 sha2.workspace = true
 hex.workspace = true

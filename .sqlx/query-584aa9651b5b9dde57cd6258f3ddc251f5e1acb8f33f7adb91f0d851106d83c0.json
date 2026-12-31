@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select o.product_id, o.variant_id, o.option_type_id, o.option_value_id from variant_option_value o\n         join variant v on v.id = o.variant_id and v.status = 'active' where o.product_id = any($1) order by o.variant_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "product_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "variant_option_value",
+            "name": "product_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "variant_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "variant_option_value",
+            "name": "variant_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "option_type_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "variant_option_value",
+            "name": "option_type_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "option_value_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "variant_option_value",
+            "name": "option_value_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "584aa9651b5b9dde57cd6258f3ddc251f5e1acb8f33f7adb91f0d851106d83c0"
+}

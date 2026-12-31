@@ -13,6 +13,7 @@ pub mod error;
 pub mod exec;
 pub mod media;
 pub mod queue;
+mod search;
 pub mod secrets;
 pub mod settings;
 pub mod staff;

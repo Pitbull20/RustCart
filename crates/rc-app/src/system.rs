@@ -216,11 +216,11 @@ pub fn register(w: crate::worker::Worker) -> crate::worker::Worker {
     })
     .job(catalog::product::REFRESH, |app, job, lease| {
         Box::pin(async move {
-            let brand = job.payload["brand"].as_str().and_then(|b| b.parse().ok());
-            let mut after = None;
+            let whose = serde_json::from_value(job.payload.clone()).map_err(AppError::from)?;
+            let mut portion = catalog::product::RefreshPortion { whose, after: None };
             loop {
-                after = app.execute(&crate::worker::who(lease), &catalog::product::RefreshPortion { brand, after }).await?;
-                if after.is_none() {
+                portion.after = app.execute(&crate::worker::who(lease), &portion).await?;
+                if portion.after.is_none() {
                     return Ok(());
                 }
             }
