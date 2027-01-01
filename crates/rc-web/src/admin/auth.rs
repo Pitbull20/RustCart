@@ -10,7 +10,7 @@ use axum::response::{IntoResponse, Response};
 use rc_app::access::{Actor, Grant, Mfa};
 use rc_app::{auth, staff};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -86,6 +86,8 @@ struct Profile {
     permissions: Vec<String>,
     /// Those of them that cover the whole business, not just some stores.
     everywhere: Vec<String>,
+    /// And those that somebody has only in some stores.
+    by_store: BTreeMap<Uuid, Vec<String>>,
 }
 #[utoipa::path(get, path = "/auth/me", responses((status = 200, body = Profile)))]
 async fn me(State(web): State<Web>, Me(who): Me) -> Answer<Profile> {
@@ -100,6 +102,10 @@ async fn me(State(web): State<Web>, Me(who): Me) -> Answer<Profile> {
         let all: BTreeSet<_> = grants.iter().filter(|g| wanted(g)).flat_map(|g| g.permissions.iter().cloned()).collect();
         all.into_iter().collect()
     };
+    let mut by_store = BTreeMap::<Uuid, BTreeSet<String>>::new();
+    for (store, g) in grants.iter().filter(|g| g.vendor.is_none()).filter_map(|g| Some((g.store?, g))) {
+        by_store.entry(store).or_default().extend(g.permissions.iter().cloned());
+    }
     Ok(Json(Profile {
         state: "signed_in",
         id: Some(*id),
@@ -108,6 +114,7 @@ async fn me(State(web): State<Web>, Me(who): Me) -> Answer<Profile> {
         mfa: *mfa == Mfa::Passed,
         permissions: keys(|_| true),
         everywhere: keys(|g| g.store.is_none() && g.vendor.is_none()),
+        by_store: by_store.into_iter().map(|(store, keys)| (store, keys.into_iter().collect())).collect(),
     }))
 }
 

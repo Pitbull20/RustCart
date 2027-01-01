@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into shipping_method (id, store_id, vendor_id, kind, label, note, tax_class_id, tariff, conditions, enabled, position)\n             values ($1, $2, (select id from vendor where is_house), $3, $4, $5, $6, $7, $8, $9, $10)\n             on conflict (id) do update set kind = excluded.kind, label = excluded.label, note = excluded.note, tax_class_id = excluded.tax_class_id,\n                tariff = excluded.tariff, conditions = excluded.conditions, enabled = excluded.enabled, position = excluded.position\n             where shipping_method.store_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Jsonb",
+        "Jsonb",
+        "Uuid",
+        "Jsonb",
+        "Jsonb",
+        "Bool",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "49530526e47a6b6eafaf124833aebc1c7b9f91af1fff42a3cded028560d58840"
+}

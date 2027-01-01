@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select name, sum(amount_minor)::bigint as \"amount!\" from order_tax where order_id = $1 group by name, percent having sum(amount_minor) > 0 order by percent desc, name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "order_tax",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "amount!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "9da2f873e470344695561fa7e848ca25055996147f62dc22e29b478aed072f17"
+}

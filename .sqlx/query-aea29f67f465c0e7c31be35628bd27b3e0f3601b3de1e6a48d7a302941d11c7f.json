@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from payment_method where store_id = $1 and id <> all($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "aea29f67f465c0e7c31be35628bd27b3e0f3601b3de1e6a48d7a302941d11c7f"
+}

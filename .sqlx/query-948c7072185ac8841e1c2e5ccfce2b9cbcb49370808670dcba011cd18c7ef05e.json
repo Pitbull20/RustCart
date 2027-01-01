@@ -1,0 +1,72 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select s.id, s.carrier, s.tracking_no, s.tracking_url, to_char(s.shipped_at at time zone $2, 'YYYY-MM-DD') as sent_on\n         from shipment s join sub_order p on p.id = s.sub_order_id where p.order_id = $1 and s.state not in ('draft', 'cancelled') order by s.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "shipment",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "carrier",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "shipment",
+            "name": "carrier"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "tracking_no",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "shipment",
+            "name": "tracking_no"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "tracking_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "shipment",
+            "name": "tracking_url"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "sent_on",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "948c7072185ac8841e1c2e5ccfce2b9cbcb49370808670dcba011cd18c7ef05e"
+}

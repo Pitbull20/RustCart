@@ -1205,6 +1205,122 @@
         }
       }
     },
+    "/api/admin/v1/mail": {
+      "get": {
+        "operationId": "get_mail",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "query",
+            "description": "Nothing means common for all stores.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "save_mail",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "query",
+            "description": "Nothing means common for all stores.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutMail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/mail/test": {
+      "post": {
+        "summary": "Sends a letter at once, with what has been saved.",
+        "operationId": "test_mail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestMail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestedMail"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/v1/media": {
       "get": {
         "operationId": "list_media",
@@ -1888,6 +2004,322 @@
             }
           },
           "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/orders": {
+      "get": {
+        "summary": "The latest go first.",
+        "operationId": "list_orders",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "A number, a name, an address of mail, digits of a phone.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "open",
+                "to_ship",
+                "unpaid",
+                "completed",
+                "cancelled"
+              ]
+            }
+          },
+          {
+            "name": "store",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/orders/{id}": {
+      "get": {
+        "operationId": "get_order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderView"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/orders/{id}/cancel": {
+      "post": {
+        "summary": "Only while nothing has been sent. Its goods can be sold to others again.",
+        "operationId": "cancel_order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/orders/{id}/notes": {
+      "post": {
+        "operationId": "add_order_note",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/orders/{id}/pay": {
+      "post": {
+        "summary": "The money has come: a courier has brought it, or it is on the bank account.",
+        "operationId": "pay_order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/orders/{id}/ship": {
+      "post": {
+        "summary": "Writes down a parcel and takes its goods off the stock. Without `lines` it is everything that is left.",
+        "operationId": "ship_order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShipOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
             "content": {
               "application/json": {
                 "schema": {
@@ -3067,6 +3499,26 @@
         }
       }
     },
+    "/api/admin/v1/shipping-methods": {
+      "get": {
+        "summary": "Names only, for promotions that are for some of them.",
+        "operationId": "list_shipping_methods",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShippingName"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/v1/staff": {
       "get": {
         "operationId": "list_staff",
@@ -3350,6 +3802,88 @@
         },
         "responses": {
           "204": {},
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/stores/{id}/selling": {
+      "get": {
+        "operationId": "get_selling",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Selling"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Replaces everything: ways of delivery, ways to pay and charges that are not here are deleted.",
+        "operationId": "save_selling",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutSelling"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4586,6 +5120,70 @@
   },
   "components": {
     "schemas": {
+      "AddNote": {
+        "type": "object",
+        "description": "A word about the order: for those who work here, or for the customer, who gets it by mail.",
+        "properties": {
+          "text": {
+            "type": "string",
+            "default": ""
+          },
+          "to_customer": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "Address": {
+        "type": "object",
+        "description": "Where it goes and who it is for.",
+        "properties": {
+          "city": {
+            "type": "string",
+            "default": ""
+          },
+          "company": {
+            "type": "string",
+            "default": ""
+          },
+          "country": {
+            "type": "string",
+            "description": "Two letters.",
+            "default": ""
+          },
+          "kind": {
+            "type": "string",
+            "description": "`address`, `branch` of a post office, `pickup`, or `none` if there is nothing to bring.",
+            "default": ""
+          },
+          "line1": {
+            "type": "string",
+            "description": "The street, or the number of the post office.",
+            "default": ""
+          },
+          "line2": {
+            "type": "string",
+            "default": ""
+          },
+          "name": {
+            "type": "string",
+            "default": ""
+          },
+          "postcode": {
+            "type": "string",
+            "default": ""
+          },
+          "region": {
+            "type": "string",
+            "default": ""
+          },
+          "tax_number": {
+            "type": "string",
+            "default": ""
+          }
+        }
+      },
       "ApiClientView": {
         "type": "object",
         "required": [
@@ -4682,6 +5280,41 @@
             "description": "Shown once."
           }
         }
+      },
+      "Area": {
+        "type": "object",
+        "properties": {
+          "closed": {
+            "type": "boolean",
+            "description": "It does not go there, although it goes to the rest of the country.",
+            "default": false
+          },
+          "countries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Empty: everywhere that no other area names.",
+            "default": []
+          },
+          "postcodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only these postcodes of the countries: `79000`, all that begin so: `79*`, from one to another: `01001..04999`.",
+            "default": []
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "description": "From the lowest. The first one begins with zero.",
+            "default": []
+          }
+        },
+        "additionalProperties": false
       },
       "Asked": {
         "type": "object",
@@ -5153,6 +5786,14 @@
             "type": "boolean"
           }
         }
+      },
+      "Basis": {
+        "type": "string",
+        "enum": [
+          "flat",
+          "weight",
+          "items"
+        ]
       },
       "Block": {
         "type": "object",
@@ -5721,6 +6362,30 @@
           }
         }
       },
+      "CancelOrder": {
+        "type": "object",
+        "description": "Nothing has been sent yet, and nothing will be.",
+        "properties": {
+          "notify": {
+            "type": "boolean",
+            "default": false
+          },
+          "reason": {
+            "type": "string",
+            "description": "The customer sees it.",
+            "default": ""
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": null
+          }
+        },
+        "additionalProperties": false
+      },
       "CatalogMeta": {
         "type": "object",
         "description": "What forms of the catalogue need to know before they can be drawn.",
@@ -5982,6 +6647,16 @@
           }
         },
         "additionalProperties": false
+      },
+      "ChargeKind": {
+        "type": "string",
+        "enum": [
+          "shipping",
+          "handling",
+          "low_order",
+          "payment",
+          "other"
+        ]
       },
       "Code": {
         "type": "object",
@@ -6252,6 +6927,29 @@
                 "minimum": 0
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "The delivery costs nothing. It works together with everything else.",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "free_delivery"
+                ]
+              },
+              "methods": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Ways of delivery that it is for. Empty: any."
+              }
+            }
           }
         ]
       },
@@ -6280,6 +6978,71 @@
           "confirm": {
             "type": "string",
             "description": "The id of the module, typed by hand."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Extra": {
+        "type": "object",
+        "description": "Packing, a small order, a way to pay that costs money.",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "amounts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ChargeKind"
+          },
+          "percent": {
+            "type": "string",
+            "description": "Of goods after discounts together with their delivery."
+          },
+          "when": {
+            "$ref": "#/components/schemas/When"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ExtraCharge": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "tax_class",
+          "rule",
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "rule": {
+            "$ref": "#/components/schemas/Extra"
+          },
+          "tax_class": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "additionalProperties": false
@@ -7008,6 +7771,83 @@
           }
         }
       },
+      "MailInput": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The address that letters come from. Mail servers usually want it to be the one of the account.",
+            "default": ""
+          },
+          "host": {
+            "type": "string",
+            "description": "Empty: no letters are sent. For a store: through the common server.",
+            "default": ""
+          },
+          "notify": {
+            "type": "string",
+            "description": "Where new orders are told about. Several addresses are separated by commas.",
+            "default": ""
+          },
+          "port": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": null,
+            "minimum": 0
+          },
+          "security": {
+            "type": "string",
+            "description": "`tls`, `starttls` or `none`.",
+            "default": ""
+          },
+          "user": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "additionalProperties": false
+      },
+      "MailView": {
+        "type": "object",
+        "required": [
+          "own",
+          "has_password",
+          "ready",
+          "version"
+        ],
+        "properties": {
+          "common": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MailInput",
+                "description": "For a store: what is common for all of them and works where it has nothing of its own."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_password": {
+            "type": "boolean",
+            "description": "There is a password. It is never shown."
+          },
+          "own": {
+            "$ref": "#/components/schemas/MailInput",
+            "description": "What is written here."
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "Letters can be sent."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "MediaLink": {
         "type": "object",
         "required": [
@@ -7667,6 +8507,602 @@
         },
         "additionalProperties": false
       },
+      "OrderCharge": {
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "discount_minor",
+          "net_minor",
+          "tax_minor",
+          "gross_minor"
+        ],
+        "properties": {
+          "discount_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "gross_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`shipping`, `handling`, `low_order`, `payment` or `other`."
+          },
+          "name": {
+            "type": "string"
+          },
+          "net_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tax_minor": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "OrderCounts": {
+        "type": "object",
+        "description": "How much work there is, whatever is being looked for.",
+        "required": [
+          "to_ship",
+          "unpaid"
+        ],
+        "properties": {
+          "to_ship": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unpaid": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "OrderDiscount": {
+        "type": "object",
+        "required": [
+          "label",
+          "amount_minor"
+        ],
+        "properties": {
+          "amount_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "OrderEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "at",
+          "kind",
+          "customer_visible",
+          "message",
+          "data",
+          "actor"
+        ],
+        "properties": {
+          "actor": {
+            "type": "string",
+            "description": "`customer`, `system`, `staff` or `api`."
+          },
+          "at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "customer_visible": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": "object"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`placed`, `paid`, `shipped`, `cancelled`, `note`, `letter` or `no_letter`."
+          },
+          "message": {
+            "type": "string"
+          },
+          "staff": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who has done it, if it was a person who works here."
+          }
+        }
+      },
+      "OrderLine": {
+        "type": "object",
+        "required": [
+          "id",
+          "variant",
+          "product",
+          "kind",
+          "sku",
+          "name",
+          "options",
+          "qty",
+          "shipped",
+          "unit_price",
+          "discount_minor",
+          "net_minor",
+          "tax_minor",
+          "gross_minor"
+        ],
+        "properties": {
+          "discount_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "gross_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "media_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "net_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "`Color: red, Size: 42`"
+          },
+          "product": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "qty": {
+            "type": "string"
+          },
+          "shipped": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "tax_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unit_price": {
+            "type": "string",
+            "description": "As the customer has seen it."
+          },
+          "variant": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "OrderPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "counts"
+        ],
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/OrderCounts"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderRow"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "OrderPayment": {
+        "type": "object",
+        "required": [
+          "id",
+          "module",
+          "name",
+          "state",
+          "amount_minor",
+          "captured_minor",
+          "refunded_minor"
+        ],
+        "properties": {
+          "amount_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "captured_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "module": {
+            "type": "string",
+            "description": "`core.cod` or `core.invoice`."
+          },
+          "name": {
+            "type": "string"
+          },
+          "refunded_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
+      "OrderRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "store",
+          "placed_at",
+          "name",
+          "email",
+          "total_minor",
+          "currency",
+          "exponent",
+          "state",
+          "payment_status",
+          "fulfillment_status",
+          "place",
+          "lines"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "exponent": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many digits after the point it has: 2 for UAH, 0 for JPY."
+          },
+          "fulfillment_status": {
+            "type": "string",
+            "description": "`unfulfilled`, `partial`, `fulfilled` or `not_required`."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lines": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "payment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How it is paid, as the customer has seen it."
+          },
+          "payment_status": {
+            "type": "string",
+            "description": "`unpaid`, `partially_paid`, `paid`, `overpaid`, `partially_refunded` or `refunded`."
+          },
+          "place": {
+            "type": "string",
+            "description": "`address`, `branch`, `pickup` or `none`."
+          },
+          "placed_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "shipping": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "description": "`open`, `completed` or `cancelled`."
+          },
+          "store": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "total_minor": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "OrderShipment": {
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "carrier",
+          "tracking_no",
+          "tracking_url",
+          "lines"
+        ],
+        "properties": {
+          "carrier": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShippedLine"
+            }
+          },
+          "shipped_at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "tracking_no": {
+            "type": "string"
+          },
+          "tracking_url": {
+            "type": "string"
+          }
+        }
+      },
+      "OrderTax": {
+        "type": "object",
+        "required": [
+          "name",
+          "percent",
+          "base_minor",
+          "amount_minor"
+        ],
+        "properties": {
+          "amount_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "base_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "percent": {
+            "type": "string"
+          }
+        }
+      },
+      "OrderView": {
+        "type": "object",
+        "description": "All sums are in cents of `currency`.",
+        "required": [
+          "id",
+          "number",
+          "store",
+          "placed_at",
+          "state",
+          "payment_status",
+          "fulfillment_status",
+          "email",
+          "phone",
+          "locale",
+          "address",
+          "comment",
+          "currency",
+          "exponent",
+          "prices_include_tax",
+          "net_minor",
+          "tax_minor",
+          "total_minor",
+          "lines",
+          "charges",
+          "discounts",
+          "taxes",
+          "payments",
+          "shipments",
+          "events",
+          "earlier",
+          "version"
+        ],
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "charges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderCharge"
+            }
+          },
+          "comment": {
+            "type": "string",
+            "description": "Of the customer."
+          },
+          "currency": {
+            "type": "string"
+          },
+          "customer_ip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "discounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderDiscount"
+            }
+          },
+          "earlier": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many orders this customer has made before, by the address of mail."
+          },
+          "email": {
+            "type": "string"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderEvent"
+            },
+            "description": "The latest goes first."
+          },
+          "exponent": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many digits after the point it has: 2 for UAH, 0 for JPY."
+          },
+          "fulfillment_status": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLine"
+            }
+          },
+          "locale": {
+            "type": "string"
+          },
+          "net_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "payment_due_at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Time",
+                "description": "It is cancelled then, if it is not paid."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payment_status": {
+            "type": "string"
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderPayment"
+            }
+          },
+          "phone": {
+            "type": "string"
+          },
+          "placed_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "prices_include_tax": {
+            "type": "boolean",
+            "description": "How the customer has seen prices."
+          },
+          "shipments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderShipment"
+            }
+          },
+          "state": {
+            "type": "string"
+          },
+          "store": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tax_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "taxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderTax"
+            }
+          },
+          "total_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Pass it back with every change."
+          }
+        }
+      },
       "PackageForm": {
         "type": "object",
         "required": [
@@ -8036,6 +9472,108 @@
             "propertyNames": {
               "type": "string"
             }
+          }
+        },
+        "additionalProperties": false
+      },
+      "PayOrder": {
+        "type": "object",
+        "description": "The money has come.",
+        "properties": {
+          "amount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "All that is left, if it is not written.",
+            "default": null
+          },
+          "note": {
+            "type": "string",
+            "description": "For those who work here: the number of a bank document.",
+            "default": ""
+          },
+          "notify": {
+            "type": "boolean",
+            "description": "Write to the customer.",
+            "default": false
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": null
+          }
+        },
+        "additionalProperties": false
+      },
+      "PaymentKind": {
+        "type": "string",
+        "enum": [
+          "cod",
+          "invoice"
+        ]
+      },
+      "PaymentMethod": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "hold_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "An order that has not been paid by then is cancelled, and its goods can be sold to others."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "instructions": {
+            "type": "object",
+            "description": "What to do after the order: the bank account. Customers see it on the page of the order and in the letter.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PaymentKind"
+          },
+          "label": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": "object",
+            "description": "Next to it in the checkout.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "when": {
+            "$ref": "#/components/schemas/When"
           }
         },
         "additionalProperties": false
@@ -8728,9 +10266,24 @@
           "state",
           "mfa",
           "permissions",
-          "everywhere"
+          "everywhere",
+          "by_store"
         ],
         "properties": {
+          "by_store": {
+            "type": "object",
+            "description": "And those that somebody has only in some stores.",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           "email": {
             "type": [
               "string",
@@ -9064,6 +10617,32 @@
         },
         "additionalProperties": false
       },
+      "PutMail": {
+        "type": "object",
+        "required": [
+          "mail"
+        ],
+        "properties": {
+          "mail": {
+            "$ref": "#/components/schemas/MailInput"
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Without it the one that is there stays. An empty one is forgotten."
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
       "PutMenu": {
         "type": "object",
         "properties": {
@@ -9108,6 +10687,26 @@
         "properties": {
           "promotion": {
             "$ref": "#/components/schemas/PromotionInput"
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "From the last read; protects from overwriting somebody else's changes."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PutSelling": {
+        "type": "object",
+        "required": [
+          "selling"
+        ],
+        "properties": {
+          "selling": {
+            "$ref": "#/components/schemas/SellingInput"
           },
           "version": {
             "type": [
@@ -9401,6 +11000,83 @@
         },
         "additionalProperties": false
       },
+      "Selling": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SellingInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "version"
+            ],
+            "properties": {
+              "version": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Pass it back when saving."
+              }
+            }
+          }
+        ]
+      },
+      "SellingInput": {
+        "type": "object",
+        "required": [
+          "ask_phone",
+          "order_prefix",
+          "tax_abroad",
+          "price_abroad",
+          "shippings",
+          "payments",
+          "extras"
+        ],
+        "properties": {
+          "ask_phone": {
+            "type": "string",
+            "description": "`needed`, `optional` or `no`."
+          },
+          "extras": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtraCharge"
+            }
+          },
+          "order_prefix": {
+            "type": "string",
+            "description": "Goes before the number of an order: `UA-1001`."
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentMethod"
+            }
+          },
+          "price_abroad": {
+            "type": "string",
+            "description": "What stays the same where the tax is another one: `price` that the customer pays or `net` that is left without it."
+          },
+          "shippings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShippingMethod"
+            }
+          },
+          "tax_abroad": {
+            "type": "string",
+            "description": "What is paid in countries that have no rates of their own: `home` for the tax of the store, `none` for nothing."
+          },
+          "terms_page": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "A page with the conditions. Nobody can buy without agreeing to it."
+          }
+        },
+        "additionalProperties": false
+      },
       "SettingsView": {
         "type": "object",
         "required": [
@@ -9429,6 +11105,170 @@
             "type": "integer",
             "format": "int64",
             "description": "Pass it back when saving, so that two people do not overwrite each other."
+          }
+        }
+      },
+      "ShipLine": {
+        "type": "object",
+        "required": [
+          "line",
+          "qty"
+        ],
+        "properties": {
+          "line": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "qty": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ShipOrder": {
+        "type": "object",
+        "description": "The goods have gone, or the customer has come for them.",
+        "properties": {
+          "carrier": {
+            "type": "string",
+            "description": "Who brings it, as the customer knows them.",
+            "default": ""
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShipLine"
+            },
+            "description": "Everything that is left, if it is empty.",
+            "default": []
+          },
+          "notify": {
+            "type": "boolean",
+            "default": false
+          },
+          "tracking_no": {
+            "type": "string",
+            "default": ""
+          },
+          "tracking_url": {
+            "type": "string",
+            "description": "Where the customer can look where it is.",
+            "default": ""
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": null
+          }
+        },
+        "additionalProperties": false
+      },
+      "ShippedLine": {
+        "type": "object",
+        "required": [
+          "line",
+          "qty"
+        ],
+        "properties": {
+          "line": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "qty": {
+            "type": "string"
+          }
+        }
+      },
+      "ShippingKind": {
+        "type": "string",
+        "enum": [
+          "address",
+          "branch",
+          "pickup"
+        ]
+      },
+      "ShippingMethod": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "tax_class",
+          "tariff",
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A new one comes with a new id."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ShippingKind"
+          },
+          "label": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": "object",
+            "description": "How long it takes. For a pickup: where to come and when.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "tariff": {
+            "$ref": "#/components/schemas/Tariff"
+          },
+          "tax_class": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "when": {
+            "$ref": "#/components/schemas/When"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ShippingName": {
+        "type": "object",
+        "description": "Names of ways of delivery, for promotions that are for some of them.",
+        "required": [
+          "id",
+          "store",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "store": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -9558,6 +11398,38 @@
             "description": "`invited`, `active` or `disabled`."
           }
         }
+      },
+      "Step": {
+        "type": "object",
+        "properties": {
+          "amounts": {
+            "type": "object",
+            "default": {},
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "from": {
+            "type": "string",
+            "description": "From so many kilograms or pieces on.",
+            "default": "0"
+          },
+          "per_unit": {
+            "type": "object",
+            "description": "For each one above `from`, besides the amount.",
+            "default": {},
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
       },
       "StockChange": {
         "type": "object",
@@ -9897,6 +11769,44 @@
           }
         }
       },
+      "Tariff": {
+        "type": "object",
+        "description": "What a way of delivery costs.",
+        "properties": {
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Area"
+            },
+            "description": "Where it goes. The most exact one counts: a postcode, then a country, then the rest of the world.",
+            "default": []
+          },
+          "by": {
+            "$ref": "#/components/schemas/Basis",
+            "default": "flat"
+          },
+          "free_from": {
+            "type": "object",
+            "description": "Costs nothing from this sum of goods after discounts on.",
+            "default": {},
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "max_weight": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "In kilograms. Nothing heavier is taken.",
+            "default": null
+          }
+        },
+        "additionalProperties": false
+      },
       "TaxClass": {
         "type": "object",
         "required": [
@@ -10014,6 +11924,40 @@
             "items": {
               "$ref": "#/components/schemas/TaxRate"
             }
+          }
+        }
+      },
+      "TestMail": {
+        "type": "object",
+        "required": [
+          "store",
+          "to"
+        ],
+        "properties": {
+          "common": {
+            "type": "boolean",
+            "description": "Try the settings that are common for all stores, and not those of this one."
+          },
+          "store": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Whose letter it is."
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TestedMail": {
+        "type": "object",
+        "properties": {
+          "trouble": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the mail server has answered, if it did not take the letter."
           }
         }
       },
@@ -10387,6 +12331,60 @@
               "null"
             ],
             "default": null
+          }
+        },
+        "additionalProperties": false
+      },
+      "When": {
+        "type": "object",
+        "description": "When something is offered. Everything has to be true, and what is not named does not matter.",
+        "properties": {
+          "below": {
+            "type": "object",
+            "description": "And less than this.",
+            "default": {},
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "countries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": []
+          },
+          "from": {
+            "type": "object",
+            "description": "Goods after discounts cost this much or more, by currencies.",
+            "default": {},
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Only with one of these ways to pay.",
+            "default": []
+          },
+          "shippings": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Only with one of these ways of delivery.",
+            "default": []
           }
         },
         "additionalProperties": false

@@ -16,7 +16,7 @@ import { MeContext } from "./access";
 import { Remedies } from "./Remedies";
 import { Shell } from "./Shell";
 
-const nobody: Profile = { state: "anonymous", mfa: false, permissions: [], everywhere: [] };
+const nobody: Profile = { state: "anonymous", mfa: false, permissions: [], everywhere: [], by_store: {} };
 
 export function App() {
   const { t } = useI18n();

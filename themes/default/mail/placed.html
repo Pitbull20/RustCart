@@ -1,0 +1,15 @@
+{% extends "mail/layout.html" %}
+{% block subject %}{{ t("mail-placed-subject", number=order.number) }}{% endblock %}
+{% block main %}
+<h1 style="margin:0 0 12px;font-size:26px;line-height:1.15">{{ t("order-thanks") }}</h1>
+<p style="margin:0 0 20px">{{ t("mail-placed", number=order.number, date=order.placed_on|date) }}</p>
+{% if order.due %}
+<p style="margin:0 0 6px"><strong>{{ t("order-due", sum=order.due|money) }}</strong><br>{{ order.payment }}{% if order.due_on %}. {{ t("order-due-on", date=order.due_on|date) }}{% endif %}</p>
+{% if order.instructions %}<p style="margin:0 0 20px;padding:12px 16px;background:{{ settings.wall }}">{{ order.instructions.text|lines }}</p>{% endif %}
+{% endif %}
+{% include "partials/mail-order.html" %}
+{% if order.shipping %}<p style="margin:0 0 6px"><strong>{{ order.shipping }}</strong></p>{% endif %}
+{% if order.shipping_note %}<p style="margin:0 0 12px">{{ order.shipping_note.text|lines }}</p>{% endif %}
+{% if order.person %}{% set person = order.person %}<div style="margin:0 0 24px">{% include "partials/address.html" %}</div>{% endif %}
+{% include "partials/mail-button.html" %}
+{% endblock %}

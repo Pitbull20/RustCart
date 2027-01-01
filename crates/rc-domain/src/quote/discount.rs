@@ -1,7 +1,7 @@
 //! Prices of lines and everything that makes them lower.
 
 use super::promotion::{Conditions, Effect, Promotion, Refusal, amount};
-use super::{Applied, Goods, Line, PricedLine, Refused, Rules, least, part, sum, weight};
+use super::{Applied, FreeDelivery, Goods, Line, PricedLine, Refused, Rules, least, part, sum, weight};
 use rc_kernel::{Money, MoneyError, UnitPrice};
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
@@ -29,9 +29,18 @@ pub fn price_goods(rules: Rules, lines: &[Line], promotions: &[Promotion]) -> Re
     let refuse = |n: usize, why| Refused { promotion: promotions[n].id, code: promotions[n].code.clone(), why };
 
     // Each alone first: what cannot work at all is left out, and of a group the best one is found.
-    let (mut single, mut refused) = (Vec::new(), Vec::new());
+    let (mut single, mut refused, mut waiting) = (Vec::new(), Vec::new(), Vec::new());
     let mut groups: BTreeMap<&str, Vec<Rival>> = BTreeMap::new();
     for (n, p) in promotions.iter().enumerate() {
+        if let Effect::FreeDelivery { methods } = &p.effect {
+            match c.trouble(&p.conditions)? {
+                Some(why) => refused.push(refuse(n, why)),
+                None => {
+                    waiting.push((Reverse(p.priority), FreeDelivery { promotion: p.id, code: p.code.clone(), methods: methods.clone() }))
+                }
+            }
+            continue;
+        }
         match (c.cut(p, &c.full)?, p.exclusive_group.as_deref()) {
             (Err(why), _) => refused.push(refuse(n, why)),
             (Ok(_), None) => single.push(n),
@@ -39,6 +48,7 @@ pub fn price_goods(rules: Rules, lines: &[Line], promotions: &[Promotion]) -> Re
         }
     }
     groups.values_mut().for_each(|g| g.sort_unstable());
+    waiting.sort_by_key(|(priority, w)| (*priority, w.promotion));
     loop {
         let best = groups.values().filter_map(|g| g.last().map(|best| best.3));
         let (mut goods, fallen) = c.apply(single.iter().copied().chain(best))?;
@@ -54,6 +64,7 @@ pub fn price_goods(rules: Rules, lines: &[Line], promotions: &[Promotion]) -> Re
         refused.extend(fallen.into_iter().map(|(n, why)| refuse(n, why)));
         refused.extend(groups.values().flat_map(|g| g.iter().rev().skip(1)).map(|(.., n)| refuse(*n, Refusal::Better)));
         goods.refused = refused;
+        goods.waiting = waiting.into_iter().map(|w| w.1).collect();
         return Ok(goods);
     }
 }
@@ -88,20 +99,22 @@ impl Counter<'_> {
             }
             applied.push(Applied { promotion: p.id, code: p.code.clone(), amount: sum(self.rules.currency, cut)? });
         }
-        Ok((Goods { rules: self.rules, lines, applied, refused: vec![] }, fallen))
+        Ok((Goods { rules: self.rules, lines, charges: vec![], applied, refused: vec![], waiting: vec![] }, fallen))
+    }
+    /// Why its conditions do not let it work.
+    fn trouble(&self, of: &Conditions) -> Result<Option<Refusal>, MoneyError> {
+        let fits: Vec<bool> = self.lines.iter().map(|l| of.is_for(l)).collect();
+        if !fits.contains(&true) { Ok(Some(Refusal::NoGoods)) } else { self.too_little(of, &fits) }
     }
     /// `left` is what other discounts have not taken. Conditions look at full prices: a discount must not switch off
     /// another one.
     fn cut(&self, p: &Promotion, left: &[Money]) -> Result<Cut, MoneyError> {
         let (rules, of) = (self.rules, &p.conditions);
         let zero = Money::zero(rules.currency);
-        let fits: Vec<bool> = self.lines.iter().map(|l| of.is_for(l)).collect();
-        if !fits.contains(&true) {
-            return Ok(Err(Refusal::NoGoods));
-        }
-        if let Some(why) = self.too_little(of, &fits)? {
+        if let Some(why) = self.trouble(of)? {
             return Ok(Err(why));
         }
+        let fits: Vec<bool> = self.lines.iter().map(|l| of.is_for(l)).collect();
         let for_it = |n: usize| if fits[n] { left[n] } else { zero };
         let open: Vec<Money> = (0..left.len()).map(for_it).collect();
         let whole = sum(rules.currency, open.iter().copied())?;
@@ -128,6 +141,8 @@ impl Counter<'_> {
                 Ok(cut) => cut,
                 Err(why) => return Ok(Err(why)),
             },
+            // It takes nothing off goods.
+            Effect::FreeDelivery { .. } => return Ok(Err(Refusal::NothingLeft)),
         };
         if cut.iter().all(Money::is_zero) {
             return Ok(Err(Refusal::NothingLeft));

@@ -27,7 +27,7 @@ use tower_http::trace::TraceLayer;
 use utoipa::openapi::OpenApi;
 
 pub use error::Problem;
-pub use shop::{Wardrobe, check_package};
+pub use shop::{Wardrobe, check_package, letters};
 
 /// What handlers need.
 #[derive(Clone)]

@@ -7,8 +7,8 @@ use super::{AttributeValue, Product, ProductText, load, nothing, refresh};
 use crate::access::{Permission, Scope};
 use crate::catalog::address::{self, NewAddresses};
 use crate::catalog::{
-    Languages, announce, check_stores, diff, given, html, invalid, languages, no_repeats, number, optional_text, removable, removable_text,
-    signed_number, text,
+    Languages, announce, check_stores, diff, given, html, in_use, invalid, languages, no_repeats, number, optional_text, removable,
+    removable_text, signed_number, text,
 };
 use crate::error::{AppError, Result, violated};
 use crate::exec::{Command, Ctx};
@@ -494,9 +494,16 @@ impl Command for UpdateProduct {
 }
 /// Always in the same order, so that two bulk actions do not deadlock.
 pub(super) async fn lock(ctx: &mut Ctx<'_>, ids: &[Uuid]) -> Result<Vec<Product>> {
-    let there =
-        sqlx::query_scalar!("select id from product where id = any($1) order by id for update", ids).fetch_all(&mut *ctx.db).await?;
+    let there = lock_rows(ctx, ids).await?;
     load(&mut *ctx.db, &there).await
+}
+/// Those of them that are there. Variants too, all at once: orders lock them by their ids, and whoever takes them one by one
+/// in an order of their own meets an order halfway.
+pub(in crate::catalog) async fn lock_rows(ctx: &mut Ctx<'_>, products: &[Uuid]) -> Result<Vec<Uuid>> {
+    let there =
+        sqlx::query_scalar!("select id from product where id = any($1) order by id for update", products).fetch_all(&mut *ctx.db).await?;
+    sqlx::query!("select id from variant where product_id = any($1) order by id for no key update", &there).fetch_all(&mut *ctx.db).await?;
+    Ok(there)
 }
 
 /// A draft with the same contents. SKUs are new, and barcodes stay with the original: they belong to a real thing.
@@ -563,7 +570,10 @@ impl Command for DeleteProduct {
 }
 pub(super) async fn delete(ctx: &mut Ctx<'_>, old: &Product) -> Result<()> {
     // Variants go first: they point to options of the product, and a cascade takes those away in any order.
-    sqlx::query!("delete from variant where product_id = $1", old.id).execute(&mut *ctx.db).await?;
+    sqlx::query!("delete from variant where product_id = $1", old.id)
+        .execute(&mut *ctx.db)
+        .await
+        .map_err(in_use("sold", "an order has it: send it to the archive instead"))?;
     sqlx::query!("delete from product where id = $1", old.id).execute(&mut *ctx.db).await?;
     super::super::ready::changed(&mut *ctx.db, &[old.id]).await?;
     address::delete(&mut *ctx.db, old.id).await?;

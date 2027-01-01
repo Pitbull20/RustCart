@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into order_tax (id, order_id, order_line_id, order_charge_id, name, country, percent, base_minor, amount_minor)\n         select gen_random_uuid(), $1, l, c, n, nullif(k, ''), p, b, a\n         from unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[], $6::numeric[], $7::bigint[], $8::bigint[]) x(l, c, n, k, p, b, a)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "UuidArray",
+        "TextArray",
+        "TextArray",
+        "NumericArray",
+        "Int8Array",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "57f35048c725a8acf42fe6d351036986853325a722926faa7832f29f00721f56"
+}

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select v.id from variant v where v.id in (select variant_id from order_line where order_id = $1) order by v.id for no key update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "variant",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "258f7a8f16312451fec85f5d053a36c863dc18f3e0430305723bac93fd4eb900"
+}

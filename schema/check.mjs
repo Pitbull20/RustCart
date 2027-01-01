@@ -18,7 +18,7 @@ const { btree_gin } = await load('@electric-sql/pglite/contrib/btree_gin');
 const db = new PGlite({ extensions: { pg_trgm, btree_gist, btree_gin } });
 console.log((await db.query('select version()')).rows[0].version.split(' on ')[0]);
 // Платформа й основа каталогу вже стали міграціями, решта — проєкт майбутніх етапів.
-const migrated = ['0001_platform', '0003_catalog', '0004_storefront', '0006_search', '0007_content', '0008_themes', '0009_brands_and_relations', '0010_module_blocks', '0011_cart'].map((f) => join(here, `../crates/rc-db/migrations/${f}.sql`));
+const migrated = ['0001_platform', '0003_catalog', '0004_storefront', '0006_search', '0007_content', '0008_themes', '0009_brands_and_relations', '0010_module_blocks', '0011_cart', '0012_orders'].map((f) => join(here, `../crates/rc-db/migrations/${f}.sql`));
 for (const f of [...migrated, ...readdirSync(here).filter((f) => f.endsWith('.sql')).sort().map((f) => join(here, f))]) {
   await db.exec(readFileSync(f, 'utf8'));
   console.log('ok   схема', f.split(/[\\/]/).pop());
@@ -58,13 +58,13 @@ await q(`insert into customer_group(id,code,label) values ($1,'retail','{}')`, [
 
 const order = async (tx, { net = 10000, tax = 2000, lineNet = net, lineTax = tax, taxRows = lineTax, source = 'web', shipping = 0, qty = 1 } = {}) => {
   const o = uuid(), so = uuid(), l = uuid();
-  await tx.query(`insert into sales_order(id,number,store_id,source,email,locale,currency,billing_address,net_minor,tax_minor,total_minor)
-    values ($1,$2,$3,$4,'a@example.com','uk','UAH','{}',$5,$6,$7)`, [o, o, S, source, net, tax, net + tax]);
-  await tx.query(`insert into sub_order(id,order_id,vendor_id,number) values ($1,$2,$3,'1')`, [so, o, V]);
-  await tx.query(`insert into order_line(id,order_id,sub_order_id,variant_id,product_kind,sku,name,qty,unit_price,price_includes_tax,net_minor,tax_minor,gross_minor,position)
-    values ($1,$2,$3,$4,'physical','SKU-1','Товар',$8,120,true,$5,$6,$7,0)`, [l, o, so, VAR, lineNet, lineTax, lineNet + lineTax, qty]);
-  if (taxRows) await tx.query(`insert into order_tax(id,order_id,order_line_id,name,jurisdiction,percent,base_minor,amount_minor) values ($1,$2,$3,'ПДВ','UA',20,$4,$5)`, [uuid(), o, l, lineNet, taxRows]);
-  if (shipping) await tx.query(`insert into order_charge(id,order_id,sub_order_id,kind,name,price_includes_tax,net_minor,tax_minor,gross_minor) values ($1,$2,$3,'shipping','Доставка',true,$4,0,$4)`, [uuid(), o, so, shipping]);
+  await tx.query(`insert into sales_order(id,number,store_id,source,email,locale,currency,address,prices_include_tax,net_minor,tax_minor,total_minor)
+    values ($1,$2,$3,$4,'a@example.com','uk','UAH','{}',true,$5,$6,$7)`, [o, o, S, source, net, tax, net + tax]);
+  await tx.query(`insert into sub_order(id,order_id,vendor_id) values ($1,$2,$3)`, [so, o, V]);
+  await tx.query(`insert into order_line(id,order_id,sub_order_id,variant_id,product_kind,sku,name,qty,unit_price,net_minor,tax_minor,gross_minor,position)
+    values ($1,$2,$3,$4,'physical','SKU-1','Товар',$8,120,$5,$6,$7,0)`, [l, o, so, VAR, lineNet, lineTax, lineNet + lineTax, qty]);
+  if (taxRows) await tx.query(`insert into order_tax(id,order_id,order_line_id,name,country,percent,base_minor,amount_minor) values ($1,$2,$3,'ПДВ','UA',20,$4,$5)`, [uuid(), o, l, lineNet, taxRows]);
+  if (shipping) await tx.query(`insert into order_charge(id,order_id,sub_order_id,kind,name,net_minor,tax_minor,gross_minor,position) values ($1,$2,$3,'shipping','Доставка',$4,0,$4,0)`, [uuid(), o, so, shipping]);
   return { o, so, l };
 };
 const one = async (tx, sql, p) => (await tx.query(sql, p)).rows[0];
@@ -90,16 +90,32 @@ await rejects('рядок змінили, заголовок забули', /doe
   await tx.query(`update order_line set net_minor=1,gross_minor=tax_minor+1 where id=$1`, [l]);
 });
 await rejects('податок рядка не збігається з розкладкою', /tax breakdown/, (tx) => order(tx, { taxRows: 1 }));
+await accepts('резерв і залишок завжди сходяться', async (tx) => {
+  const { l } = await order(tx, { qty: 4 });
+  await tx.query(`update stock_level set on_hand=50, reserved=0 where variant_id=$1`, [VAR]);
+  const reserved = async () => Number((await one(tx, `select reserved r from stock_level where variant_id=$1 and location_id=$2`, [VAR, L])).r);
+  await tx.query(`insert into stock_reservation(order_line_id,location_id,variant_id,qty) values ($1,$2,$3,4)`, [l, L, VAR]);
+  expect('зарезервовано', await reserved(), 4);
+  await tx.query(`update stock_reservation set qty=1 where order_line_id=$1`, [l]);
+  expect('після часткової відправки', await reserved(), 1);
+  await tx.query(`delete from stock_reservation where order_line_id=$1`, [l]);
+  expect('після скасування', await reserved(), 0);
+});
+await rejects('резерв більший за залишок', /no_oversell/, async (tx) => {
+  const { l } = await order(tx, { qty: 999 });
+  await tx.query(`insert into stock_reservation(order_line_id,location_id,variant_id,qty) values ($1,$2,$3,999)`, [l, L, VAR]);
+});
+await rejects('видалити варіант, який продавали', /order_line_variant_id_fkey/, async (tx) => { await order(tx); await tx.query(`delete from variant where id=$1`, [VAR]); });
 await accepts('імпортоване замовлення з копійчаною різницею', (tx) => order(tx, { lineNet: 9999, source: 'import' }));
 
 // ---------- Оплата ----------
 const pay = async (tx, o, amount = 12000, purpose = 'order') => {
   const id = uuid();
-  await tx.query(`insert into payment(id,order_id,module_id,method,purpose,currency,amount_minor) values ($1,$2,'core.test','x',$3,'UAH',$4)`, [id, o, purpose, amount]);
+  await tx.query(`insert into payment(id,order_id,module_id,name,purpose,currency,amount_minor) values ($1,$2,'core.test','x',$3,'UAH',$4)`, [id, o, purpose, amount]);
   return id;
 };
 const txn = (tx, p, kind, amount, { state = 'succeeded', origin = 'provider', ref = uuid() } = {}) =>
-  tx.query(`insert into payment_transaction(id,payment_id,origin,kind,state,amount_minor,provider_ref,idempotency_key) values ($1,$2,$3,$4,$5,$6,$7,$8)`, [uuid(), p, origin, kind, state, amount, ref, uuid()]);
+  tx.query(`insert into payment_transaction(id,payment_id,origin,kind,state,amount_minor,provider_ref,idempotency_key,actor) values ($1,$2,$3,$4,$5,$6,$7,$8,'system')`, [uuid(), p, origin, kind, state, amount, ref, uuid()]);
 await rejects('наша команда списує більше за платіж', /capture exceeds/, async (tx) => txn(tx, await pay(tx, (await order(tx)).o), 'capture', 12001, { origin: 'core', state: 'pending' }));
 await rejects('два повернення разом більші за списане', /refund exceeds/, async (tx) => {
   const p = await pay(tx, (await order(tx)).o); await txn(tx, p, 'capture', 5000);
@@ -108,7 +124,7 @@ await rejects('два повернення разом більші за спис
 await accepts('запізніле «списано» не стирає повернення', async (tx) => {
   const p = await pay(tx, (await order(tx)).o);
   await txn(tx, p, 'capture', 12000, { ref: 'ch_1' }); await txn(tx, p, 'refund', 5000, { ref: 're_1' });
-  await tx.query(`insert into payment_transaction(id,payment_id,origin,kind,state,amount_minor,provider_ref) values ($1,$2,'provider','capture','succeeded',12000,'ch_1') on conflict do nothing`, [uuid(), p]);
+  await tx.query(`insert into payment_transaction(id,payment_id,origin,kind,state,amount_minor,provider_ref,actor) values ($1,$2,'provider','capture','succeeded',12000,'ch_1','system') on conflict do nothing`, [uuid(), p]);
   const x = await one(tx, `select * from payment where id=$1`, [p]);
   expect('списано', x.captured_minor, 12000); expect('повернено', x.refunded_minor, 5000);
 });
@@ -117,14 +133,14 @@ await accepts('переплату й чарджбек записано як фа
   expect('чарджбек', (await one(tx, `select charged_back_minor c from payment where id=$1`, [p])).c, 13000);
 });
 await accepts('збереження картки з нульовою сумою', async (tx) => pay(tx, (await order(tx)).o, 0, 'setup'));
-await rejects('звичайний платіж на нуль', /payment_check/, async (tx) => pay(tx, (await order(tx)).o, 0));
+await rejects('звичайний платіж на нуль', /payment_amount/, async (tx) => pay(tx, (await order(tx)).o, 0));
 const hook = (tx, state, ext) => tx.query(`insert into provider_event(id,module_id,store_id,external_id,headers,body,state) values ($1,'m',$2,$3,'{}','',$4)`, [uuid(), S, ext, state]);
 await accepts('вебхук зберігається до перевірки підпису', async (tx) => { await hook(tx, 'received', null); await hook(tx, 'received', null); });
 await rejects('той самий вебхук оброблено двічі', /provider_event_once/, async (tx) => { await hook(tx, 'verified', 'evt_1'); await hook(tx, 'verified', 'evt_1'); });
 
 // ---------- Відвантаження, повернення товару й коштів ----------
 const ship = async (tx, so, l, qty, refused = 0) => {
-  const s = uuid(); await tx.query(`insert into shipment(id,sub_order_id) values ($1,$2)`, [s, so]);
+  const s = uuid(); await tx.query(`insert into shipment(id,sub_order_id,state) values ($1,$2,'in_transit')`, [s, so]);
   await tx.query(`insert into shipment_line(shipment_id,sub_order_id,order_line_id,qty,refused_qty) values ($1,$2,$3,$4,$5)`, [s, so, l, qty, refused]);
 };
 const ret = async (tx, so, l, qty) => {

@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { brandsQuery, storesQuery } from "../../api/queries";
 import { useCan } from "../../app/access";
 import { useI18n } from "../../i18n";
 import { Button } from "../../ui/Button";
 import { Combo } from "../../ui/Combo";
-import { SelectField, TextField } from "../../ui/Field";
+import { SelectField } from "../../ui/Field";
+import { SearchField } from "../../ui/SearchField";
 import { CategoryPicker } from "../catalog/CategoryPicker";
 import { useCategories } from "../catalog/categories";
 import css from "./Filters.module.css";
@@ -14,8 +15,6 @@ import { ANY, countOf, type Filter, isInside, NONE, SORTS, type Sort } from "./f
 import { Precise } from "./Precise";
 
 const STATUSES = ["active", "draft", "archived"] as const;
-/** Long enough to type the next letter. */
-const PAUSE = 300;
 
 export function Filters({ filter, onChange }: { filter: Filter; onChange: (f: Filter) => void }) {
   const { t, f } = useI18n();
@@ -29,7 +28,7 @@ export function Filters({ filter, onChange }: { filter: Filter; onChange: (f: Fi
   return (
     <div className={css.filters}>
       <div className={css.first}>
-        <Search value={filter.q} onChange={(q) => set({ q })} />
+        <SearchField label={l.find} value={filter.q} onChange={(q) => set({ q })} />
         <span className={css.more}>
           <Button icon={SlidersHorizontal} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
             {l.filters}
@@ -83,35 +82,6 @@ export function Filters({ filter, onChange }: { filter: Filter; onChange: (f: Fi
       </div>
       <Precise filter={filter} onChange={set} />
     </div>
-  );
-}
-
-function Search({ value, onChange }: { value: string; onChange: (q: string) => void }) {
-  const { t } = useI18n();
-  const [text, setText] = useState(value);
-  const [seen, setSeen] = useState(value);
-  // The address has changed by itself: the person has gone back or has cleared the filters.
-  if (value !== seen) {
-    setSeen(value);
-    if (value !== text.trim()) setText(value);
-  }
-  useEffect(() => {
-    if (text.trim() === value) return;
-    const timer = setTimeout(() => onChange(text.trim()), PAUSE);
-    return () => clearTimeout(timer);
-  }, [text, value, onChange]);
-  return (
-    <TextField
-      label={t.products.list.find}
-      hideLabel
-      placeholder={t.products.list.find}
-      type="search"
-      autoComplete="off"
-      wide
-      value={text}
-      onChange={setText}
-      onEnter={() => onChange(text.trim())}
-    />
   );
 }
 

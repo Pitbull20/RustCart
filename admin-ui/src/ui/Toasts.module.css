@@ -46,3 +46,8 @@
     transform: translateY(0.5rem);
   }
 }
+@media print {
+  .region {
+    display: none;
+  }
+}

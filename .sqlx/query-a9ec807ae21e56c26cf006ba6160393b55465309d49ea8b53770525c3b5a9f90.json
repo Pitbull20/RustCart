@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update sales_order set state = 'cancelled', payment_due_at = null where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a9ec807ae21e56c26cf006ba6160393b55465309d49ea8b53770525c3b5a9f90"
+}

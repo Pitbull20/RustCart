@@ -1,0 +1,9 @@
+{# One field of the checkout: `f` with `name`, `label`, `value` and `how` (needed, optional or no), and maybe `type`, `auto`, `wide`, `recount`. #}
+{% if f.how != "no" %}
+{% set wrong = page.problems[f.name] if f.name in page.problems else "" %}
+<div class="field{% if "wide" in f and f.wide %} wide{% endif %}">
+  <label for="f-{{ f.name }}">{{ t(f.label) }}{% if f.how == "optional" %} <small>{{ t("optional") }}</small>{% endif %}</label>
+  <input id="f-{{ f.name }}" name="{{ f.name }}" type="{{ f.type if "type" in f else "text" }}" value="{{ f.value }}" maxlength="200"{% if "auto" in f %} autocomplete="{{ f.auto }}"{% endif %}{% if f.how == "needed" %} required{% endif %}{% if "recount" in f %} data-recount{% endif %}{% if wrong %} aria-invalid="true" aria-describedby="w-{{ f.name }}"{% endif %}>
+  {% if wrong %}<p class="why" id="w-{{ f.name }}">{{ t("problem-" ~ wrong|replace("_", "-")) }}</p>{% endif %}
+</div>
+{% endif %}

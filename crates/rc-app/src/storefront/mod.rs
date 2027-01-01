@@ -1,11 +1,13 @@
 //! What a visitor sees. These are plain reads: nobody has to sign in, and every query itself shows only what is
 //! on sale in this store now. The number of queries of a page does not depend on how much there is on it.
 
+mod basket;
 mod blocks;
 mod brand;
 mod card;
 mod cart;
 mod category;
+pub(crate) mod checkout;
 mod compare;
 mod filter;
 mod home;
@@ -22,11 +24,13 @@ mod text_page;
 mod tree;
 mod visit;
 
+pub use basket::{ChargeLine, Discount, Hint, Sums, TaxLine};
 pub use blocks::{BlockShown, BlockView, Blocks, SlideShown, blocks};
 pub use brand::{BrandPage, BrandTile, BrandsPage, Letter, PATH as BRANDS, brand, brands};
 pub use card::{Card, Picture};
-pub use cart::{Amount, CartLine, CartPage, PATH as CART, Trouble, cart};
+pub use cart::{Amount, CartLine, CartPage, OptionLine, PATH as CART, Trouble, cart};
 pub use category::{CategoryPage, category};
+pub use checkout::{Asks, Checkout, CheckoutPage, Form, Offer, PATH as CHECKOUT, SaveForm, Terms, checkout, typed_before};
 pub use compare::{ComparePage, Compared, MOST as MOST_COMPARED, PATH as COMPARE, Row, compare};
 pub use filter::{FilterGroup, FilterRange, FilterValue, Filters, Picked, Wanted, plain_number};
 pub use home::menu;
@@ -42,7 +46,7 @@ pub use sitemap::{SitemapEntry, SitemapPart, sitemap, sitemap_part};
 pub use stock::Stock;
 pub use text_page::{TextPage, text_page};
 pub use tree::{Crumb, MenuItem, Tile, Tree};
-pub use visit::{Front, Language, Offered, Said, Visit, encode, find};
+pub use visit::{Front, Language, Offered, Said, Visit, encode, find, front_of};
 
 use crate::error::Result;
 use crate::exec::App;

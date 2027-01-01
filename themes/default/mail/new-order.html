@@ -1,0 +1,11 @@
+{# To the owner. #}
+{% extends "mail/layout.html" %}
+{% block subject %}{{ t("mail-new-order-subject", number=order.number, sum=order.total|money) }}{% endblock %}
+{% block main %}
+<h1 style="margin:0 0 12px;font-size:26px;line-height:1.15">{{ t("mail-new-order-subject", number=order.number, sum=order.total|money) }}</h1>
+<p style="margin:0 0 20px">{{ order.payment or t("mail-nothing-to-pay") }}{% if order.shipping %}<br>{{ order.shipping }}{% endif %}</p>
+{% include "partials/mail-order.html" %}
+{% if order.person %}{% set person = order.person %}<div style="margin:0 0 24px">{% include "partials/address.html" %}</div>
+{% if person.comment %}<p style="margin:0 0 20px;padding:12px 16px;background:{{ settings.wall }}">{{ person.comment|lines }}</p>{% endif %}{% endif %}
+{% include "partials/mail-button.html" %}
+{% endblock %}

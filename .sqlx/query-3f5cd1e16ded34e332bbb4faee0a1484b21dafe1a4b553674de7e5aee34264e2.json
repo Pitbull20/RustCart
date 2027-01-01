@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select l.id, l.variant_id, v.track_stock,\n                    l.qty - coalesce((select sum(x.qty) from shipment_line x join shipment s on s.id = x.shipment_id\n                                      where x.order_line_id = l.id and s.state not in ('cancelled', 'failed', 'returned')), 0) as \"left!\"\n             from order_line l join variant v on v.id = l.variant_id where l.order_id = $1 and l.product_kind = 'physical' order by l.position, l.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "variant_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "variant_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "track_stock",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "variant",
+            "name": "track_stock"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "left!",
+        "type_info": "Numeric",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "3f5cd1e16ded34e332bbb4faee0a1484b21dafe1a4b553674de7e5aee34264e2"
+}

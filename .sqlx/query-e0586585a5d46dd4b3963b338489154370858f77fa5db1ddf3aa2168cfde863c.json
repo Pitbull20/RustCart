@@ -1,0 +1,119 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select l.name, l.sku, l.options, l.qty, l.unit_price, l.discount_minor, l.net_minor, l.gross_minor,\n                (select m.media_id from product_media m join media f on f.id = m.media_id and f.kind = 'image' left join variant_media w on w.variant_id = v.id and w.media_id = m.media_id\n                 where m.product_id = v.product_id order by w.media_id is null, m.position, m.media_id limit 1) as picture\n         from order_line l join variant v on v.id = l.variant_id where l.order_id = $1 order by l.position, l.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "sku",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "sku"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "options",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "options"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "qty",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "qty"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "unit_price",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "unit_price"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "discount_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "discount_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "net_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "net_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "gross_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "gross_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "picture",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "e0586585a5d46dd4b3963b338489154370858f77fa5db1ddf3aa2168cfde863c"
+}

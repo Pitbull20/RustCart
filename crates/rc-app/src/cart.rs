@@ -177,7 +177,7 @@ impl Command for UseCode {
         let mut codes = sqlx::query_scalar!("select codes from cart where id = $1", cart).fetch_one(&mut *ctx.db).await?;
         codes.retain(|c| promotion::lookup(c) != promotion::lookup(&code));
         if self.on {
-            let found = promotion::find(&mut *ctx.db, self.place.store, std::slice::from_ref(&code), ctx.now).await?;
+            let found = promotion::find(&mut *ctx.db, self.place.store, std::slice::from_ref(&code), None, ctx.now).await?;
             if let Some((_, why)) = found.troubles.first() {
                 use promotion::CodeTrouble::*;
                 return Err(match why {
@@ -217,9 +217,13 @@ pub(crate) async fn forget_old(ctx: &mut Ctx<'_>) -> Result<()> {
     Ok(())
 }
 
-/// The cart of this token. Whoever changes it in another tab waits.
-async fn lock(ctx: &mut Ctx<'_>, store: Uuid, token: &str) -> Result<Option<Uuid>> {
-    let id = sqlx::query_scalar!("select id from cart where token_hash = $1 and store_id = $2 for update", &token_hash(token)[..], store);
+/// The cart of this token. Whoever changes it in another tab waits. One that has become an order is not changed any more.
+pub(crate) async fn lock(ctx: &mut Ctx<'_>, store: Uuid, token: &str) -> Result<Option<Uuid>> {
+    let id = sqlx::query_scalar!(
+        "select id from cart where token_hash = $1 and store_id = $2 and order_id is null for update",
+        &token_hash(token)[..],
+        store
+    );
     Ok(id.fetch_optional(&mut *ctx.db).await?)
 }
 async fn touch(ctx: &mut Ctx<'_>, cart: Uuid, place: Option<&Place>) -> Result<i64> {

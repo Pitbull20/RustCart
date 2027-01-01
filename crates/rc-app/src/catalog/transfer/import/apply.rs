@@ -190,7 +190,7 @@ async fn gather(ctx: &mut Ctx<'_>, run: Uuid, lines: Vec<(i32, String, Cells)>) 
     let mut ids: Vec<Uuid> = known.into_values().collect();
     ids.sort_unstable();
     ids.dedup();
-    sqlx::query!("select id from product where id = any($1) order by id for update", &ids).fetch_all(&mut *ctx.db).await?;
+    product::lock_rows(ctx, &ids).await?;
     let mut products: HashMap<Uuid, Product> = load(&mut *ctx.db, &ids).await?.into_iter().map(|p| (p.id, p)).collect();
     Ok(order
         .into_iter()

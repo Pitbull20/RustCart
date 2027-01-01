@@ -52,6 +52,11 @@ permissions! {
     StockWrite = "stock.write",
     PromotionRead = "promotion.read",
     PromotionWrite = "promotion.write",
+    OrderRead = "order.read",
+    OrderWrite = "order.write",
+    PaymentWrite = "payment.write",
+    // Whoever writes the bank account gets the money.
+    #[strong] CheckoutWrite = "checkout.write",
     ContentRead = "content.read",
     ContentWrite = "content.write",
     #[strong] ThemeWrite = "theme.write",

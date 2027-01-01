@@ -178,7 +178,7 @@ function Item({ title, onRemove, ...inner }: Inner & { title: string; onRemove: 
   );
 }
 
-interface SecretProps {
+export interface SecretProps {
   label: string;
   name: string;
   hint?: string;
@@ -190,7 +190,7 @@ interface SecretProps {
   onChange: (value: string | null | undefined) => void;
 }
 /** A value that can be replaced or removed, but never seen. */
-function SecretField({ label, name, hint, error, required, saved, value, onChange }: SecretProps) {
+export function SecretField({ label, name, hint, error, required, saved, value, onChange }: SecretProps) {
   const { t } = useI18n();
   const [replacing, setReplacing] = useState(false);
   if (saved && !replacing) {

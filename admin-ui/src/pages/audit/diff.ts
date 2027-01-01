@@ -24,6 +24,8 @@ function pair(field: string, from: unknown, to: unknown): Line {
  */
 export function readDiff(diff: Record<string, unknown>): Line[] {
   const { from, to, ...rest } = diff;
+  // Mail has a field that is called so: the address of the sender.
+  if (isPair(from) && !("to" in diff)) return readDiff({ ...rest, sender: from });
   const lines = Object.entries(rest).map(
     ([field, v]): Line => (isPair(v) ? pair(field, v.from, v.to) : { field, kind: "value", value: v }),
   );

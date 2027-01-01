@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into sub_order (id, order_id, vendor_id) select $1, $2, id from vendor where is_house",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e20451da929e261f19d11b3f7e9d00a3239c5358a1747d786567f46043eb36c2"
+}

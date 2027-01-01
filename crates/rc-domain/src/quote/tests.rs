@@ -45,9 +45,133 @@ fn count(lines: &[Line], promotions: &[Promotion]) -> Quote {
     quote(rules(Tax::Included, TaxBy::Line), lines, promotions).unwrap()
 }
 
-/// The table from the design, docs/design/05-commerce.md, without delivery.
+fn charge(n: u128, kind: ChargeKind, amount: i64, percent: &str) -> Charge {
+    Charge { id: id(n), kind, amount: Money::new(amount, uah()), taxes: vec![TaxPart { id: id(900), percent: dec(percent) }] }
+}
+fn with(lines: &[Line], promotions: &[Promotion], charges: &[Charge]) -> Quote {
+    let goods = price_goods(rules(Tax::Included, TaxBy::Line), lines, promotions).unwrap();
+    tax_and_total(add_charges(goods, charges.to_vec()).unwrap()).unwrap()
+}
+
+/// The table from the design, docs/design/05-commerce.md.
 #[test]
 fn the_example_of_the_design() {
+    let goods = [line(1, "149.90", "2", "20"), line(2, "59.90", "1", "20")];
+    let q = with(&goods, &[off(1, amount("50"))], &[charge(7, ChargeKind::Shipping, 8000, "20")]);
+    assert_eq!(minor([q.charges[0].left, q.charges[0].tax, q.charges[0].net]), [8000, 1333, 6667]);
+    assert_eq!(minor([q.full, q.discount, q.net, q.tax, q.gross]), [35970, 5000, 32475, 6495, 38970]);
+}
+
+#[test]
+fn a_promotion_pays_for_the_delivery() {
+    use ChargeKind::*;
+    let goods = [line(1, "100", "2", "20")];
+    let free = |methods: &[u128]| off(1, Effect::FreeDelivery { methods: methods.iter().map(|n| id(*n)).collect() });
+    let post = [charge(7, Shipping, 8000, "20"), charge(8, Handling, 500, "20")];
+    // Before it is known where the parcel goes, it only waits.
+    let q = count(&goods, &[free(&[])]);
+    assert_eq!((q.waiting.len(), q.applied.len(), q.refused.len(), q.gross.minor()), (1, 0, 0, 20000));
+    let q = with(&goods, &[free(&[]), off(2, percent("10"))], &post);
+    assert_eq!(minor([q.charges[0].full, q.charges[0].left, q.charges[0].tax, q.gross, q.discount]), [8000, 0, 0, 18500, 10000]);
+    assert!(q.waiting.is_empty() && q.applied.len() == 2);
+    // For another way of delivery, and where there is nothing to pay for.
+    let why = |p: Promotion, charges: &[Charge]| with(&goods, &[p], charges).refused.pop().unwrap().why;
+    assert_eq!(why(free(&[9]), &post), Refusal::OtherDelivery);
+    assert_eq!(why(free(&[]), &[charge(7, Shipping, 0, "20")]), Refusal::NothingLeft);
+    let big = Conditions { min_total: money("300"), ..Default::default() };
+    assert_eq!(why(Promotion { conditions: big, ..free(&[]) }, &post), Refusal::MinTotal { left: Money::new(10000, uah()) });
+    // Two of them are still one delivery.
+    let q = with(&goods, &[free(&[]), Promotion { id: id(3), ..free(&[7]) }], &post);
+    assert_eq!((q.gross.minor(), q.applied.len(), &q.refused[0].why), (20500, 1, &Refusal::NothingLeft));
+}
+
+#[test]
+fn a_tariff_knows_where_it_goes() {
+    use terms::*;
+    let step = |from: &str, a: &str, more: &str| Step { from: dec(from), amounts: money(a), per_unit: money(more) };
+    let area = |countries: &[&str], postcodes: &[&str], price: &str| Area {
+        countries: countries.iter().map(|c| c.to_string()).collect(),
+        postcodes: postcodes.iter().map(|c| c.to_string()).collect(),
+        closed: price.is_empty(),
+        steps: if price.is_empty() { vec![] } else { vec![step("0", price, "0")] },
+    };
+    let parcel = |total: i64, weight: &str| Parcel { total: Money::new(total, uah()), weight: dec(weight), items: dec("3") };
+    let t = Tariff {
+        areas: vec![
+            area(&[], &[], "900"),
+            area(&["UA"], &[], "60"),
+            area(&["UA"], &["79*", "01001..04999"], "40"),
+            area(&["UA"], &["95*"], ""),
+            area(&["PL"], &["00-950"], "70"),
+        ],
+        free_from: money("1000"),
+        max_weight: Some(dec("30")),
+        ..Default::default()
+    };
+    let to = |country, postcode| t.price(&parcel(5000, "1"), Target { country, postcode }).unwrap().map(|p| p.to_string());
+    let some = |p: &str| Some(p.to_string());
+    assert_eq!([to("UA", "79 005"), to("UA", "04999"), to("UA", "05000"), to("UA", "")], [some("40"), some("40"), some("60"), some("60")]);
+    assert_eq!([to("UA", "95000"), to("PL", "00950"), to("PL", "00-951"), to("DE", "10115")], [None, some("70"), some("900"), some("900")]);
+    let here = Target { country: "UA", postcode: "" };
+    assert_eq!(t.price(&parcel(100_000, "30"), here).unwrap(), Some(Decimal::ZERO), "free from a thousand on");
+    assert_eq!(t.price(&parcel(100_000, "30.001"), here).unwrap(), None, "too heavy, however dear");
+    let euro = Parcel { total: Money::new(1, Currency::new("EUR", 2).unwrap()), ..parcel(0, "1") };
+    assert_eq!(t.price(&euro, here).unwrap(), None, "it has no price in this currency");
+    assert_eq!(t.countries(), None);
+    assert_eq!(Tariff { areas: t.areas[1..].to_vec(), ..t.clone() }.countries(), Some(vec!["UA", "UA", "PL"]));
+
+    // Sixty for the first kilogram, ten for each one after it. Forty from ten kilograms on.
+    let by = |by, steps| Tariff { by, areas: vec![Area { steps, ..Default::default() }], ..Default::default() };
+    let heavy = by(Basis::Weight, vec![step("0", "60", "0"), step("1", "60", "10"), step("10", "40", "0")]);
+    let costs = |t: &Tariff, w: &str| t.price(&parcel(0, w), here).unwrap().unwrap().normalize().to_string();
+    assert_eq!([costs(&heavy, "0"), costs(&heavy, "1"), costs(&heavy, "2.5"), costs(&heavy, "12")], ["60", "60", "75", "40"]);
+    assert_eq!(costs(&by(Basis::Items, vec![step("0", "0", "15")]), "1"), "45", "three pieces");
+
+    // A metre and a quarter of ribbon has more decimal places than a price may have.
+    let ribbon = by(Basis::Weight, vec![step("0", "60", "12.55")]);
+    let price = ribbon.price(&parcel(0, "0.046435"), here).unwrap().unwrap();
+    assert_eq!(price, dec("60.582759"));
+    UnitPrice::new(price, uah()).unwrap();
+    // A house in the United States has four digits more, and it is in the same place.
+    let us = Tariff { areas: vec![area(&["US"], &[], "10"), area(&["US"], &["94103", "90001..90099"], "50")], ..Default::default() };
+    let to = |postcode| us.price(&parcel(0, "1"), Target { country: "US", postcode }).unwrap().unwrap().to_string();
+    assert_eq!([to("94103-1234"), to("900501234"), to("94104")], ["50", "50", "10"]);
+    assert!(us.by_postcode(&parcel(0, "1"), "US") && !us.by_postcode(&parcel(0, "1"), "UA"));
+    let light = Tariff { max_weight: Some(dec("1")), ..us };
+    assert!(!light.by_postcode(&parcel(0, "2"), "US"), "it is not taken whatever the postcode is");
+
+    assert!(["79*", "79000", "01001..04999", "SW1A 1AA", "00-950"].iter().all(|p| good_postcode(p)));
+    assert!(["", "*", "1..", "1..22", "9..1", "79%", "7*9"].iter().all(|p| !good_postcode(p)));
+}
+
+#[test]
+fn charges_are_for_those_who_fit() {
+    use terms::*;
+    let here = Target { country: "UA", postcode: "" };
+    let chosen = Chosen { shipping: Some(id(7)), payment: Some(id(8)) };
+    let fits = |w: When, total| w.fits(Money::new(total, uah()), here, chosen).unwrap();
+    let small = When { below: money("500"), ..Default::default() };
+    assert_eq!([fits(small.clone(), 49999), fits(small, 50000)], [true, false]);
+    let big = When { from: money("500"), ..Default::default() };
+    assert_eq!([fits(big.clone(), 49999), fits(big, 50000)], [false, true]);
+    assert!(fits(When { shippings: vec![id(7)], payments: vec![id(8), id(9)], countries: vec!["UA".into()], ..Default::default() }, 1));
+    assert!(
+        !fits(When { shippings: vec![id(8)], ..Default::default() }, 1)
+            && !fits(When { countries: vec!["PL".into()], ..Default::default() }, 1)
+    );
+    let other = When { from: [("EUR".to_string(), dec("5"))].into(), ..Default::default() };
+    assert!(fits(other, 1), "a limit in another currency limits nothing");
+
+    let extra = |amounts, percent: &str| Extra { kind: ChargeKind::Payment, amounts, percent: dec(percent), when: When::default() };
+    let price = |e: Extra| e.price(Money::new(10000, uah()), uah(), Rounding::HalfUp).unwrap().map(|(a, p)| (a.to_string(), p.minor()));
+    assert_eq!(price(extra(money("20"), "2.005")), Some(("20".into(), 201)));
+    assert_eq!(price(extra(Amounts::new(), "2")), Some(("0".into(), 200)));
+    assert_eq!((price(extra(Amounts::new(), "0")), price(extra([("EUR".to_string(), dec("5"))].into(), "2"))), (None, None));
+}
+
+/// The same basket without delivery.
+#[test]
+fn the_example_before_the_address() {
     let q = count(&[line(1, "149.90", "2", "20"), line(2, "59.90", "1", "20")], &[off(1, amount("50"))]);
     assert_eq!(minor(q.lines.iter().map(|l| l.full)), [29980, 5990]);
     assert_eq!(minor(q.lines.iter().map(|l| l.left)), [25813, 5157], "the last cent goes to the bigger remainder");
@@ -182,7 +306,8 @@ fn what_is_saved_can_be_read_back() {
     let text = serde_json::to_string(&c).unwrap();
     assert!(text.contains(r#""min_total":{"UAH":"100.50"}"#), "{text}");
     assert_eq!(serde_json::from_str::<Conditions>(&text).unwrap(), c);
-    for e in [percent("10"), amount("5"), Effect::Each { amounts: money("5") }, Effect::Free { take: 3, free: 1 }] {
+    let delivery = Effect::FreeDelivery { methods: vec![id(7)] };
+    for e in [percent("10"), amount("5"), Effect::Each { amounts: money("5") }, Effect::Free { take: 3, free: 1 }, delivery] {
         assert_eq!(serde_json::from_str::<Effect>(&serde_json::to_string(&e).unwrap()).unwrap(), e);
     }
     assert!(serde_json::from_str::<Effect>(r#"{"kind":"percent","percent":"5","oops":1}"#).is_err());
@@ -203,6 +328,16 @@ prop_compose! {
         }
     }
 }
+prop_compose! {
+    fn any_charge()(n in 0u128..3, amount in 0i64..50_000, taxes in prop::collection::vec(0i64..30_000, 0..3)) -> Charge {
+        Charge {
+            id: id(n),
+            kind: if n == 0 { ChargeKind::Shipping } else { ChargeKind::Handling },
+            amount: Money::new(amount, uah()),
+            taxes: taxes.into_iter().enumerate().map(|(k, p)| TaxPart { id: id(900 + k as u128), percent: Decimal::new(p, 3) }).collect(),
+        }
+    }
+}
 fn any_effect() -> impl Strategy<Value = Effect> {
     let some = || (0i64..300_000).prop_map(|c| Amounts::from([("UAH".to_string(), Decimal::new(c, 2))]));
     prop_oneof![
@@ -210,6 +345,7 @@ fn any_effect() -> impl Strategy<Value = Effect> {
         some().prop_map(|amounts| Effect::Amount { amounts }),
         some().prop_map(|amounts| Effect::Each { amounts }),
         (2u32..6, 1u32..3).prop_map(|(take, free)| Effect::Free { take, free }),
+        prop::collection::vec((0u128..2).prop_map(id), 0..2).prop_map(|methods| Effect::FreeDelivery { methods }),
     ]
 }
 fn any_selection() -> impl Strategy<Value = Selection> {
@@ -246,18 +382,32 @@ proptest! {
     fn any_basket_adds_up(
         mut lines in prop::collection::vec(any_line(), 0..12),
         mut promotions in prop::collection::vec(any_promotion(), 0..6),
+        mut charges in prop::collection::vec(any_charge(), 0..4),
         included in any::<bool>(),
         by_line in any::<bool>(),
     ) {
         lines.iter_mut().enumerate().for_each(|(n, l)| l.id = id(n as u128));
         promotions.iter_mut().enumerate().for_each(|(n, p)| p.id = id(n as u128));
         let rules = rules(Tax::included(included), if by_line { TaxBy::Line } else { TaxBy::Document });
-        let q = quote(rules, &lines, &promotions).unwrap();
-        prop_assert_eq!(q.lines.len(), lines.len());
+        // There is one delivery.
+        let mut seen = false;
+        charges.retain(|c| c.kind != ChargeKind::Shipping || !std::mem::replace(&mut seen, true));
+        let q = tax_and_total(add_charges(price_goods(rules, &lines, &promotions).unwrap(), charges.clone()).unwrap()).unwrap();
+        prop_assert_eq!((q.lines.len(), q.charges.len()), (lines.len(), charges.len()));
         let all = |f: fn(&QuotedLine) -> Money| q.lines.iter().map(|l| f(l).minor()).sum::<i64>();
-        prop_assert_eq!([all(|l| l.full), all(|l| l.net), all(|l| l.tax), all(|l| l.gross)], [q.full, q.net, q.tax, q.gross].map(|m| m.minor()));
+        let extra = |f: fn(&QuotedCharge) -> Money| q.charges.iter().map(|l| f(l).minor()).sum::<i64>();
+        prop_assert_eq!(all(|l| l.full), q.full.minor());
+        prop_assert_eq!(
+            [all(|l| l.net) + extra(|c| c.net), all(|l| l.tax) + extra(|c| c.tax), all(|l| l.gross) + extra(|c| c.gross)],
+            [q.net, q.tax, q.gross].map(|m| m.minor())
+        );
         prop_assert_eq!(q.net.minor() + q.tax.minor(), q.gross.minor());
-        prop_assert_eq!(q.full.minor() - q.discount.minor(), if included { q.gross.minor() } else { q.net.minor() });
+        prop_assert_eq!(q.full.minor() + extra(|c| c.full) - q.discount.minor(), if included { q.gross.minor() } else { q.net.minor() });
+        for c in &q.charges {
+            prop_assert!(c.left.minor() >= 0 && c.net.minor() >= 0 && c.tax.minor() >= 0);
+            prop_assert!(c.left == c.full || (c.left.is_zero() && c.kind == ChargeKind::Shipping));
+            prop_assert_eq!(c.taxes.iter().map(|t| t.minor()).sum::<i64>(), c.tax.minor());
+        }
         for (l, of) in q.lines.iter().zip(&lines) {
             let off: i64 = l.discounts.iter().map(|d| d.1.minor()).sum();
             prop_assert!(l.left.minor() >= 0 && l.net.minor() >= 0 && l.tax.minor() >= 0 && l.discounts.iter().all(|d| d.1.minor() > 0));
@@ -272,7 +422,9 @@ proptest! {
         }
         // Every promotion is either seen in the lines or explained, and each once.
         for (n, a) in q.applied.iter().enumerate() {
-            let taken: i64 = q.lines.iter().flat_map(|l| &l.discounts).filter(|d| d.0 == n).map(|d| d.1.minor()).sum();
+            let goods: i64 = q.lines.iter().flat_map(|l| &l.discounts).filter(|d| d.0 == n).map(|d| d.1.minor()).sum();
+            let delivery = matches!(promotions[a.promotion.as_u128() as usize].effect, Effect::FreeDelivery { .. });
+            let taken = if delivery { extra(|c| c.full) - extra(|c| c.left) } else { goods };
             prop_assert!(a.amount.minor() > 0 && taken == a.amount.minor());
             // One of three pieces is never more than a third of what they would cost without it.
             let p = &promotions[a.promotion.as_u128() as usize];
@@ -282,10 +434,14 @@ proptest! {
                 prop_assert!(i128::from(taken) * i128::from(take) <= (i128::from(all) * i128::from(free.min(take))) + i128::from(take) * lines.len() as i128);
             }
         }
-        let mut told: Vec<Uuid> = q.applied.iter().map(|a| a.promotion).chain(q.refused.iter().map(|r| r.promotion)).collect();
+        prop_assert!(q.waiting.is_empty() || !seen, "the delivery is known");
+        let told = q.applied.iter().map(|a| a.promotion).chain(q.refused.iter().map(|r| r.promotion));
+        let mut told: Vec<Uuid> = told.chain(q.waiting.iter().map(|w| w.promotion)).collect();
         told.sort();
         prop_assert_eq!(told, promotions.iter().map(|p| p.id).collect::<Vec<_>>());
-        let groups: Vec<_> = q.applied.iter().filter_map(|a| promotions[a.promotion.as_u128() as usize].exclusive_group.clone()).collect();
+        // A free delivery works together with all of them.
+        let of_group = |p: &Promotion| p.exclusive_group.clone().filter(|_| !matches!(p.effect, Effect::FreeDelivery { .. }));
+        let groups: Vec<_> = q.applied.iter().filter_map(|a| of_group(&promotions[a.promotion.as_u128() as usize])).collect();
         prop_assert_eq!(groups.iter().collect::<std::collections::HashSet<_>>().len(), groups.len());
         // Taxes by their kinds are the same tax.
         prop_assert_eq!(q.taxes.iter().map(|t| t.amount.minor()).sum::<i64>(), q.tax.minor());

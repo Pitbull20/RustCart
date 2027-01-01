@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into shipment_line (shipment_id, sub_order_id, order_line_id, qty) values ($1, $2, $3, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        {
+          "Custom": {
+            "name": "quantity",
+            "kind": {
+              "Domain": "Numeric"
+            }
+          }
+        }
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7a137e95e20321859349dac7db59f08805606befbd5520a3429b6a747016899e"
+}

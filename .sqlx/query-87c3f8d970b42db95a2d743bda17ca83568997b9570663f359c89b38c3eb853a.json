@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select c.code as \"code!: String\", c.exponent from store_currency s join currency c on c.code = s.currency where s.store_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "code!: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "currency",
+            "name": "code"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "exponent",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "currency",
+            "name": "exponent"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "87c3f8d970b42db95a2d743bda17ca83568997b9570663f359c89b38c3eb853a"
+}

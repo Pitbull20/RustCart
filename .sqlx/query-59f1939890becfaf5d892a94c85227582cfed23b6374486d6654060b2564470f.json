@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into shipment (id, sub_order_id, carrier, tracking_no, tracking_url, state, shipped_at) values ($1, $2, $3, $4, $5, 'in_transit', $6)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "59f1939890becfaf5d892a94c85227582cfed23b6374486d6654060b2564470f"
+}

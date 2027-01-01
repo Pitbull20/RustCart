@@ -40,6 +40,12 @@ function text({ units, scale }: Exact): string {
   return digits.slice(0, digits.length - scale) + (scale && fraction ? `.${fraction}` : "");
 }
 
+/** `a` without `b`, which is not more than `a`. */
+export function subtract(a: string, b: string): string {
+  const [x, y] = [exact(a), exact(b)];
+  return text({ units: x.units * ten(y.scale) - y.units * ten(x.scale), scale: x.scale + y.scale });
+}
+
 /**
  * Whether rounding has turned a change of the price upside down: ten per cent off 4.40 rounded to tens is nothing, and
  * off 6.00 it is 10.00. The server does not touch such prices.

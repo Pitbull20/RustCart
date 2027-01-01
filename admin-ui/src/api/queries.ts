@@ -69,6 +69,34 @@ export const movementsQuery = (id: string) =>
 export const promotionsQuery = queryOptions({ queryKey: ["promotions"], queryFn: ({ signal }) => api.listPromotions(signal) });
 export const promotionQuery = (id: string) =>
   queryOptions({ queryKey: ["promotion", id], queryFn: ({ signal }) => api.getPromotion({ id }, signal) });
+/** Names of ways of delivery in all stores. */
+export const shippingNamesQuery = queryOptions({
+  queryKey: ["shipping-methods"],
+  queryFn: ({ signal }) => api.listShippingMethods(signal),
+});
+export type OrdersAsked = NonNullable<Parameters<typeof api.listOrders>[0]>;
+/** New ones come while the page is open, and it is often open the whole day. */
+export const ordersQuery = (asked: OrdersAsked) =>
+  queryOptions({
+    queryKey: ["orders", asked],
+    queryFn: ({ signal }) => api.listOrders(asked, signal),
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
+  });
+export const orderQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["order", id],
+    queryFn: ({ signal }) => api.getOrder({ id }, signal),
+    // A letter goes a moment after the step that it is about, and the history says whether it has gone.
+    refetchInterval({ state: { data } }) {
+      const last = data?.events[0]?.at;
+      return last && Date.now() - Date.parse(last) < 15_000 ? 2_000 : 60_000;
+    },
+  });
+export const sellingQuery = (store: string) =>
+  queryOptions({ queryKey: ["selling", store], queryFn: ({ signal }) => api.getSelling({ id: store }, signal) });
+export const mailQuery = (store: string | null) =>
+  queryOptions({ queryKey: ["mail", store], queryFn: ({ signal }) => api.getMail({ store }, signal) });
 export const optionsQuery = queryOptions({ queryKey: ["options"], queryFn: ({ signal }) => api.listOptions(signal) });
 export const attributesQuery = queryOptions({ queryKey: ["attributes"], queryFn: ({ signal }) => api.listAttributes(signal) });
 export const productQuery = (id: string) =>

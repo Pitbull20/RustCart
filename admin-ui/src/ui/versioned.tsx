@@ -23,6 +23,8 @@ interface Options<S extends { version: number }, V> {
   check?: (values: V, from: S) => FieldErrors;
   explain?: (e: ApiError) => string | undefined;
   failed?: (fields: FieldErrors) => void;
+  /** Something is being changed that the form does not know of yet, in a dialog: what others have saved waits for it. */
+  hold?: boolean;
 }
 
 /**
@@ -40,8 +42,6 @@ export function useVersionedForm<S extends { version: number }, V extends object
     else queries.setQueryData(query.queryKey, next);
     return next;
   };
-  /** What is on the screen now, and what has been sent. */
-  const latest = useRef<V | null>(null);
   const sent = useRef<V | null>(null);
   const form = useForm<V, S>({
     initial: read(base),
@@ -59,24 +59,20 @@ export function useVersionedForm<S extends { version: number }, V extends object
       }
       return fresh();
     },
-    done(next) {
+    done(next, now) {
       // On a slow connection a person goes on typing while it is being saved.
       const saved = read(next);
-      const now = latest.current && sent.current ? catchUp(sent.current, latest.current, saved, o.merge) : saved;
-      take(next, changed(now, saved));
+      take(next, changed(sent.current ? catchUp(sent.current, now, saved, o.merge) : saved, saved));
       toast({ kind: "ok", text: o.saved });
     },
   });
-  useEffect(() => {
-    latest.current = form.values;
-  }, [form.values]);
   function take(next: S, edits: Partial<V> = {}) {
     setBase(next);
     setTheirs(null);
     form.restart(read(next), edits);
   }
   // Someone has changed it, and there is nothing of ours to lose: simply show the new state.
-  if (view.version !== base.version && !form.dirty && !form.busy && !theirs) take(view);
+  if (view.version !== base.version && !form.dirty && !form.busy && !theirs && !o.hold) take(view);
 
   const mine = () => (theirs && o.merge ? o.merge(form.base, form.values, read(theirs)) : changed(form.values, form.base));
   return {

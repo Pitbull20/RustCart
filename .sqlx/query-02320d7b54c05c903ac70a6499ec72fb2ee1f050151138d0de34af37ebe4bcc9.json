@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update sales_order set number = $2, search_text = lower($3 || search_text) where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "02320d7b54c05c903ac70a6499ec72fb2ee1f050151138d0de34af37ebe4bcc9"
+}

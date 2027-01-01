@@ -50,25 +50,35 @@ pub(crate) fn codes(who: &Who) -> Limit {
 /// New carts of one network in ten minutes. Each is a row that lives for months, and nobody is asked who they are. A whole
 /// town may have one address, so there are many of them: only a program is ever stopped.
 pub(crate) async fn carts(db: &mut PgConnection, who: &Who, now: Time) -> Result<()> {
-    const MOST: i32 = 300;
-    const WINDOW: i64 = 600;
+    of_network(db, who, "carts", 300, 600, now).await
+}
+/// Orders hold goods that nobody has paid for, so a program could empty the shelves for everybody else.
+pub(crate) async fn orders(db: &mut PgConnection, who: &Who, email: &str, now: Time) -> Result<()> {
+    of_network(db, who, "orders", 30, 600, now).await?;
+    window(db, format!("orders-of:{email}"), 20, 3600, now).await
+}
+async fn of_network(db: &mut PgConnection, who: &Who, what: &str, most: i32, seconds: i64, now: Time) -> Result<()> {
     if who.ip.is_none_or(neighbour) {
         return Ok(());
     }
-    // `updated_at` is when they have begun here.
+    window(db, format!("{what}:{}", network(who.ip)), most, seconds, now).await
+}
+/// So many in so many seconds, and then a pause until they are over.
+async fn window(db: &mut PgConnection, key: String, most: i32, seconds: i64, now: Time) -> Result<()> {
+    // `updated_at` is when they have begun.
     let now_there = sqlx::query!(
         "insert into auth_throttle as t (key, failures, updated_at) values ($1, 1, $2)
          on conflict (key) do update set failures = case when t.updated_at <= $2::timestamptz - $3 * interval '1 second' then 1 else t.failures + 1 end,
              updated_at = case when t.updated_at <= $2::timestamptz - $3 * interval '1 second' then $2 else t.updated_at end
          returning failures, updated_at as \"began: Time\"",
-        format!("carts:{}", network(who.ip)),
+        key,
         now as _,
-        WINDOW as f64
+        seconds as f64
     )
     .fetch_one(db)
     .await?;
-    if now_there.failures > MOST {
-        return Err(AppError::TooMany { retry_after: (WINDOW - (now - now_there.began).as_secs()).max(1) });
+    if now_there.failures > most {
+        return Err(AppError::TooMany { retry_after: (seconds - (now - now_there.began).as_secs()).max(1) });
     }
     Ok(())
 }

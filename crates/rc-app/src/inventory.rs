@@ -208,9 +208,10 @@ pub(crate) async fn set(ctx: &mut Ctx<'_>, variant: Uuid, c: &StockChange) -> Re
     };
     let backorder = c.backorder.as_deref().map(|b| number("backorder", b, 3, MOST)).transpose()?;
     let note = optional_text("note", &c.note, 500)?;
-    sqlx::query!("update variant set track_stock = $2 where id = $1 and track_stock <> $2", variant, now.is_some())
+    let switched = sqlx::query!("update variant set track_stock = $2 where id = $1 and track_stock <> $2", variant, now.is_some())
         .execute(&mut *ctx.db)
-        .await?;
+        .await?
+        .rows_affected();
     if let Some(now) = now {
         let place = main_location(&mut *ctx.db, variant).await?;
         let delta = now.saturating_sub(was);
@@ -242,6 +243,9 @@ pub(crate) async fn set(ctx: &mut Ctx<'_>, variant: Uuid, c: &StockChange) -> Re
             .await?;
         }
     }
+    if switched > 0 && now.is_some() {
+        promise(&mut *ctx.db, variant).await?;
+    }
     let (after, _) = level(&mut *ctx.db, variant, false).await?;
     let changes = diff(&serde_json::to_value(&before)?, &serde_json::to_value(&after)?);
     let changed = !changes.is_empty();
@@ -251,6 +255,27 @@ pub(crate) async fn set(ctx: &mut Ctx<'_>, variant: Uuid, c: &StockChange) -> Re
         ctx.nothing_changed()?;
     }
     Ok((after, changed))
+}
+/// Somebody has begun to count, and some of what lies on the shelf is already sold: orders wait for it. Otherwise it would
+/// be sold once more.
+async fn promise(db: &mut PgConnection, variant: Uuid) -> Result<()> {
+    let place = main_location(&mut *db, variant).await?;
+    sqlx::query("select set_config('rustcart.old_promise', 'on', true)").execute(&mut *db).await?;
+    sqlx::query!(
+        "insert into stock_reservation (order_line_id, location_id, variant_id, qty)
+         select l.id, $2, $1, l.qty - s.sent - r.held from order_line l join sales_order o on o.id = l.order_id and o.state = 'open'
+         cross join lateral (select coalesce(sum(x.qty), 0) as sent from shipment_line x join shipment p on p.id = x.shipment_id
+                             where x.order_line_id = l.id and p.state not in ('cancelled', 'failed', 'returned')) s
+         cross join lateral (select coalesce(sum(h.qty), 0) as held from stock_reservation h where h.order_line_id = l.id) r
+         where l.variant_id = $1 and l.product_kind = 'physical' and l.qty - s.sent - r.held > 0
+         on conflict (order_line_id, location_id) do update set qty = stock_reservation.qty + excluded.qty",
+        variant,
+        place
+    )
+    .execute(&mut *db)
+    .await?;
+    sqlx::query("select set_config('rustcart.old_promise', '', true)").execute(db).await?;
+    Ok(())
 }
 fn decimal(text: &str) -> Decimal {
     text.trim().parse().unwrap_or_default()
@@ -279,7 +304,7 @@ async fn level(db: &mut PgConnection, variant: Uuid, lock: bool) -> Result<(Stoc
     Ok((level, there))
 }
 /// The first place of whoever sells it. Only things have places: a file or a service cannot run out.
-async fn main_location(db: &mut PgConnection, variant: Uuid) -> Result<Uuid> {
+pub(crate) async fn main_location(db: &mut PgConnection, variant: Uuid) -> Result<Uuid> {
     let of = sqlx::query!("select p.vendor_id, p.kind from variant v join product p on p.id = v.product_id where v.id = $1", variant)
         .fetch_one(&mut *db)
         .await?;

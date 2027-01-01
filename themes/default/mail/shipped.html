@@ -1,0 +1,11 @@
+{% extends "mail/layout.html" %}
+{% block subject %}{{ t("mail-shipped-subject", number=order.number) }}{% endblock %}
+{% block main %}
+<h1 style="margin:0 0 12px;font-size:26px;line-height:1.15">{{ t("step-shipped") }}</h1>
+{% if shipment and (shipment.carrier or shipment.tracking_no) %}
+<p style="margin:0 0 20px">{{ shipment.carrier }}{% if shipment.carrier and shipment.tracking_no %}: {% endif %}{% if shipment.tracking_url %}<a href="{{ shipment.tracking_url }}" style="color:{{ settings.ink }}">{{ shipment.tracking_no or t("track") }}</a>{% else %}<strong>{{ shipment.tracking_no }}</strong>{% endif %}</p>
+{% endif %}
+{% if order.due %}<p style="margin:0 0 20px">{{ t("order-due", sum=order.due|money) }}. {{ order.payment }}</p>{% endif %}
+{% if order.fulfillment_status == "partial" %}<p style="margin:0 0 20px">{{ t("mail-partial") }}</p>{% endif %}
+{% include "partials/mail-button.html" %}
+{% endblock %}

@@ -1,0 +1,11 @@
+{# Something to choose from: `ways` of `kind` shipping or payment. #}
+<div class="ways">
+  {% for w in ways %}
+  <label class="way">
+    <input type="radio" name="{{ kind }}" value="{{ w.id }}"{% if w.chosen %} checked{% endif %} data-recount>
+    <span class="called"{% if w.label.lang %} lang="{{ w.label.lang }}"{% endif %}>{{ w.label.text }}</span>
+    {% if w.price %}<span class="cost">{% if w.price.amount|float == 0 %}{{ t("free") }}{% else %}{{ w.price|money }}{% endif %}</span>{% endif %}
+    {% if w.note.text %}<small{% if w.note.lang %} lang="{{ w.note.lang }}"{% endif %}>{{ w.note.text }}</small>{% endif %}
+  </label>
+  {% endfor %}
+</div>

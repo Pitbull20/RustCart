@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from stock_reservation where order_line_id in (select id from order_line where order_id = $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8bc82bedcd43994d5d90a74de4af2580da3278250d12ec5809b44d1115686a20"
+}

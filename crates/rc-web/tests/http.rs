@@ -236,6 +236,10 @@ async fn description_matches_the_router() {
                 "/promotions" if method == "post" => json!({}),
                 "/promotions/{id}" if method == "put" => json!({ "promotion": {} }),
                 "/promotions/{id}/codes" if method == "post" => json!({ "count": 1 }),
+                "/orders/{id}/pay" | "/orders/{id}/ship" | "/orders/{id}/cancel" | "/orders/{id}/notes" => json!({}),
+                "/stores/{id}/selling" if method == "put" => json!({ "selling": rc_app::selling::SellingInput::empty() }),
+                "/mail" if method == "put" => json!({ "mail": {} }),
+                "/mail/test" => json!({ "store": "00000000-0000-0000-0000-000000000000", "to": "a@example.com" }),
                 "/taxes/prices" => json!({ "currency": "UAH", "include_tax": true }),
                 "/taxes/classes" | "/taxes/classes/{id}" if method != "delete" => json!({ "name": "x" }),
                 "/taxes/rates" | "/taxes/rates/{id}" if method != "delete" => {

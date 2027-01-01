@@ -12,7 +12,8 @@ use rc_app::content::layout::{PageKind, PublishLayout, SaveDraft, Whereabouts};
 use rc_app::content::menu::SaveMenu;
 use rc_app::content::page::CreatePage;
 use rc_app::promotion::SavePromotion;
-use rc_app::storefront::{self, Found, Look, SortBy, Target, Visit, Wanted};
+use rc_app::selling::SaveSelling;
+use rc_app::storefront::{self, Checkout, Form, Found, Look, SaveForm, SortBy, Target, Visit, Wanted};
 use serde_json::{Value, json};
 use shop::{Shop, from};
 use sqlx::ConnectOptions;
@@ -69,11 +70,22 @@ async fn the_number_of_queries_does_not_depend_on_the_number_of_products() {
         let front = storefront::find(&app, "shop.example", true).await.unwrap().unwrap();
         let v = Visit::new(&app, front, "uk", None).unwrap();
         let p = storefront::cart(&app, &v, Some(token)).await.unwrap();
-        assert_eq!((p.lines.len(), p.discounts.len(), p.taxes.len()), (lines, 2, 1));
+        assert_eq!((p.lines.len(), p.sums.discounts.len(), p.sums.taxes.len()), (lines, 2, 1));
         counted.push((path, count.load(Ordering::Relaxed)));
     }
     let carts = &counted[counted.len() - 2..];
     assert_eq!(carts[0].1, carts[1].1, "one line and twenty: {counted:?}");
+    let token_of = |lines: i64| if lines == 1 { &small } else { &large };
+    for (path, lines, country) in [("small checkout", 1, "UA"), ("large checkout", 20, "UA"), ("checkout abroad", 20, "PL")] {
+        let form = Form { country: country.into(), ..Default::default() };
+        s.t.app.execute(&s.t.anyone(), &SaveForm { store: s.store, token: token_of(lines).clone(), form }).await.unwrap();
+        count.store(0, Ordering::Relaxed);
+        let front = storefront::find(&app, "shop.example", true).await.unwrap().unwrap();
+        let v = Visit::new(&app, front, "uk", None).unwrap();
+        let Checkout::Page(p) = storefront::checkout(&app, &v, Some(token_of(lines)), true).await.unwrap() else { panic!("{path}") };
+        assert_eq!((p.lines.len(), p.shippings.len(), p.payments.len(), p.terms.is_some()), (lines as usize, 1, 1, true));
+        counted.push((path, count.load(Ordering::Relaxed)));
+    }
     assert_eq!(counted[1].1, counted[2].1, "one product and twenty-four: {counted:?}");
     assert!(counted[1..].iter().all(|n| (3..=12).contains(&n.1)), "{counted:?}");
 }
@@ -99,10 +111,23 @@ async fn cart(s: &Shop, lines: i64) -> String {
     s.t.app.execute(&s.t.anyone(), &UseCode { place, token: token.clone(), code: "CODE".into(), on: true }).await.unwrap();
     token
 }
+/// One way of delivery, one way to pay, a charge and conditions that everybody has to agree with.
+async fn sell(s: &Shop, terms: Uuid) {
+    let class: Uuid = sqlx::query_scalar("select id from tax_class limit 1").fetch_one(&s.t.db.pool).await.unwrap();
+    let post = json!({ "areas": [{ "steps": [{ "from": "0", "amounts": { "UAH": "50" } }] }] });
+    let input = json!({
+        "ask_phone": "needed", "terms_page": terms, "order_prefix": "", "tax_abroad": "home", "price_abroad": "price",
+        "shippings": [{ "id": Uuid::from_u128(1), "kind": "address", "label": { "uk": "x" }, "tax_class": class, "tariff": post, "enabled": true }],
+        "payments": [{ "id": Uuid::from_u128(2), "kind": "cod", "label": { "uk": "x" }, "enabled": true }],
+        "extras": [{ "id": Uuid::from_u128(3), "label": { "uk": "x" }, "tax_class": class, "rule": { "kind": "handling", "percent": "1" }, "enabled": true }],
+    });
+    s.t.app.execute(&s.owner, &SaveSelling { store: s.store, version: None, input: from(input) }).await.unwrap();
+}
 /// Every kind of pages gets a menu of the owner and every kind of blocks.
 async fn arrange(s: &Shop, category: Uuid, product: Uuid) {
     let run = async |v: Value| s.t.app.execute(&s.owner, &CreatePage { changes: from(v) }).await.unwrap();
     let text = run(json!({ "status": "published", "translations": { "uk": { "title": "Доставка" } } })).await;
+    sell(s, text).await;
     let items = json!([
         { "target": { "kind": "categories" } }, { "target": { "kind": "page", "id": text } }, { "target": { "kind": "product", "id": product } },
         { "target": { "kind": "heading" }, "label": { "uk": "Ще" }, "children": [{ "target": { "kind": "category", "id": category } }] },

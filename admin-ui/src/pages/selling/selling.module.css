@@ -1,0 +1,215 @@
+.methods {
+  display: grid;
+  gap: 0.5rem;
+}
+.method {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.method[data-wrong] {
+  border-color: var(--bad);
+}
+.method[data-off] {
+  background: var(--sunken);
+}
+.method[data-off] .said {
+  color: var(--text-soft);
+}
+.method > input {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--strong);
+}
+.said {
+  flex: 1;
+  min-width: 0;
+  padding: 0.375rem 0.25rem;
+  border: 0;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+}
+.said:hover > :first-child {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.summary {
+  display: block;
+  color: var(--text-soft);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+@media (max-width: 40rem) {
+  /* The name opens it too, and the words are more needed than one more button. */
+  .tools > :first-child {
+    display: none;
+  }
+}
+
+.legend {
+  margin-bottom: 0.75rem;
+  font-size: 1.0625rem;
+  font-weight: 620;
+}
+.amounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 11rem));
+  gap: 0.5rem 1rem;
+}
+.optional {
+  margin-left: 0.375rem;
+  color: var(--text-soft);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.area {
+  display: grid;
+  gap: 1rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+.place {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.place > :first-child {
+  flex: 1;
+}
+.unfold {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: fit-content;
+  min-height: 1.75rem;
+  margin-left: -0.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-soft);
+  font-weight: 550;
+  cursor: pointer;
+}
+.unfold:hover {
+  color: var(--text);
+}
+.unfold svg {
+  transition: transform 0.12s;
+}
+.unfold[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+.steps {
+  width: 100%;
+  border-collapse: collapse;
+}
+.steps th {
+  padding: 0 0.5rem 0.25rem 0;
+  font-weight: 580;
+  text-align: start;
+  vertical-align: bottom;
+}
+.steps td {
+  padding: 0.25rem 0.5rem 0.25rem 0;
+  vertical-align: top;
+}
+.zero {
+  display: block;
+  color: var(--text-soft);
+  line-height: var(--control);
+  white-space: nowrap;
+}
+.steps .stepEnd {
+  width: 1px;
+  padding-right: 0;
+}
+@media (max-width: 40rem) {
+  .steps,
+  .steps tbody,
+  .steps tr,
+  .steps td {
+    display: block;
+  }
+  .steps thead {
+    display: none;
+  }
+  .steps tr {
+    position: relative;
+    padding-block: 0.625rem;
+  }
+  .steps tr + tr {
+    border-top: 1px solid var(--line);
+  }
+  .steps td[data-label] {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem;
+    padding-right: 2.5rem;
+  }
+  .steps td[data-label]::before {
+    content: attr(data-label) / "";
+    font-size: 0.875rem;
+  }
+  .steps .stepEnd {
+    position: absolute;
+    top: 0.75rem;
+    right: 0;
+    width: auto;
+  }
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: 1rem;
+}
+.example {
+  overflow-x: auto;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--sunken);
+}
+.example table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.example caption {
+  padding-bottom: 0.5rem;
+  color: var(--text-soft);
+  text-align: start;
+}
+.example :is(th, td) {
+  padding: 0.25rem 0 0.25rem 1rem;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.example thead th {
+  color: var(--text-soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.example :is(th, td):first-child {
+  padding-left: 0;
+  text-align: start;
+}
+.example tbody th {
+  font-weight: 550;
+}

@@ -1,0 +1,134 @@
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0 0.75rem;
+  border-bottom: 1px solid var(--line);
+  /* On a phone they are longer than the screen, and the finger moves them. */
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.875rem;
+  padding: 0 0.625rem;
+  border-bottom: 3px solid transparent;
+  color: var(--text-soft);
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tabs a:hover {
+  color: var(--text);
+}
+.tabs a:focus-visible {
+  outline-offset: -3px;
+}
+.tabs a[aria-current] {
+  border-bottom-color: var(--rust);
+  color: var(--text);
+}
+.count {
+  min-width: 1.375rem;
+  padding: 0 0.375rem;
+  border-radius: var(--radius);
+  background: var(--rust-soft);
+  color: var(--rust);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+.tools > :first-child {
+  flex: 1 1 16rem;
+}
+.list[data-old] {
+  opacity: 0.6;
+  transition: opacity 0.2s 0.15s;
+}
+.sum {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.state {
+  display: grid;
+  justify-items: start;
+  gap: 0.125rem;
+}
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.625rem 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+/* Orders are often looked at on a phone, and there six lines with headings would leave two orders on the screen.
+   Here everything is clear without headings. */
+@media (max-width: 48rem) {
+  .tools,
+  .pages {
+    padding-inline: 1rem;
+  }
+  .list table tr {
+    position: relative;
+    display: grid;
+    grid-template:
+      "number sum" auto
+      "customer when" auto
+      "money goods" auto / minmax(0, 1fr) auto;
+    gap: 0.125rem 0.75rem;
+  }
+  .list table tr > :is(th, td[data-label]) {
+    display: block;
+    padding: 0;
+  }
+  .list table td[data-label]::before {
+    content: none;
+  }
+  .list table th {
+    grid-area: number;
+  }
+  /* The whole card is what a finger aims at. */
+  .list table th a::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+  .list table td:nth-child(2) {
+    grid-area: when;
+    color: var(--text-soft);
+    font-size: 0.8125rem;
+    line-height: 1.75;
+    text-align: right;
+  }
+  .list table td:nth-child(3) {
+    grid-area: customer;
+  }
+  .list table td:nth-child(4) {
+    grid-area: sum;
+    text-align: right;
+  }
+  .list table td:nth-child(5) {
+    grid-area: money;
+    margin-top: 0.375rem;
+  }
+  .list table td:nth-child(6) {
+    grid-area: goods;
+    max-width: 11.5rem;
+    margin-top: 0.375rem;
+  }
+  .list table td:nth-child(6) .state {
+    justify-items: end;
+    text-align: right;
+  }
+}

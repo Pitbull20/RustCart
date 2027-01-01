@@ -1,0 +1,171 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select l.id, l.variant_id as variant, v.product_id as product, l.product_kind as kind, l.sku, l.name,\n                    array(select x->>'name' || ': ' || (x->>'value') from jsonb_array_elements(l.options) x) as \"options!\",\n                    trim_scale(l.qty)::text as \"qty!\", trim_scale(coalesce(s.qty, 0))::text as \"shipped!\", trim_scale(l.unit_price)::text as \"unit_price!\",\n                    l.discount_minor, l.net_minor, l.tax_minor, l.gross_minor,\n                    (select m.media_id from product_media m left join variant_media w on w.variant_id = v.id and w.media_id = m.media_id\n                     where m.product_id = v.product_id order by w.media_id is null, m.position, m.media_id limit 1) as media_id\n             from order_line l join variant v on v.id = l.variant_id\n             left join lateral (select sum(x.qty) as qty from shipment_line x join shipment p on p.id = x.shipment_id\n                                where x.order_line_id = l.id and p.state not in ('cancelled', 'failed', 'returned')) s on true\n             where l.order_id = $1 order by l.position, l.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "variant",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "variant_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "product",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "variant",
+            "name": "product_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "product_kind"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "sku",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "sku"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "options!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "qty!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "shipped!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "unit_price!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "discount_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "discount_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "net_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "net_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "tax_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "tax_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "gross_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "gross_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "media_id",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "5f97b2db39593dcfd3bf36c733d321015e194e1d609e6365a1c0822637c6701c"
+}

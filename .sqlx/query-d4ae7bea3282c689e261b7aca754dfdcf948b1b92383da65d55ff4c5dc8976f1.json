@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select code as \"c!: String\" from country where enabled and ($1 or code::text = any($2)) order by code",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "c!: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "country",
+            "name": "code"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d4ae7bea3282c689e261b7aca754dfdcf948b1b92383da65d55ff4c5dc8976f1"
+}

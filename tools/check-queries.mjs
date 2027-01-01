@@ -18,6 +18,10 @@ const bad = [
   ...[...committed].filter((f) => !now.has(f)).map((f) => `${f}: no such query any more`),
   ...[...now].filter((f) => committed.has(f) && lasting(readFileSync(`.sqlx/${f}`, 'utf8')) !== lasting(git('show', `HEAD:.sqlx/${f}`))).map((f) => `${f}: differs`),
 ];
+// sqlx reads columns by their numbers. The next version adds a column, and this one, if somebody goes back to it, reads
+// the wrong ones.
+const star = [...now].filter((f) => /^\s*(with\b[^]*\)\s*)?select\s+([\w."]+\s*,\s*)*\w+\.\*/i.test(JSON.parse(readFileSync(`.sqlx/${f}`, 'utf8')).query));
+for (const f of star) bad.push(`${f}: name the columns instead of \`x.*\``);
 for (const b of bad) console.error(b);
 console.log(bad.length ? 'run `cargo sqlx prepare --workspace -- --all-targets --all-features` and commit .sqlx' : `${now.size} queries are up to date`);
 process.exit(bad.length ? 1 : 0);

@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select kind, name, discount_minor, net_minor, tax_minor, gross_minor from order_charge where order_id = $1 order by position, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "order_charge",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "order_charge",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "discount_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "order_charge",
+            "name": "discount_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "net_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "order_charge",
+            "name": "net_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "tax_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "order_charge",
+            "name": "tax_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "gross_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "order_charge",
+            "name": "gross_minor"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "1f15ea7c92552b89a1654fd1bdec8e3b106ee19278242cbcf58717ca49c804b4"
+}

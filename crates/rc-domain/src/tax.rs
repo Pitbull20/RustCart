@@ -33,6 +33,30 @@ pub fn shown(price: UnitPrice, percent: Decimal, written: Tax, wanted: Tax) -> R
     UnitPrice::new(rounded, price.currency())
 }
 
+/// What stays the same when a customer lives where other taxes are. It matters only for prices with the tax inside.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Same {
+    /// What the customer pays, whatever part of it goes to the state.
+    Price,
+    /// What is left to the shop.
+    Net,
+}
+/// The same price for somebody who pays `there` percent instead of the `home` ones that are in the catalogue.
+pub fn away(price: UnitPrice, home: Decimal, there: Decimal, written: Tax, wanted: Tax, same: Same) -> Result<UnitPrice, MoneyError> {
+    if home == there || wanted == Tax::Excluded || same == Same::Price {
+        return shown(price, home, written, wanted);
+    }
+    let whole = |percent: Decimal| percent.checked_add(Decimal::ONE_HUNDRED).ok_or(MoneyError::Overflow);
+    let net = match written {
+        Tax::Excluded => Some(price.amount()),
+        Tax::Included => price.amount().checked_mul(Decimal::ONE_HUNDRED).and_then(|p| p.checked_div(whole(home).ok()?)),
+    };
+    let amount = net.and_then(|n| n.checked_mul(whole(there).ok()?)).and_then(|p| p.checked_div(Decimal::ONE_HUNDRED));
+    let places = price.amount().scale().max(price.currency().exponent().into());
+    let rounded = amount.ok_or(MoneyError::Overflow)?.round_dp_with_strategy(places, RoundingStrategy::MidpointAwayFromZero);
+    UnitPrice::new(rounded, price.currency())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -56,6 +80,20 @@ mod tests {
         assert_eq!(show("10", 0, Excluded, Included), "10");
         assert_eq!(show("0.0375", 20, Excluded, Included), "0.045", "small prices keep their precision");
         assert_eq!(shown(price("1999", "JPY", 0), 10.into(), Excluded, Included).unwrap().amount().to_string(), "2199", "2198.9");
+    }
+
+    #[test]
+    fn a_price_goes_abroad() {
+        use Tax::*;
+        let to = |there: i64, written, wanted, same| {
+            away(price("120", "UAH", 2), 20.into(), there.into(), written, wanted, same).unwrap().amount().normalize().to_string()
+        };
+        assert_eq!(to(19, Included, Included, Same::Price), "120", "the customer pays what is written");
+        assert_eq!(to(19, Included, Included, Same::Net), "119", "100 and 19 %");
+        assert_eq!(to(0, Included, Included, Same::Net), "100", "nobody pays the tax of a country that the goods leave");
+        assert_eq!((to(19, Included, Excluded, Same::Price), to(19, Included, Excluded, Same::Net)), ("100".into(), "100".into()));
+        assert_eq!(to(19, Excluded, Included, Same::Net), "142.8", "120 and 19 %");
+        assert_eq!(to(20, Included, Included, Same::Net), "120");
     }
 
     proptest! {

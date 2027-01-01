@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into promotion_redemption (order_id, promotion_id, code_id, customer_key)\n             values ($1, $2, (select id from promotion_code where promotion_id = $2 and lookup = $3), $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2fcb609c092c647bb58e62394f430a670937465e03abacd9f34eb049a7377c68"
+}

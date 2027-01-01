@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into charge_rule (id, store_id, label, rule, tax_class_id, enabled, position) values ($1, $2, $3, $4, $5, $6, $7)\n             on conflict (id) do update set label = excluded.label, rule = excluded.rule, tax_class_id = excluded.tax_class_id, enabled = excluded.enabled,\n                position = excluded.position\n             where charge_rule.store_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Jsonb",
+        "Jsonb",
+        "Uuid",
+        "Bool",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "23313a0463321fdd2bcdf36f52b03e2693f58b1d4488b3a2a03347b546679471"
+}

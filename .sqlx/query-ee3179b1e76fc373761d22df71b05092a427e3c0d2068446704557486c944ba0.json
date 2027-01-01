@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select exists (select from shipment s join sub_order p on p.id = s.sub_order_id\n                        where p.order_id = $1 and s.state not in ('cancelled', 'failed', 'returned')) as \"e!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "e!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ee3179b1e76fc373761d22df71b05092a427e3c0d2068446704557486c944ba0"
+}

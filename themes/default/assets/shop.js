@@ -386,3 +386,98 @@ document.addEventListener('submit', (e) => {
 document.addEventListener('change', (e) => {
   if (e.target.matches?.('.qty input[type="number"]')) e.target.form.requestSubmit();
 });
+
+/** The checkout. Another country or another way of delivery costs something else, and the page is asked about it. */
+const order = (root = document) => root.querySelector('[data-order]');
+let ordering = false;
+/** What has been typed stays as it is now: the answer knows only what was there when it was asked for. */
+function graft(page) {
+  const [here, there] = [order(), order(page)];
+  for (const part of all('[data-swap]', there)) {
+    const old = one(`[data-swap="${part.dataset.swap}"]`, here);
+    if (!old || old.isEqualNode(part)) continue;
+    const at = old.contains(document.activeElement) ? document.activeElement : null;
+    for (const field of all('input:not([type="radio"], [type="hidden"]), select, textarea', part)) {
+      const typed = here.elements[field.name];
+      if (!typed || typed === field) continue;
+      if (field.type === 'checkbox') field.checked = typed.checked;
+      else if (field.tagName !== 'SELECT' || [...field.options].some((o) => o.value === typed.value)) field.value = typed.value;
+    }
+    old.replaceWith(part);
+    if (!at) continue;
+    const same = at.id ? document.getElementById(at.id) : all(`input[name="${at.name}"]`, part).find((i) => i.value === at.value);
+    (same ?? one('input:checked, input, select', part))?.focus({ preventScroll: true });
+  }
+  // Another way of delivery asks for other things, so what was wrong with the old ones does not matter.
+  for (const a of all('.wrong a')) {
+    if (one(a.hash)?.getAttribute('aria-invalid') !== 'true') corrected(a);
+  }
+}
+function corrected(link) {
+  const list = link?.closest('ul');
+  link?.closest('li').remove();
+  if (list && !list.children.length) list.closest('.wrong').remove();
+}
+async function ask() {
+  const sent = new URLSearchParams(new FormData(order()));
+  sent.set('do', 'count');
+  const answer = await fetch(order().action, { method: 'POST', body: sent, headers: { accept: 'text/html' } });
+  const page = parsed(await answer.text());
+  // It has become something else meanwhile: an empty cart, or an order.
+  if (!answer.ok || !order(page)) return location.assign(answer.url);
+  if (waiting > 1) return;
+  await pressed;
+  // Something else may have been chosen while the button was down.
+  if (waiting > 1) return;
+  const before = one('[data-total]')?.textContent;
+  graft(page);
+  const sum = one('[data-total]');
+  const heard = one('[data-hear="total"]');
+  if (heard && sum.textContent !== before) heard.textContent = [...sum.children].map((e) => e.textContent).join(' ');
+}
+document.addEventListener('change', (e) => {
+  if (!e.target.matches?.('[data-order] [data-recount]')) return;
+  const slip = one('[data-swap="slip"]');
+  slip.setAttribute('aria-busy', 'true');
+  waiting += 1;
+  // Without an answer the button still works: the shop counts everything again by itself.
+  counting = counting
+    .then(ask)
+    .catch(() => {})
+    .finally(() => {
+      waiting -= 1;
+      one('[data-swap="slip"]')?.removeAttribute('aria-busy');
+    });
+});
+document.addEventListener('submit', async (e) => {
+  const form = e.target;
+  if (!form.matches('[data-order]')) return;
+  if (ordering) return e.preventDefault();
+  const button = e.submitter;
+  if (button?.value !== 'place') return;
+  if (!waiting) {
+    ordering = true;
+    button.setAttribute('aria-busy', 'true');
+    return;
+  }
+  // Something is being counted right now. If it comes to another sum, the customer has to see it first.
+  e.preventDefault();
+  const seen = form.elements.seen.value;
+  await counting;
+  if (order().elements.seen.value === seen) order().requestSubmit(one('.place', order()));
+  else one('.said').textContent = one('[data-total]').textContent.trim();
+});
+// What has been corrected is not complained about any more. The shop looks at it again with the order.
+document.addEventListener('input', (e) => {
+  const field = e.target;
+  if (field.getAttribute?.('aria-invalid') !== 'true') return;
+  document.getElementById(field.getAttribute('aria-describedby'))?.remove();
+  field.removeAttribute('aria-invalid');
+  field.removeAttribute('aria-describedby');
+  corrected(one(`.wrong a[href="#${field.id}"]`));
+});
+// Somebody has come back to it: the button works again.
+addEventListener('pageshow', () => {
+  ordering = false;
+});
+if (one('.wrong')) one('.wrong a')?.focus();

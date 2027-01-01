@@ -12,6 +12,7 @@ import {
   ListChecks,
   ListTree,
   type LucideIcon,
+  Mail,
   Package,
   Palette,
   Percent,
@@ -19,7 +20,9 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
+  ShoppingBag,
   Store,
+  Truck,
   Users,
   Warehouse,
 } from "lucide-react";
@@ -46,6 +49,8 @@ interface Section {
   icon: LucideIcon;
   /** The right without which the section is not shown. */
   needs: string;
+  /** There is something here for those who have the right only in some stores. */
+  byStore?: boolean;
   /** Every page is a separate file, loaded when it is opened for the first time. The first match wins. */
   pages: Record<string, SectionPage>;
   /** Shortcuts for the search window. */
@@ -134,6 +139,17 @@ export const sections: Section[] = [
     actions: [{ id: "newAttribute", to: "/attributes/new", needs: "catalog.write" }],
   },
   {
+    id: "orders",
+    group: "sales",
+    path: "/orders",
+    icon: ShoppingBag,
+    needs: "order.read",
+    pages: {
+      "/orders": page(() => import("../pages/orders/OrderList")),
+      "/orders/:id": page(() => import("../pages/orders/OrderPage")),
+    },
+  },
+  {
     id: "stock",
     group: "sales",
     path: "/stock",
@@ -153,6 +169,14 @@ export const sections: Section[] = [
       "/promotions/:id": page(() => import("../pages/promotions/PromotionPage")),
     },
     actions: [{ id: "newPromotion", to: "/promotions/new", needs: "promotion.write" }],
+  },
+  {
+    id: "selling",
+    group: "sales",
+    path: "/selling",
+    icon: Truck,
+    needs: "store.read",
+    pages: { "/selling": page(() => import("../pages/selling/SellingPage")) },
   },
   {
     id: "themes",
@@ -293,6 +317,15 @@ export const sections: Section[] = [
     icon: Settings,
     needs: "setting.read",
     pages: { "/settings": page(() => import("../pages/settings/SettingsPage")) },
+  },
+  {
+    id: "mail",
+    group: "system",
+    path: "/mail",
+    icon: Mail,
+    needs: "setting.read",
+    byStore: true,
+    pages: { "/mail": page(() => import("../pages/mail/MailPage")) },
   },
   {
     id: "health",

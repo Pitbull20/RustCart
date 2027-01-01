@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select o.id from sales_order o where state = 'open' and payment_status = 'unpaid' and payment_due_at <= $1\n           and not exists (select from sub_order p join shipment s on s.sub_order_id = p.id where p.order_id = o.id)\n         order by payment_due_at limit 500",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b6fb0841ee7ea87e44ee7b6403b16d34187275b59467094d88e90f102e0a5664"
+}

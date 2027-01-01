@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with s as (insert into number_series as s (code, next) values ($1, 1001) on conflict (code) do update set next = s.next returning next)\n         select coalesce(\n            (select s.next where not exists (select from sales_order o where o.store_id = $2 and o.number = $3 || s.next)),\n            (select n from generate_series(s.next + 1, s.next + 100000) n\n             where not exists (select from sales_order o where o.store_id = $2 and o.number = $3 || n) order by n limit 1)) as \"n!\"\n         from s",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a7f1e66bbf077dfcdbce532dd6e04266be9c56ed78b3ee37763461e1d119ec90"
+}

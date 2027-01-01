@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update sales_order set customer_ip = null where customer_ip is not null and placed_at < $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dc8968092e4652e086f4e020c1a0cadd6d5d82dd9247c68663dda7d44af49631"
+}

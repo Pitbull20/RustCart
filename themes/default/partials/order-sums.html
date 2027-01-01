@@ -1,0 +1,19 @@
+{# What an order has come to. Names in it are in the language in which it was made. #}
+<dl>
+  <div><dt>{{ t("goods-cost") }}</dt><dd>{{ page.full|money }}</dd></div>
+  {% for c in page.charges %}
+  <div><dt lang="{{ page.locale }}">{{ c.name }}</dt><dd>{% if c.amount.amount|float == 0 %}{{ t("free") }}{% else %}{{ c.amount|money }}{% endif %}</dd></div>
+  {% endfor %}
+  {% for d in page.discounts %}
+  <div class="off"><dt lang="{{ page.locale }}">{{ d.name }}</dt><dd>−{{ d.amount|money }}</dd></div>
+  {% endfor %}
+  {% if page.tax_included is false %}
+  {% for x in page.taxes %}<div><dt>{{ x.name }}</dt><dd>{{ x.amount|money }}</dd></div>
+  {% endfor %}
+  {% endif %}
+  <div class="all"><dt>{{ t("total") }}</dt><dd>{{ page.total|money }}</dd></div>
+  {% if page.tax_included %}
+  {% for x in page.taxes %}<div class="inside"><dt>{{ t("tax-inside", name=x.name) }}</dt><dd>{{ x.amount|money }}</dd></div>
+  {% endfor %}
+  {% endif %}
+</dl>

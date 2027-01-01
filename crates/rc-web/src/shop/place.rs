@@ -28,6 +28,8 @@ pub struct Query {
     pub currency: Option<String>,
     /// What has come of a form, see `act`.
     pub note: Option<&'static str>,
+    /// Somebody has tried to order, and the page has to say what is missing.
+    pub check: bool,
     /// Permission to try a theme on. Empty takes it off.
     pub theme: Option<String>,
     /// Permission to see blocks that have not been published.
@@ -73,6 +75,7 @@ impl Query {
                 "p" => q.compare.extend(v.parse().ok().filter(|id| !q.compare.contains(id) && q.compare.len() < 2 * MOST_COMPARED)),
                 "theme" => q.theme = Some(v.into_owned()),
                 "note" => q.note = super::act::NOTES.iter().find(|n| **n == v).copied(),
+                "check" => q.check = true,
                 "draft" => q.draft = Some(v.into_owned()),
                 "currency" => q.currency = Some(v.to_uppercase()),
                 // A form sends a number as the person has typed it.

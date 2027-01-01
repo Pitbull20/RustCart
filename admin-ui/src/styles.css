@@ -196,6 +196,13 @@ main:focus-visible {
   white-space: nowrap;
 }
 
+/* Paper is white, whatever the screen is like. */
+@media print {
+  :root {
+    color-scheme: light;
+    --canvas: #ffffff;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
