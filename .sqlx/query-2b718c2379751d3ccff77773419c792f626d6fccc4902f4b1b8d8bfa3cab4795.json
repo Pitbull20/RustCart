@@ -1,0 +1,200 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select name, label, status, requires_code, conditions, effect, priority, exclusive_group is not null as \"alone!\", starts_at as \"starts_at: Time\",\n                ends_at as \"ends_at: Time\", limit_total, limit_per_customer, used_total, version,\n                array(select store_id from promotion_store s where s.promotion_id = p.id order by 1) as \"stores!\",\n                (select code from promotion_code c where c.promotion_id = p.id and c.main) as code,\n                (select count(*) from promotion_code c where c.promotion_id = p.id and not c.main) as \"more_codes!\"\n         from promotion p where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "label",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "label"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "requires_code",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "requires_code"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "conditions",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "conditions"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "effect",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "effect"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "priority",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "priority"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "alone!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "starts_at: Time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "starts_at"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "ends_at: Time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "ends_at"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "limit_total",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "limit_total"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "limit_per_customer",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "limit_per_customer"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "used_total",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "used_total"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "version"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "stores!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 15,
+        "name": "code",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 16,
+        "name": "more_codes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "2b718c2379751d3ccff77773419c792f626d6fccc4902f4b1b8d8bfa3cab4795"
+}

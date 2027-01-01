@@ -30,6 +30,8 @@ pub enum Column {
     Length,
     Width,
     Height,
+    /// How many there are.
+    Stock,
     Code(String),
     /// The second part is a language, for texts only.
     Attribute(String, Option<String>),
@@ -56,6 +58,9 @@ const ALIASES: &[(&str, &str)] = &[
     ("магазини", "stores"),
     ("вага, г", "weight_g"),
     ("вага", "weight_g"),
+    ("залишок", "stock"),
+    ("кількість", "stock"),
+    ("quantity", "stock"),
     ("ean", "code:ean"),
     ("штрихкод", "code:ean"),
     ("barcode", "code:ean"),
@@ -97,6 +102,7 @@ impl Column {
             "length_mm" => Column::Length,
             "width_mm" => Column::Width,
             "height_mm" => Column::Height,
+            "stock" => Column::Stock,
             "code" => Column::Code(a?.to_lowercase()),
             "attribute" => {
                 let language = b.map(|b| l.all.iter().find(|x| x.eq_ignore_ascii_case(b)).cloned().ok_or(())).transpose().ok()?;
@@ -111,7 +117,8 @@ impl Column {
         matches!(self, Column::Option(_) | Column::Code(_)) || self.is_number()
     }
     fn is_number(&self) -> bool {
-        matches!(self, Column::Price(_) | Column::OldPrice(_) | Column::Weight | Column::Length | Column::Width | Column::Height)
+        let of_size = matches!(self, Column::Weight | Column::Length | Column::Width | Column::Height);
+        of_size || matches!(self, Column::Price(_) | Column::OldPrice(_) | Column::Stock)
     }
 
     /// Brings a cell to the form in which it is stored. `None` means "leave it as it is".
@@ -179,6 +186,7 @@ impl std::fmt::Display for Column {
             Column::Length => f.write_str("length_mm"),
             Column::Width => f.write_str("width_mm"),
             Column::Height => f.write_str("height_mm"),
+            Column::Stock => f.write_str("stock"),
             Column::Code(k) => write!(f, "code:{k}"),
             Column::Attribute(a, None) => write!(f, "attribute:{a}"),
             Column::Attribute(a, Some(l)) => write!(f, "attribute:{a}:{l}"),

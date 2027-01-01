@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select name, status, timezone, default_locale as \"locale: String\", default_currency as \"currency: String\", country as \"country: String\", show_prices_with_tax from store where id = $1 for update",
+  "query": "select name, status, timezone, default_locale as \"locale: String\", default_currency as \"currency: String\", country as \"country: String\", show_prices_with_tax, tax_rounding from store where id = $1 for update",
   "describe": {
     "columns": [
       {
@@ -79,6 +79,17 @@
             "name": "show_prices_with_tax"
           }
         }
+      },
+      {
+        "ordinal": 7,
+        "name": "tax_rounding",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "tax_rounding"
+          }
+        }
       }
     ],
     "parameters": {
@@ -93,8 +104,9 @@
       false,
       false,
       true,
+      false,
       false
     ]
   },
-  "hash": "c7bca9e60f6a3494f11f2fdc5b04978a0e351975f0798d62d6a5437ff2fe29c3"
+  "hash": "9b825523bbd9a953a3bf8c205ff436f7812e577300878049b9489c9bf4f03bd7"
 }

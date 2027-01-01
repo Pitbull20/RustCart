@@ -2638,6 +2638,245 @@
         }
       }
     },
+    "/api/admin/v1/promotions": {
+      "get": {
+        "operationId": "list_promotions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PromotionRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "create_promotion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromotionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/promotions/{id}": {
+      "get": {
+        "operationId": "get_promotion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Promotion"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Replaces everything in it.",
+        "operationId": "update_promotion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutPromotion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Only one that no order has. Others go to the archive.",
+        "operationId": "delete_promotion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/promotions/{id}/codes": {
+      "get": {
+        "operationId": "list_codes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CodeRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Makes many codes, each for one order.",
+        "operationId": "make_codes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCodes"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/v1/roles": {
       "get": {
         "operationId": "list_roles",
@@ -2957,6 +3196,75 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/stock": {
+      "get": {
+        "operationId": "list_stock",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Words of a name in any language, a SKU, a barcode.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "out",
+                "few",
+                "short",
+                "uncounted"
+              ]
+            }
+          },
+          {
+            "name": "product",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockPage"
                 }
               }
             }
@@ -4173,6 +4481,101 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/variants/{id}/stock": {
+      "put": {
+        "summary": "Writes how many there are. Every change is kept in the journal.",
+        "operationId": "set_stock",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockLevel"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/variants/{id}/stock/movements": {
+      "get": {
+        "operationId": "list_movements",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StockMovement"
+                  }
                 }
               }
             }
@@ -5592,6 +5995,73 @@
         },
         "additionalProperties": false
       },
+      "CodeRow": {
+        "type": "object",
+        "required": [
+          "code",
+          "used"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "limit_total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "used": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Conditions": {
+        "type": "object",
+        "description": "Everything has to be true. What is not named does not matter.",
+        "properties": {
+          "except": {
+            "$ref": "#/components/schemas/Selection",
+            "description": "And what it is never for.",
+            "default": {
+              "brands": [],
+              "categories": [],
+              "products": []
+            }
+          },
+          "goods": {
+            "$ref": "#/components/schemas/Selection",
+            "description": "What it is for. Empty: everything.",
+            "default": {
+              "brands": [],
+              "categories": [],
+              "products": []
+            }
+          },
+          "min_qty": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How many of the goods that it is for.",
+            "default": null
+          },
+          "min_total": {
+            "type": "object",
+            "description": "Of all goods in the basket before discounts, by currencies.",
+            "default": {},
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "ContentPage": {
         "type": "object",
         "required": [
@@ -5684,6 +6154,106 @@
           }
         },
         "additionalProperties": false
+      },
+      "Effect": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Ten percent off.",
+            "required": [
+              "percent",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "percent"
+                ]
+              },
+              "percent": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A hundred off everything that it is for, together.",
+            "required": [
+              "amounts",
+              "kind"
+            ],
+            "properties": {
+              "amounts": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "type": "string"
+                }
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "amount"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Fifty off every piece.",
+            "required": [
+              "amounts",
+              "kind"
+            ],
+            "properties": {
+              "amounts": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "type": "string"
+                }
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "each"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Three for the price of two: of every `take` pieces `free` are free, and these are the cheapest ones.",
+            "required": [
+              "take",
+              "free",
+              "kind"
+            ],
+            "properties": {
+              "free": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "free"
+                ]
+              },
+              "take": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              }
+            }
+          }
+        ]
       },
       "EnableTotp": {
         "type": "object",
@@ -6829,6 +7399,24 @@
         },
         "additionalProperties": false
       },
+      "NewCodes": {
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Up to 10000 at once.",
+            "minimum": 0
+          },
+          "prefix": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "NewLabel": {
         "type": "object",
         "required": [
@@ -7413,6 +8001,13 @@
               "string",
               "null"
             ]
+          },
+          "tax_rounding": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`line` or `document`."
           },
           "timezone": {
             "type": [
@@ -8178,6 +8773,242 @@
           }
         }
       },
+      "Promotion": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PromotionInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "more_codes",
+              "used",
+              "version"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "more_codes": {
+                "type": "integer",
+                "format": "int64",
+                "description": "How many codes there are besides `code`."
+              },
+              "used": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "version": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Pass it back when saving."
+              }
+            }
+          }
+        ]
+      },
+      "PromotionInput": {
+        "type": "object",
+        "properties": {
+          "alone": {
+            "type": "boolean",
+            "description": "Does not work together with others like this one: the customer gets the best of them.",
+            "default": false
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The one that is written here by hand; many others may be made besides it. While the promotion works by itself,\ncodes only wait, and `null` leaves this one as it is. An empty text takes it away, and another promotion can have it.",
+            "default": null
+          },
+          "conditions": {
+            "$ref": "#/components/schemas/Conditions",
+            "default": {
+              "except": {
+                "brands": [],
+                "categories": [],
+                "products": []
+              },
+              "goods": {
+                "brands": [],
+                "categories": [],
+                "products": []
+              },
+              "min_qty": null,
+              "min_total": {}
+            }
+          },
+          "effect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Effect"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "ends_at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "label": {
+            "type": "object",
+            "description": "What customers see next to the discount.",
+            "default": {},
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "limit_per_customer": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": null
+          },
+          "limit_total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "How many orders may use it.",
+            "default": null
+          },
+          "name": {
+            "type": "string",
+            "description": "For the owner.",
+            "default": ""
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Those with a higher one are counted first.",
+            "default": 0
+          },
+          "requires_code": {
+            "type": "boolean",
+            "description": "It works only for those who have typed a code.",
+            "default": false
+          },
+          "starts_at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "status": {
+            "type": "string",
+            "description": "`draft`, `active` or `archived`.",
+            "default": ""
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "None: in every store.",
+            "default": []
+          }
+        },
+        "additionalProperties": false
+      },
+      "PromotionRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "status",
+          "requires_code",
+          "codes",
+          "effect",
+          "used"
+        ],
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "One of the codes."
+          },
+          "codes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "effect": {
+            "$ref": "#/components/schemas/Effect"
+          },
+          "ends_at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "limit_total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "requires_code": {
+            "type": "boolean"
+          },
+          "starts_at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "`draft`, `active` or `archived`."
+          },
+          "used": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "Publish": {
         "type": "object",
         "properties": {
@@ -8269,6 +9100,26 @@
         },
         "additionalProperties": false
       },
+      "PutPromotion": {
+        "type": "object",
+        "required": [
+          "promotion"
+        ],
+        "properties": {
+          "promotion": {
+            "$ref": "#/components/schemas/PromotionInput"
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "From the last read; protects from overwriting somebody else's changes."
+          }
+        },
+        "additionalProperties": false
+      },
       "PutSettings": {
         "type": "object",
         "required": [
@@ -8289,6 +9140,14 @@
           }
         },
         "additionalProperties": false
+      },
+      "Reason": {
+        "type": "string",
+        "enum": [
+          "correction",
+          "receipt",
+          "import"
+        ]
       },
       "RecoveryCodes": {
         "type": "object",
@@ -8510,6 +9369,38 @@
           }
         }
       },
+      "Selection": {
+        "type": "object",
+        "description": "Any of these.",
+        "properties": {
+          "brands": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "default": []
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "With everything inside of them.",
+            "default": []
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "default": []
+          }
+        },
+        "additionalProperties": false
+      },
       "SettingsView": {
         "type": "object",
         "required": [
@@ -8668,6 +9559,186 @@
           }
         }
       },
+      "StockChange": {
+        "type": "object",
+        "properties": {
+          "backorder": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "delta": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Or how many have come or gone: `-2`.",
+            "default": null
+          },
+          "note": {
+            "type": "string",
+            "default": ""
+          },
+          "on_hand": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How many there are. `null`: do not count them any more.",
+            "default": null
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Reason",
+            "default": "correction"
+          },
+          "seen": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the person has seen in `on_hand`, also `null`. If it has changed since then, nothing is written over it.",
+            "default": null
+          }
+        },
+        "additionalProperties": false
+      },
+      "StockLevel": {
+        "type": "object",
+        "description": "Of one variant, in all places together.",
+        "required": [
+          "reserved",
+          "backorder"
+        ],
+        "properties": {
+          "available": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What can still be sold."
+          },
+          "backorder": {
+            "type": "string",
+            "description": "How many may be sold before they come."
+          },
+          "on_hand": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null`: nobody counts them, and it is always on sale."
+          },
+          "reserved": {
+            "type": "string",
+            "description": "Promised to customers, but not sent yet."
+          }
+        }
+      },
+      "StockMovement": {
+        "type": "object",
+        "required": [
+          "at",
+          "delta",
+          "reason",
+          "note"
+        ],
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "delta": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "`sale`, `return`, `receipt`, `correction`, `transfer` or `import`."
+          },
+          "staff": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who has done it, if it was a person."
+          }
+        }
+      },
+      "StockPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockRow"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "StockRow": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/StockLevel"
+          },
+          {
+            "type": "object",
+            "required": [
+              "variant",
+              "product",
+              "title",
+              "sku",
+              "options"
+            ],
+            "properties": {
+              "media_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "propertyNames": {
+                    "type": "string"
+                  }
+                },
+                "description": "Values of options by languages, in the order of options."
+              },
+              "product": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "sku": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "variant": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ]
+      },
       "StoreTheme": {
         "type": "object",
         "required": [
@@ -8729,7 +9800,8 @@
           "domains",
           "locales",
           "currencies",
-          "show_prices_with_tax"
+          "show_prices_with_tax",
+          "tax_rounding"
         ],
         "properties": {
           "code": {
@@ -8782,6 +9854,10 @@
           "status": {
             "type": "string",
             "description": "`draft`, `live`, `maintenance` or `closed`."
+          },
+          "tax_rounding": {
+            "type": "string",
+            "description": "`line`: the tax is rounded in every line of an order, `document`: once for all of it."
           },
           "timezone": {
             "type": "string"

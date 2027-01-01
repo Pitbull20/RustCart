@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update promotion_code set code = $2, lookup = $3 where promotion_id = $1 and main",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8db10184f3eeaab9e27273b461431e186f0b7403365bac2ba0cbfd614ac4154b"
+}

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select qty from cart_line where cart_id = $1 and fingerprint = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "qty",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "cart_line",
+            "name": "qty"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "8770e97139e6eb05ad0b4418bbdc43cf80dc5af9f06fd0ddb76c3e9542f30080"
+}

@@ -86,6 +86,7 @@ export default {
     groups: {
       team: "Team",
       catalog: "Catalogue",
+      sales: "Sales",
       look: "Look",
       shop: "Shop",
       settings: "Settings",

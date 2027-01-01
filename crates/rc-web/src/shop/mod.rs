@@ -1,5 +1,6 @@
 //! The storefront: pages for people, made on the server. Any address that belongs to nothing else comes here.
 
+mod act;
 mod dress;
 pub mod guests;
 mod head;
@@ -11,6 +12,7 @@ use crate::measure::PageShown;
 use crate::session::Me;
 use crate::{Problem, Web};
 use axum::Extension;
+use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
@@ -34,12 +36,15 @@ const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; i
 /// A year.
 const CURRENCY_COOKIE_AGE: u32 = 365 * 24 * 3600;
 
-pub async fn serve(State(web): State<Web>, Me(who): Me, method: Method, uri: Uri, headers: HeaderMap) -> Response {
+pub async fn serve(State(web): State<Web>, Me(who): Me, method: Method, uri: Uri, headers: HeaderMap, body: Bytes) -> Response {
     let path = uri.path();
-    if !matches!(method, Method::GET | Method::HEAD) || ["/api/", "/files/", "/admin/"].iter().any(|p| path.starts_with(p)) {
+    let form = (method == Method::POST).then_some(body);
+    if !(form.is_some() || matches!(method, Method::GET | Method::HEAD))
+        || ["/api/", "/files/", "/admin/"].iter().any(|p| path.starts_with(p))
+    {
         return Problem::not_found().into_response();
     }
-    match answer(&web, &who, &uri, &headers).await {
+    match answer(&web, &who, &uri, &headers, form.as_deref()).await {
         Ok(r) => r,
         Err(e) => {
             tracing::error!(error = %e, path, "a page of the storefront has failed");
@@ -59,7 +64,7 @@ fn broken(e: &AppError) -> Response {
     (StatusCode::INTERNAL_SERVER_ERROR, text).into_response()
 }
 
-async fn answer(web: &Web, who: &Who, uri: &Uri, headers: &HeaderMap) -> Result<Response, AppError> {
+async fn answer(web: &Web, who: &Who, uri: &Uri, headers: &HeaderMap, form: Option<&[u8]>) -> Result<Response, AppError> {
     let host = host(uri, headers);
     let main = web.config.public_url.host_str() == Some(host.as_str());
     let Some(front) = storefront::find(&web.app, &host, main).await? else {
@@ -97,6 +102,12 @@ async fn answer(web: &Web, who: &Who, uri: &Uri, headers: &HeaderMap) -> Result<
         return closed(web, &v, headers).await;
     }
     let asked = Asked::find(&web.app, &v, &place.path).await?;
+    if let Some(form) = form {
+        return match asked {
+            Asked::Cart if insider => act::act(web, who, &v, &place, headers, form).await,
+            _ => Ok(Problem::not_found().into_response()),
+        };
+    }
     let page = asked.page();
     let preview = match (&place.query.draft, page) {
         (Some(signature), Some((kind, entity))) => {
@@ -114,7 +125,7 @@ async fn answer(web: &Web, who: &Who, uri: &Uri, headers: &HeaderMap) -> Result<
         guests = guests::ask(web, &v, kind, entity, preview.is_some());
     }
     let dress = web.wardrobe.dress(web, &v, headers).await?;
-    Shop { web, who, v: &v, site: &site, place: &place, preview, dress, guests: guests.into() }.page(asked).await
+    Shop { web, who, v: &v, site: &site, place: &place, headers, preview, dress, guests: guests.into() }.page(asked).await
 }
 
 /// What the address leads to.
@@ -124,6 +135,7 @@ enum Asked {
     Suggestions,
     Brands,
     Compare,
+    Cart,
     Thing(Target),
     Nothing,
 }
@@ -135,6 +147,7 @@ impl Asked {
             Some("") => Asked::Results,
             Some("/suggest") => Asked::Suggestions,
             _ if path == storefront::COMPARE => Asked::Compare,
+            _ if path == storefront::CART => Asked::Cart,
             _ => match storefront::resolve(app, v.front.id, &path).await? {
                 Some(thing) => Asked::Thing(thing),
                 // A page of the owner may have had this address before the program needed it.
@@ -151,7 +164,8 @@ impl Asked {
             Asked::Thing(Target::Category(id)) => (PageKind::Category, Some(*id)),
             Asked::Thing(Target::Product(id)) => (PageKind::Product, Some(*id)),
             Asked::Thing(Target::Page(id)) => (PageKind::Page, Some(*id)),
-            Asked::Thing(Target::Brand(_)) | Asked::Brands | Asked::Compare | Asked::Suggestions | Asked::Nothing => return None,
+            Asked::Thing(Target::Brand(_)) | Asked::Brands | Asked::Compare | Asked::Cart => return None,
+            Asked::Suggestions | Asked::Nothing => return None,
         })
     }
 }
@@ -163,6 +177,7 @@ struct Shop<'a> {
     v: &'a Visit,
     site: &'a head::Site,
     place: &'a Place,
+    headers: &'a HeaderMap,
     /// The visitor has a signature for what has not been published.
     preview: Option<Preview>,
     dress: Dress,
@@ -215,6 +230,15 @@ impl Shop<'_> {
                 let p = storefront::compare(app, v, &place.query.compare).await?;
                 self.show(StatusCode::OK, "compare", head::plain(v), &p.tree, &p)
             }
+            Asked::Cart => {
+                let p = storefront::cart(app, v, act::token(self.web, self.headers)).await?;
+                let model = page::Cart { page: &p, note: place.query.note };
+                let mut r = self.show(StatusCode::OK, "cart", head::plain(v), &p.tree, &model)?;
+                act::correct_sign(self.web, self.headers, &p, &mut r);
+                // Going back to it, people have to see what is there now and not what was.
+                r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+                Ok(r)
+            }
             Asked::Thing(Target::Product(id)) => {
                 match storefront::product(app, v, id, place.query.sku.as_deref(), self.may(Permission::CatalogRead)).await? {
                     Some(Found::Page(p)) => match self.elsewhere(&p.url) {
@@ -265,7 +289,11 @@ impl Shop<'_> {
         let mut blocks = storefront::blocks(&self.web.app, self.v, tree).await?;
         let guests = std::mem::take(&mut *self.guests.lock().unwrap_or_else(PoisonError::into_inner));
         guests.show(self.web, self.v, &self.dress, &mut blocks).await;
-        self.render(StatusCode::OK, name, &View::new(self.v, self.place, tree, head, (&blocks, draft), self.dress.trial, model))
+        self.render(
+            StatusCode::OK,
+            name,
+            &View::new(self.v, self.place, head, (tree, &blocks, draft), self.dress.trial, act::items(self.headers), model),
+        )
     }
     fn show(
         &self,
@@ -275,7 +303,11 @@ impl Shop<'_> {
         tree: &Tree,
         model: &impl Serialize,
     ) -> Result<Response, AppError> {
-        self.render(status, name, &View::new(self.v, self.place, tree, head, (&Blocks::new(), false), self.dress.trial, model))
+        self.render(
+            status,
+            name,
+            &View::new(self.v, self.place, head, (tree, &Blocks::new(), false), self.dress.trial, act::items(self.headers), model),
+        )
     }
     fn render(&self, status: StatusCode, name: &'static str, model: &impl Serialize) -> Result<Response, AppError> {
         render(self.web, &self.dress, status, name, model)

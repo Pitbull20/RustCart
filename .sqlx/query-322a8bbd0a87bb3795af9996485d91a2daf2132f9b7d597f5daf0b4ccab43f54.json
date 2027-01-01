@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into promotion_code (id, promotion_id, code, lookup, main) values ($1, $2, $3, $4, true)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "322a8bbd0a87bb3795af9996485d91a2daf2132f9b7d597f5daf0b4ccab43f54"
+}

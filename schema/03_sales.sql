@@ -1,30 +1,13 @@
 -- RustCart: кошик, чекаут, замовлення, оплата, доставка, повернення, документи
 
 -- ---------- Кошик і чекаут ----------
-CREATE TABLE cart (
-  id           uuid PRIMARY KEY,
-  store_id     uuid NOT NULL REFERENCES store,
-  token_hash   bytea NOT NULL UNIQUE,                   -- не сесія: токен кошика не дає доступу до акаунта
-  customer_id  uuid REFERENCES customer ON DELETE SET NULL,
-  company_id   uuid REFERENCES company ON DELETE SET NULL,
-  currency     currency_code NOT NULL REFERENCES currency,
-  locale       locale_code NOT NULL,
-  codes        text[] NOT NULL DEFAULT '{}',            -- введені промокоди
-  version      int NOT NULL DEFAULT 1,
-  created_at   timestamptz NOT NULL DEFAULT now(),
-  updated_at   timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX cart_abandoned ON cart (updated_at);
-CREATE TABLE cart_line (
-  id                    uuid PRIMARY KEY,
-  cart_id               uuid NOT NULL REFERENCES cart ON DELETE CASCADE,
-  variant_id            uuid NOT NULL REFERENCES variant ON DELETE CASCADE,
-  qty                   quantity NOT NULL CHECK (qty > 0),
-  modifiers             jsonb NOT NULL DEFAULT '[]',
-  subscription_plan_id  uuid,
-  fingerprint           bytea NOT NULL,                 -- варіант + модифікатори + план
-  UNIQUE (cart_id, fingerprint)
-);
+-- Сам кошик уже в міграції 0011_cart.sql.
+ALTER TABLE cart
+  ADD COLUMN customer_id  uuid REFERENCES customer ON DELETE SET NULL,
+  ADD COLUMN company_id   uuid REFERENCES company ON DELETE SET NULL;
+ALTER TABLE cart_line
+  ADD COLUMN modifiers             jsonb NOT NULL DEFAULT '[]',
+  ADD COLUMN subscription_plan_id  uuid;
 
 CREATE TABLE checkout (
   id                uuid PRIMARY KEY,

@@ -305,7 +305,7 @@ for (const [device, viewport] of [["computer", { width: 1280, height: 800 }], ["
     await page.goto("/sharf-smuhastyi");
     for (const drop of await page.locator("details > summary").all()) {
       await drop.click();
-      await accessible(page, "an open menu");
+      await accessible(page, "an open menu", "details[open]");
       await fits(page, "an open menu");
     }
   });

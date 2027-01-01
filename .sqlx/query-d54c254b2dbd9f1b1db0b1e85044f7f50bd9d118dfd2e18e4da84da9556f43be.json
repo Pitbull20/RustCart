@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select distinct currency as \"c!: String\" from store_currency",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "c!: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store_currency",
+            "name": "currency"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d54c254b2dbd9f1b1db0b1e85044f7f50bd9d118dfd2e18e4da84da9556f43be"
+}

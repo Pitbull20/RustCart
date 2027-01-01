@@ -42,6 +42,45 @@ fn known_key(who: &Who, email: &str) -> String {
     format!("known:{}|{email}", network(who.ip))
 }
 
+/// For codes of discounts, which are short enough to be guessed.
+pub(crate) fn codes(who: &Who) -> Limit {
+    Limit::shared(format!("promo-code:{}", network(who.ip)), 30)
+}
+
+/// New carts of one network in ten minutes. Each is a row that lives for months, and nobody is asked who they are. A whole
+/// town may have one address, so there are many of them: only a program is ever stopped.
+pub(crate) async fn carts(db: &mut PgConnection, who: &Who, now: Time) -> Result<()> {
+    const MOST: i32 = 300;
+    const WINDOW: i64 = 600;
+    if who.ip.is_none_or(neighbour) {
+        return Ok(());
+    }
+    // `updated_at` is when they have begun here.
+    let now_there = sqlx::query!(
+        "insert into auth_throttle as t (key, failures, updated_at) values ($1, 1, $2)
+         on conflict (key) do update set failures = case when t.updated_at <= $2::timestamptz - $3 * interval '1 second' then 1 else t.failures + 1 end,
+             updated_at = case when t.updated_at <= $2::timestamptz - $3 * interval '1 second' then $2 else t.updated_at end
+         returning failures, updated_at as \"began: Time\"",
+        format!("carts:{}", network(who.ip)),
+        now as _,
+        WINDOW as f64
+    )
+    .fetch_one(db)
+    .await?;
+    if now_there.failures > MOST {
+        return Err(AppError::TooMany { retry_after: (WINDOW - (now - now_there.began).as_secs()).max(1) });
+    }
+    Ok(())
+}
+/// Customers do not live in our own network: it is a proxy that the shop has not been told about, and everybody seems to
+/// have its address.
+fn neighbour(ip: IpAddr) -> bool {
+    match ip.to_canonical() {
+        IpAddr::V4(a) => a.is_private() || a.is_loopback() || a.is_link_local(),
+        IpAddr::V6(a) => a.is_loopback() || a.is_unique_local() || a.is_unicast_link_local(),
+    }
+}
+
 /// Limits for signing in: per network and account together, per network, and per account.
 ///
 /// The last two are not applied where the account has been signed in to before. Otherwise anybody could keep
@@ -138,5 +177,19 @@ mod tests {
         assert_eq!(n("2001:db8:1:2::1"), n("2001:db8:1:2:ffff:ffff:ffff:ffff"));
         assert_ne!(n("2001:db8:1:2::1"), n("2001:db8:1:3::1"));
         assert_ne!(n("192.0.2.1"), n("192.0.2.2"));
+    }
+
+    #[test]
+    fn a_proxy_is_not_a_customer() {
+        for (ip, ours) in [
+            ("172.18.0.1", true),
+            ("127.0.0.1", true),
+            ("::ffff:10.0.0.7", true),
+            ("fd00::1", true),
+            ("192.0.2.1", false),
+            ("2001:db8::1", false),
+        ] {
+            assert_eq!(neighbour(ip.parse().unwrap()), ours, "{ip}");
+        }
     }
 }

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update promotion set version = version + 1 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e6e1803885bd709b989d8666f488f549727c263819e4380bbb95876f64e9fc87"
+}

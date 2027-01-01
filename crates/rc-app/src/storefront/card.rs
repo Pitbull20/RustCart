@@ -28,6 +28,8 @@ pub struct Card {
     pub picture: Option<Picture>,
     /// `null`: there is no price in this currency.
     pub price: Option<PriceTag>,
+    /// No variant has enough to be ordered.
+    pub sold_out: bool,
 }
 
 /// In the order of `ids`. Whoever has chosen black sees black things and comes to the black variant.
@@ -36,7 +38,9 @@ pub(super) async fn cards(db: &mut PgConnection, v: &Visit, ids: &[Uuid], chosen
     let rows = sqlx::query!(
         "select p.id as \"id!\", p.tax_class_id as \"class!\", t.name as \"name!\", t.locale as \"locale!: String\", a.path as \"address?\",
                 m.id as \"media?\", m.width, m.height, coalesce(m.alt->>$3::text, '') as \"alt!\",
-                pr.min as \"min?\", pr.max as \"max?\", pr.compare_at as old, c.sku as \"sku?\"
+                pr.min as \"min?\", pr.max as \"max?\", pr.compare_at as old, c.sku as \"sku?\",
+                not exists (select from variant w left join lateral variant_stock(w.id) s on true where w.product_id = p.id and w.status = 'active'
+                            and (s.available is null or s.available + s.backorder >= p.min_qty)) as \"sold_out!\"
          from unnest($1::uuid[]) with ordinality i(id, n)
          join product p on p.id = i.id
          cross join lateral (select name, locale from product_translation x where x.product_id = p.id
@@ -71,6 +75,7 @@ pub(super) async fn cards(db: &mut PgConnection, v: &Visit, ids: &[Uuid], chosen
                 url: v.link(&r.address.unwrap_or_default()) + &r.sku.map(|s| format!("?sku={}", in_query(&s))).unwrap_or_default(),
                 picture: r.media.map(|id| Picture { id, width: r.width, height: r.height, alt: r.alt }),
                 price: v.tag(&Amounts { min: r.min, max: r.max, old: r.old }, r.class)?,
+                sold_out: r.sold_out,
             })
         })
         .collect()

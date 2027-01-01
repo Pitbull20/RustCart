@@ -4,6 +4,7 @@
 mod blocks;
 mod brand;
 mod card;
+mod cart;
 mod category;
 mod compare;
 mod filter;
@@ -24,6 +25,7 @@ mod visit;
 pub use blocks::{BlockShown, BlockView, Blocks, SlideShown, blocks};
 pub use brand::{BrandPage, BrandTile, BrandsPage, Letter, PATH as BRANDS, brand, brands};
 pub use card::{Card, Picture};
+pub use cart::{Amount, CartLine, CartPage, PATH as CART, Trouble, cart};
 pub use category::{CategoryPage, category};
 pub use compare::{ComparePage, Compared, MOST as MOST_COMPARED, PATH as COMPARE, Row, compare};
 pub use filter::{FilterGroup, FilterRange, FilterValue, Filters, Picked, Wanted, plain_number};
@@ -31,7 +33,9 @@ pub use home::menu;
 pub use links::MenuLink;
 pub use look::{Looks, StoreLook};
 pub use price::{Price, PriceTag};
-pub use product::{AttributeLine, AttributeText, BrandLink, Choice, ChoiceValue, Chosen, Found, ProductPage, Tag, product};
+pub use product::{
+    AttributeLine, AttributeText, Availability, BrandLink, Buy, Choice, ChoiceValue, Chosen, Found, ProductPage, Tag, product,
+};
 pub use results::{PATH as SEARCH, ResultsPage, Suggested, results, suggest};
 pub use shelf::{Look, PER_PAGE, Paging, Shelf, SortBy};
 pub use sitemap::{SitemapEntry, SitemapPart, sitemap, sitemap_part};

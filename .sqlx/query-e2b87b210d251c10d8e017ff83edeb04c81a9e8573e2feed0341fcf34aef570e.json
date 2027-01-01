@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select t.tax_class_id as class, r.id, r.name, r.percent from tax_rule t join tax_rate r on r.id = t.tax_rate_id join store s on s.id = $2\n         where t.tax_class_id = any($1)\n           and exists (select from zone_rule z where z.zone_id = r.zone_id and z.country = s.country and z.region_id is null and z.postcode_from is null and not z.is_exclusion)\n         order by r.percent desc, r.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "class",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tax_rule",
+            "name": "tax_class_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tax_rate",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tax_rate",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "percent",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "tax_rate",
+            "name": "percent"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "e2b87b210d251c10d8e017ff83edeb04c81a9e8573e2feed0341fcf34aef570e"
+}

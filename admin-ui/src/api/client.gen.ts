@@ -320,6 +320,24 @@ export interface Code {
   code: string;
 }
 
+export interface CodeRow {
+  code: string;
+  limit_total?: number | null;
+  used: number;
+}
+
+/** Everything has to be true. What is not named does not matter. */
+export interface Conditions {
+  /** And what it is never for. */
+  except?: Selection;
+  /** What it is for. Empty: everything. */
+  goods?: Selection;
+  /** How many of the goods that it is for. */
+  min_qty?: string | null;
+  /** Of all goods in the basket before discounts, by currencies. */
+  min_total?: Record<string, string>;
+}
+
 export interface ContentPage {
   /** In every language that has a text. */
   addresses: Record<string, string>;
@@ -341,6 +359,21 @@ export interface EditFiles {
   changes: Record<string, string | null>;
   version?: number | null;
 }
+
+export type Effect = {
+  kind: "percent";
+  percent: string;
+} | {
+  amounts: Record<string, string>;
+  kind: "amount";
+} | {
+  amounts: Record<string, string>;
+  kind: "each";
+} | {
+  free: number;
+  kind: "free";
+  take: number;
+};
 
 export interface EnableTotp {
   code: string;
@@ -648,6 +681,12 @@ export interface NewCategory {
   parent_id?: string | null;
 }
 
+export interface NewCodes {
+  /** Up to 10000 at once. */
+  count: number;
+  prefix?: string;
+}
+
 export interface NewLabel {
   /** In the main language. */
   label: string;
@@ -796,6 +835,8 @@ export interface PatchStore {
   name?: string | null;
   show_prices_with_tax?: boolean | null;
   status?: string | null;
+  /** `line` or `document`. */
+  tax_rounding?: string | null;
   timezone?: string | null;
 }
 
@@ -965,6 +1006,60 @@ export interface Profile {
   state: string;
 }
 
+export type Promotion = PromotionInput & {
+  id: string;
+  /** How many codes there are besides `code`. */
+  more_codes: number;
+  used: number;
+  /** Pass it back when saving. */
+  version: number;
+};
+
+export interface PromotionInput {
+  /** Does not work together with others like this one: the customer gets the best of them. */
+  alone?: boolean;
+  /**
+   * The one that is written here by hand; many others may be made besides it. While the promotion works by itself,
+   * codes only wait, and `null` leaves this one as it is. An empty text takes it away, and another promotion can have it.
+   */
+  code?: string | null;
+  conditions?: Conditions;
+  effect?: Effect | null;
+  ends_at?: Time | null;
+  /** What customers see next to the discount. */
+  label?: Record<string, string>;
+  limit_per_customer?: number | null;
+  /** How many orders may use it. */
+  limit_total?: number | null;
+  /** For the owner. */
+  name?: string;
+  /** Those with a higher one are counted first. */
+  priority?: number;
+  /** It works only for those who have typed a code. */
+  requires_code?: boolean;
+  starts_at?: Time | null;
+  /** `draft`, `active` or `archived`. */
+  status?: string;
+  /** None: in every store. */
+  stores?: string[];
+}
+
+export interface PromotionRow {
+  /** One of the codes. */
+  code?: string | null;
+  codes: number;
+  effect: Effect;
+  ends_at?: Time | null;
+  id: string;
+  limit_total?: number | null;
+  name: string;
+  requires_code: boolean;
+  starts_at?: Time | null;
+  /** `draft`, `active` or `archived`. */
+  status: string;
+  used: number;
+}
+
 export interface Publish {
   version?: number | null;
 }
@@ -990,12 +1085,20 @@ export interface PutOn {
   theme: string;
 }
 
+export interface PutPromotion {
+  promotion: PromotionInput;
+  /** From the last read; protects from overwriting somebody else's changes. */
+  version?: number | null;
+}
+
 export interface PutSettings {
   /** `null` removes the value, and the inherited one is in force again. */
   values: Record<string, unknown>;
   /** From the last read; protects from overwriting somebody else's changes. */
   version?: number | null;
 }
+
+export type Reason = "correction" | "receipt" | "import";
 
 export interface RecoveryCodes {
   /** Shown once. */
@@ -1060,6 +1163,14 @@ export interface ScheduleView {
   next_run_at: Time;
 }
 
+/** Any of these. */
+export interface Selection {
+  brands?: string[];
+  /** With everything inside of them. */
+  categories?: string[];
+  products?: string[];
+}
+
 export interface SettingsView {
   /** What is really in force. */
   effective: Record<string, unknown>;
@@ -1103,6 +1214,55 @@ export interface StaffView {
   status: string;
 }
 
+export interface StockChange {
+  backorder?: string | null;
+  /** Or how many have come or gone: `-2`. */
+  delta?: string | null;
+  note?: string;
+  /** How many there are. `null`: do not count them any more. */
+  on_hand?: string | null;
+  reason?: Reason;
+  /** What the person has seen in `on_hand`, also `null`. If it has changed since then, nothing is written over it. */
+  seen?: string | null;
+}
+
+/** Of one variant, in all places together. */
+export interface StockLevel {
+  /** What can still be sold. */
+  available?: string | null;
+  /** How many may be sold before they come. */
+  backorder: string;
+  /** `null`: nobody counts them, and it is always on sale. */
+  on_hand?: string | null;
+  /** Promised to customers, but not sent yet. */
+  reserved: string;
+}
+
+export interface StockMovement {
+  at: Time;
+  delta: string;
+  note: string;
+  /** `sale`, `return`, `receipt`, `correction`, `transfer` or `import`. */
+  reason: string;
+  /** Who has done it, if it was a person. */
+  staff?: string | null;
+}
+
+export interface StockPage {
+  items: StockRow[];
+  total: number;
+}
+
+export type StockRow = StockLevel & {
+  media_id?: string | null;
+  /** Values of options by languages, in the order of options. */
+  options: Record<string, string>[];
+  product: string;
+  sku: string;
+  title: string;
+  variant: string;
+};
+
 export interface StoreTheme {
   /** What the rest is about. */
   code: string;
@@ -1137,6 +1297,8 @@ export interface StoreView {
   show_prices_with_tax: boolean;
   /** `draft`, `live`, `maintenance` or `closed`. */
   status: string;
+  /** `line`: the tax is rounded in every line of an order, `document`: once for all of it. */
+  tax_rounding: string;
   timezone: string;
 }
 
@@ -1535,6 +1697,30 @@ export const updateProduct = (a: { id: string; body: PatchProduct }, signal?: Ab
 export const copyProduct = (a: { id: string }, signal?: AbortSignal) =>
   send<Created>("POST", `/products/${encodeURIComponent(a.id)}/copy`, { signal });
 
+export const listPromotions = (signal?: AbortSignal) =>
+  send<PromotionRow[]>("GET", "/promotions", { signal });
+
+export const createPromotion = (a: { body: PromotionInput }, signal?: AbortSignal) =>
+  send<Created>("POST", "/promotions", { body: a.body, signal });
+
+export const getPromotion = (a: { id: string }, signal?: AbortSignal) =>
+  send<Promotion>("GET", `/promotions/${encodeURIComponent(a.id)}`, { signal });
+
+/** Replaces everything in it. */
+export const updatePromotion = (a: { id: string; body: PutPromotion }, signal?: AbortSignal) =>
+  send<void>("PUT", `/promotions/${encodeURIComponent(a.id)}`, { body: a.body, signal });
+
+/** Only one that no order has. Others go to the archive. */
+export const deletePromotion = (a: { id: string }, signal?: AbortSignal) =>
+  send<void>("DELETE", `/promotions/${encodeURIComponent(a.id)}`, { signal });
+
+export const listCodes = (a: { id: string }, signal?: AbortSignal) =>
+  send<CodeRow[]>("GET", `/promotions/${encodeURIComponent(a.id)}/codes`, { signal });
+
+/** Makes many codes, each for one order. */
+export const makeCodes = (a: { id: string; body: NewCodes }, signal?: AbortSignal) =>
+  send<string[]>("POST", `/promotions/${encodeURIComponent(a.id)}/codes`, { body: a.body, signal });
+
 export const listRoles = (signal?: AbortSignal) =>
   send<RoleView[]>("GET", "/roles", { signal });
 
@@ -1564,6 +1750,9 @@ export const updateStaff = (a: { id: string; body: PatchStaff }, signal?: AbortS
 
 export const resetAccess = (a: { id: string; body: ResetAccess }, signal?: AbortSignal) =>
   send<Invited>("POST", `/staff/${encodeURIComponent(a.id)}/reset-access`, { body: a.body, signal });
+
+export const listStock = (a: { q?: string; only?: "all" | "out" | "few" | "short" | "uncounted"; product?: string; page?: number; limit?: number } = {}, signal?: AbortSignal) =>
+  send<StockPage>("GET", "/stock", { query: { q: a.q, only: a.only, product: a.product, page: a.page, limit: a.limit }, signal });
 
 export const listStores = (signal?: AbortSignal) =>
   send<StoreView[]>("GET", "/stores", { signal });
@@ -1677,3 +1866,10 @@ export const publishTheme = (a: { code: string; body: PublishFiles }, signal?: A
 /** Shows what has already been on show once. The draft is thrown away. */
 export const revertTheme = (a: { code: string; body: RevertFiles }, signal?: AbortSignal) =>
   send<void>("POST", `/themes/${encodeURIComponent(a.code)}/revert`, { body: a.body, signal });
+
+/** Writes how many there are. Every change is kept in the journal. */
+export const setStock = (a: { id: string; body: StockChange }, signal?: AbortSignal) =>
+  send<StockLevel>("PUT", `/variants/${encodeURIComponent(a.id)}/stock`, { body: a.body, signal });
+
+export const listMovements = (a: { id: string }, signal?: AbortSignal) =>
+  send<StockMovement[]>("GET", `/variants/${encodeURIComponent(a.id)}/stock/movements`, { signal });

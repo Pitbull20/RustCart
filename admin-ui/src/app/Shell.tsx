@@ -128,7 +128,7 @@ function Side({ onSearch, onClose, onSignedOut }: { onSearch?: () => void; onClo
         </button>
       )}
       <nav className={css.nav} aria-label={t.shell.mainMenu}>
-        {(["catalog", "look", "shop", "team", "system"] as const).map((group) => {
+        {(["catalog", "sales", "look", "shop", "team", "system"] as const).map((group) => {
           const mine = sections.filter((s) => s.group === group && allows(me, s.needs));
           if (!mine.length) return null;
           return (

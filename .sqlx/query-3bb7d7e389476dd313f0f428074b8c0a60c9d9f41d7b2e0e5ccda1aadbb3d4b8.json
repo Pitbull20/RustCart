@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update variant set track_stock = $2 where id = $1 and track_stock <> $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3bb7d7e389476dd313f0f428074b8c0a60c9d9f41d7b2e0e5ccda1aadbb3d4b8"
+}

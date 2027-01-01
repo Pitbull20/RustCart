@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select code, used_total as used, limit_total from promotion_code where promotion_id = $1 order by main desc, id limit 100000",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "code",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "promotion_code",
+            "name": "code"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "used",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "promotion_code",
+            "name": "used_total"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "limit_total",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "promotion_code",
+            "name": "limit_total"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "4d86c0e73cece009f3d93dc3f22886d7bd7135fdcba9dcb50d5b1dc37e8cd3f6"
+}

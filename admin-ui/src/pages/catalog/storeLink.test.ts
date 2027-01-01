@@ -15,6 +15,7 @@ const store = (id: string, domains: string[] = [], locales = ["uk"]): StoreView 
   default_currency: "UAH",
   timezone: "UTC",
   show_prices_with_tax: true,
+  tax_rounding: "line",
 });
 const here: Here = { protocol: "http:", port: "8080", origin: "http://admin.example:8080" };
 

@@ -1,6 +1,8 @@
 //! What search engines and social networks read: titles, the one right address, other languages, structured data.
 
-use rc_app::storefront::{BrandPage, BrandsPage, CategoryPage, Look, Picture, Price, PriceTag, ProductPage, SortBy, TextPage, Visit};
+use rc_app::storefront::{
+    Availability, BrandPage, BrandsPage, CategoryPage, Look, Picture, Price, PriceTag, ProductPage, SortBy, TextPage, Visit,
+};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -189,16 +191,29 @@ fn thing(site: &Site, p: &ProductPage, url: &str) -> Value {
         set("gtin", gtin.filter(|g| matches!(g.len(), 8 | 12..=14) && g.bytes().all(|b| b.is_ascii_digit())).map(Into::into));
         set("mpn", code("mpn").map(Into::into));
     }
-    set("offers", p.price.as_ref().map(|t| offers(t, p.variants, url)));
+    set("offers", p.price.as_ref().map(|t| offers(t, p, url)));
     t
 }
-fn offers(t: &PriceTag, variants: usize, url: &str) -> Value {
+/// Search engines show it next to the link, and punish for promising what is not there.
+fn availability(p: &ProductPage, of_all: bool) -> &'static str {
+    match p.chosen.as_ref().map(|c| c.stock) {
+        // This one has run out, others have not.
+        Some(Availability::Out) if of_all && !p.sold_out => "https://schema.org/InStock",
+        Some(Availability::In) => "https://schema.org/InStock",
+        Some(Availability::Few { .. }) => "https://schema.org/LimitedAvailability",
+        Some(Availability::Order) => "https://schema.org/BackOrder",
+        Some(Availability::Out) | None => "https://schema.org/OutOfStock",
+    }
+}
+fn offers(t: &PriceTag, p: &ProductPage, url: &str) -> Value {
     let text = |p: &Price| p.text();
     match &t.up_to {
-        None => json!({ "@type": "Offer", "url": url, "price": text(&t.price), "priceCurrency": t.price.currency() }),
+        None => {
+            json!({ "@type": "Offer", "url": url, "price": text(&t.price), "priceCurrency": t.price.currency(), "availability": availability(p, false) })
+        }
         Some(max) => json!({
             "@type": "AggregateOffer", "url": url, "lowPrice": text(&t.price), "highPrice": text(max),
-            "priceCurrency": t.price.currency(), "offerCount": variants,
+            "priceCurrency": t.price.currency(), "offerCount": p.variants, "availability": availability(p, true),
         }),
     }
 }

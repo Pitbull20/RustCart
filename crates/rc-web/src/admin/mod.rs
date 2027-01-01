@@ -8,6 +8,7 @@ mod keys;
 mod media;
 mod modules;
 mod products;
+mod sales;
 mod staff;
 mod stores;
 mod system;
@@ -42,6 +43,7 @@ pub fn router() -> OpenApiRouter<Web> {
         .merge(stores::router())
         .merge(catalog::router())
         .merge(products::router())
+        .merge(sales::router())
         .merge(content::router())
         .merge(themes::router())
         .merge(taxes::router())

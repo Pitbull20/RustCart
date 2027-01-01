@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into promotion_code (id, promotion_id, code, lookup, limit_total)\n                     select i, $1, c, l, 1 from unnest($2::uuid[], $3::text[], $4::text[]) x(i, c, l)\n                     on conflict do nothing returning code",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "code",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "promotion_code",
+            "name": "code"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "6f9748c81e81f35d2094cd77bb0d4e60de1122c0493dc6f699065cecf8de7082"
+}

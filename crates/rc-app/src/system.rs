@@ -191,6 +191,7 @@ impl Command for Cleanup {
         sqlx::query!("delete from import_run where created_at < $1 and state <> 'running'", month).execute(&mut *ctx.db).await?;
         sqlx::query!("delete from module_kv where expires_at < $1", now).execute(&mut *ctx.db).await?;
         sqlx::query!("delete from audit_log where at < $1", now - SignedDuration::from_hours(24 * keep)).execute(&mut *ctx.db).await?;
+        crate::cart::forget_old(ctx).await?;
         // Deliveries go together with the event. Unfinished ones keep it.
         sqlx::query!(
             "delete from event_outbox e where dispatched_at < $1 and not exists (select from event_delivery d where d.event_id = e.id and d.status <> 'done')",

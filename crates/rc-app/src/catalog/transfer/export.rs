@@ -8,6 +8,7 @@ use crate::catalog::product::{AttributeValue, Product, ProductFilter, Variant, l
 use crate::catalog::{Languages, languages, price};
 use crate::error::{AppError, Result};
 use crate::exec::App;
+use crate::inventory::counted;
 use bytes::Bytes;
 use uuid::Uuid;
 
@@ -40,6 +41,8 @@ impl Export {
             c.push(Column::Price(currency.clone()));
             c.push(Column::OldPrice(currency));
         }
+        // Whoever may not see it in the stock does not see it here either, and can bring the same file back.
+        c.extend(who.actor.may(Permission::StockRead, Scope::All).then_some(Column::Stock));
         c.extend([Column::Weight, Column::Length, Column::Width, Column::Height]);
         let codes = sqlx::query_scalar!("select distinct kind from variant_code order by 1").fetch_all(&mut *db).await?;
         c.extend(codes.into_iter().map(Column::Code));
@@ -77,9 +80,11 @@ impl Export {
             self.started = true;
             csv.write_record(self.columns.iter().map(ToString::to_string)).map_err(AppError::internal)?;
         }
+        let stock = counted(&mut db, &ids).await?;
         for p in load(&mut db, &ids).await? {
             for (n, v) in p.variants.iter().enumerate() {
-                let cells = self.columns.iter().map(|c| self.cell(c, &p, v, n == 0));
+                let there = stock.get(&v.id).map(|n| number_cell(n)).unwrap_or_default();
+                let cells = self.columns.iter().map(|c| if *c == Column::Stock { there.clone() } else { self.cell(c, &p, v, n == 0) });
                 csv.write_record(cells).map_err(AppError::internal)?;
             }
         }

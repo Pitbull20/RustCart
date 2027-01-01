@@ -1,6 +1,7 @@
 //! The page of a product. A variant is chosen by its SKU in the address, so everything works by plain links.
 
 use super::card::{Card, Picture, cards};
+use super::cart::Amount;
 use super::filter::Chosen as Filtered;
 use super::price::{Amounts, PriceTag};
 use super::{Crumb, Said, Tree, Visit};
@@ -8,6 +9,8 @@ use crate::catalog::product::Relation;
 use crate::catalog::read_labels;
 use crate::error::Result;
 use crate::exec::App;
+use rc_domain::quantity::Limits;
+use rust_decimal::Decimal;
 use serde::Serialize;
 use sqlx::PgConnection;
 use std::collections::{BTreeMap, HashMap};
@@ -27,6 +30,8 @@ pub struct ProductPage {
     pub brand: Option<BrandLink>,
     /// Only people who work here can see it: `draft`, `archived`, or `active` outside its dates.
     pub hidden: Option<String>,
+    /// No variant has enough to be ordered.
+    pub sold_out: bool,
     pub pictures: Vec<Picture>,
     pub videos: Vec<Uuid>,
     pub choices: Vec<Choice>,
@@ -89,10 +94,46 @@ pub struct ChoiceValue {
 }
 #[derive(Debug, Serialize)]
 pub struct Chosen {
+    pub id: Uuid,
     pub sku: String,
     pub price: Option<PriceTag>,
+    pub stock: Availability,
+    /// How many can be put into the cart at once. `null` if it cannot be bought.
+    pub buy: Option<Buy>,
     /// `ean`, `mpn`, …
     pub codes: BTreeMap<String, String>,
+}
+/// What is said about how many there are.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum Availability {
+    /// There are enough, or nobody counts them.
+    In,
+    Few {
+        left: Amount,
+    },
+    /// There are none, but they can be ordered already.
+    Order,
+    Out,
+}
+impl Availability {
+    /// `None`: nobody counts.
+    fn new(left: Option<Decimal>, backorder: Decimal) -> Self {
+        const FEW: Decimal = Decimal::from_parts(5, 0, 0, false, 0);
+        match left {
+            None => Availability::In,
+            Some(n) if n > FEW => Availability::In,
+            Some(n) if n > Decimal::ZERO => Availability::Few { left: Amount(n) },
+            Some(n) if n.saturating_add(backorder) > Decimal::ZERO => Availability::Order,
+            Some(_) => Availability::Out,
+        }
+    }
+}
+#[derive(Debug, Serialize)]
+pub struct Buy {
+    pub min: Amount,
+    pub step: Amount,
+    pub max: Option<Amount>,
 }
 #[derive(Debug, Serialize)]
 pub struct AttributeLine {
@@ -123,7 +164,7 @@ pub enum Found {
 pub async fn product(app: &App, v: &Visit, id: Uuid, sku: Option<&str>, staff: bool) -> Result<Option<Found>> {
     let mut db = app.db.acquire().await?;
     let found = sqlx::query!(
-        "select p.status, p.tax_class_id, b.name as \"brand?\", t.name, t.locale as \"locale: String\", t.summary, t.description_html, t.meta_title, t.meta_description,
+        "select p.status, p.tax_class_id, p.min_qty, p.qty_step, p.max_qty, b.name as \"brand?\", t.name, t.locale as \"locale: String\", t.summary, t.description_html, t.meta_title, t.meta_description,
                 p.status = 'active' and s.available_from <= $5 and (s.available_until is null or s.available_until > $5) as \"on_sale!\",
                 (select jsonb_object_agg(locale, path) from url_canonical a where a.entity_id = p.id and a.store_id = $2) as addresses,
                 (select path from url_canonical a where a.entity_id = b.id and a.store_id = $2 limit 1) as brand_address,
@@ -157,8 +198,16 @@ pub async fn product(app: &App, v: &Visit, id: Uuid, sku: Option<&str>, staff: b
     let url = v.link(v.best_path(&addresses));
     let variants = variants(&mut db, v, id).await?;
     let wanted = sku.and_then(|s| variants.iter().position(|x| x.sku.to_lowercase() == s.to_lowercase()));
-    let now = wanted.or((!variants.is_empty()).then_some(0)).map(|n| &variants[n]);
-    let (pictures, videos) = media(&mut db, v, id, wanted.map(|n| &variants[n]), &variants).await?;
+    let limits =
+        |x: &Variant| Limits { min: p.min_qty, step: p.qty_step, max: p.max_qty, left: x.left.map(|n| n.saturating_add(x.backorder)) };
+    // Without a SKU it is the first one that can be bought: one size that has run out is not the whole product.
+    let open = |x: &Variant| x.amount.is_some() && limits(x).fit(p.min_qty).is_some();
+    let first = variants.iter().position(open).or((!variants.is_empty()).then_some(0)).map(|n| &variants[n]);
+    let now = wanted.map(|n| &variants[n]).or(first);
+    // Three pieces of what is sold by six are the same as none.
+    let stock = |x: &Variant| limits(x).fit(p.min_qty).map_or(Availability::Out, |_| Availability::new(x.left, x.backorder));
+    let (pictures, videos) =
+        media(&mut db, v, id, now.filter(|x| wanted.is_some() || x.id != variants[0].id), wanted.is_some(), &variants).await?;
     let amounts = Amounts {
         min: variants.iter().filter_map(|x| x.amount).min(),
         max: variants.iter().filter_map(|x| x.amount).max(),
@@ -166,7 +215,13 @@ pub async fn product(app: &App, v: &Visit, id: Uuid, sku: Option<&str>, staff: b
     };
     let chosen = now.map(|x| {
         let price = v.tag(&Amounts { min: x.amount, max: None, old: x.old }, p.tax_class_id)?;
-        Ok::<_, crate::AppError>(Chosen { sku: x.sku.clone(), price, codes: x.codes.clone() })
+        let limits = limits(x);
+        let max = || limits.fit(Decimal::from(1_000_000)).filter(|_| limits.max.is_some() || limits.left.is_some()).map(Amount);
+        // Whoever works here may look at what is not on sale yet, but not buy it.
+        let can = p.on_sale && price.is_some() && limits.fit(limits.min).is_some();
+        let buy = can.then(|| Buy { min: Amount(limits.min), step: Amount(limits.step), max: max() });
+        let stock = stock(x);
+        Ok::<_, crate::AppError>(Chosen { id: x.id, sku: x.sku.clone(), price, stock, buy, codes: x.codes.clone() })
     });
     let (accessories, related) = offered(&mut db, v, p.relations).await?;
     Ok(Some(Found::Page(Box::new(ProductPage {
@@ -181,10 +236,11 @@ pub async fn product(app: &App, v: &Visit, id: Uuid, sku: Option<&str>, staff: b
         hidden: (!p.on_sale).then_some(p.status),
         pictures,
         videos,
-        choices: match now {
-            Some(now) => choices(&mut db, v, id, &url, &variants, now).await?,
-            None => vec![],
+        choices: match (now, first) {
+            (Some(now), Some(first)) => choices(&mut db, v, id, &url, &variants, (now, first)).await?,
+            _ => vec![],
         },
+        sold_out: variants.iter().all(|x| stock(x) == Availability::Out),
         chosen: chosen.transpose()?,
         price: v.tag(&amounts, p.tax_class_id)?,
         tax_included: (!v.percent(p.tax_class_id).is_zero()).then(|| v.wanted == rc_domain::tax::Tax::Included),
@@ -210,16 +266,21 @@ struct Variant {
     sku: String,
     /// By option.
     values: HashMap<Uuid, Uuid>,
-    amount: Option<rust_decimal::Decimal>,
-    old: Option<rust_decimal::Decimal>,
+    amount: Option<Decimal>,
+    old: Option<Decimal>,
+    /// `None`: nobody counts them.
+    left: Option<Decimal>,
+    backorder: Decimal,
     codes: BTreeMap<String, String>,
 }
 async fn variants(db: &mut PgConnection, v: &Visit, product: Uuid) -> Result<Vec<Variant>> {
     let rows = sqlx::query!(
         "select w.id, w.sku, p.amount as \"amount?\", p.compare_at as old,
+                s.available as \"left?\", coalesce(s.backorder, 0) as \"backorder!\",
                 (select jsonb_object_agg(option_type_id, option_value_id) from variant_option_value o where o.variant_id = w.id) as values,
                 (select jsonb_object_agg(kind, value) from variant_code c where c.variant_id = w.id) as codes
          from variant w left join price p on p.variant_id = w.id and p.price_list_id = $2 and p.min_qty = 1
+         left join lateral variant_stock(w.id) s on true
          where w.product_id = $1 and w.status = 'active' order by w.position, w.id",
         product,
         v.list
@@ -234,13 +295,22 @@ async fn variants(db: &mut PgConnection, v: &Visit, product: Uuid) -> Result<Vec
                 values: r.values.map(serde_json::from_value).transpose()?.unwrap_or_default(),
                 amount: r.amount,
                 old: r.old,
+                left: r.left,
+                backorder: r.backorder,
                 codes: r.codes.map(serde_json::from_value).transpose()?.unwrap_or_default(),
             })
         })
         .collect()
 }
 
-async fn choices(db: &mut PgConnection, v: &Visit, product: Uuid, url: &str, all: &[Variant], now: &Variant) -> Result<Vec<Choice>> {
+async fn choices(
+    db: &mut PgConnection,
+    v: &Visit,
+    product: Uuid,
+    url: &str,
+    all: &[Variant],
+    (now, first): (&Variant, &Variant),
+) -> Result<Vec<Choice>> {
     let used: Vec<Uuid> = all.iter().flat_map(|x| x.values.values().copied()).collect();
     let rows = sqlx::query!(
         "select t.id as option, t.label as option_label, t.display, x.id, x.label, x.swatch, x.media_id
@@ -267,8 +337,7 @@ async fn choices(db: &mut PgConnection, v: &Visit, product: Uuid, url: &str, all
             choice.chosen.clone_from(&name);
         }
         // The first variant is what the page shows without any SKU.
-        let query =
-            if all.first().is_some_and(|f| f.id == nearest.id) { String::new() } else { format!("?sku={}", in_query(&nearest.sku)) };
+        let query = if first.id == nearest.id { String::new() } else { format!("?sku={}", in_query(&nearest.sku)) };
         choice.values.push(ChoiceValue {
             name,
             swatch: r.swatch,
@@ -290,6 +359,7 @@ async fn media(
     v: &Visit,
     product: Uuid,
     chosen: Option<&Variant>,
+    only: bool,
     all: &[Variant],
 ) -> Result<(Vec<Picture>, Vec<Uuid>)> {
     let rows = sqlx::query!(
@@ -311,7 +381,7 @@ async fn media(
         match chosen {
             _ if r.kind == "video" => videos.push(r.id),
             Some(c) if r.of.contains(&c.id) => own.push(picture),
-            Some(_) if !r.of.is_empty() => {}
+            Some(_) if only && !r.of.is_empty() => {}
             _ => common.push(picture),
         }
     }

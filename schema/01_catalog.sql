@@ -14,8 +14,7 @@ ALTER TABLE product DROP CONSTRAINT product_kind_check,
 
 -- Варіант, який уже продавали, не видаляється, а йде в архів.
 ALTER TABLE variant DROP CONSTRAINT variant_status_check,
-  ADD CONSTRAINT variant_status_check CHECK (status IN ('active','hidden','archived')),
-  ADD COLUMN track_inventory boolean NOT NULL DEFAULT true;
+  ADD CONSTRAINT variant_status_check CHECK (status IN ('active','hidden','archived'));
 
 -- ---------- Модифікатори: доповнюють позицію, але варіанта не утворюють ----------
 CREATE TABLE modifier (

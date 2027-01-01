@@ -107,3 +107,55 @@ compare-more = Add to the comparison
 compare-empty = Nothing here yet. Press “Compare” next to products, and they will stand side by side.
 only-differences = Only differences
 not-known = not known
+
+cart = Cart
+cart-with = { $count ->
+    [0] The cart is empty
+    [one] Cart: { $count_text } item
+   *[other] Cart: { $count_text } items
+}
+cart-empty = There is nothing in the cart yet.
+to-goods = Go to the shop
+to-cart = Add to cart
+added = It is in the cart.
+go-to-cart = Go to the cart
+quantity = Quantity
+recount = Update
+take-away = Remove
+sold-out = Out of stock
+stock-in = In stock
+stock-few = Only { $left } left
+stock-order = Available to order
+to-pay = To pay
+goods-cost = Goods
+total = Total
+tax-inside = including { $name }
+delivery-later = Delivery is counted at checkout.
+buy-more = { $left } more, and you get “{ $name }”.
+promo-code = Promo code
+use-code = Apply
+line-few = Only { $left } left. Choose fewer.
+line-out = It is sold out. Remove it to order the rest.
+line-gone = It is not sold any more. Remove it to order the rest.
+line-quantity = This quantity is not sold. The nearest one is { $nearest }.
+cart-fewer = There are not so many, so the cart has fewer than you asked for.
+cart-out-of-stock = Sorry, it has just been sold out.
+cart-not-found = This product is not sold any more.
+cart-cart-is-full = There are too many different products in the cart.
+cart-bad-number = Write the quantity as a number.
+cart-unknown-code = There is no such promo code. Check the spelling.
+cart-code-not-yet = This promo code does not work yet.
+cart-code-is-over = This promo code has expired.
+cart-code-used-up = This promo code has been used already.
+cart-too-many-codes = There are too many promo codes. Remove one of them.
+cart-too-many-attempts = Too many attempts. Try again in a few minutes.
+code-min-total = { $left } more is needed
+code-min-qty = { $left } more items are needed
+code-no-goods = not for these goods
+code-currency = does not work in this currency
+code-better = another discount is better
+code-nothing-left = there is nothing left to discount
+code-unknown = does not work any more
+code-not-yet = does not work yet
+code-over = has expired
+code-used-up = has been used already

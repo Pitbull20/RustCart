@@ -1,0 +1,2 @@
+{# The way to the cart in the header. #}
+<a class="cart" href="{{ cart.url }}" data-swap="sign" data-items="{{ cart.items }}"><span class="unseen">{{ t("cart-with", count=cart.items) }}</span><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/></svg>{% if cart.items %}<span class="many" aria-hidden="true">{{ cart.items|number }}</span>{% endif %}</a>

@@ -232,6 +232,10 @@ async fn description_matches_the_router() {
                 "/themes/{code}/revert" => json!({}),
                 "/stores/{store}/words/{locale}" if method == "patch" => json!({ "words": { "nema": "x" } }),
                 "/options/{id}/values" | "/attributes/{id}/choices" => json!({ "label": "x" }),
+                "/variants/{id}/stock" if method == "put" => json!({}),
+                "/promotions" if method == "post" => json!({}),
+                "/promotions/{id}" if method == "put" => json!({ "promotion": {} }),
+                "/promotions/{id}/codes" if method == "post" => json!({ "count": 1 }),
                 "/taxes/prices" => json!({ "currency": "UAH", "include_tax": true }),
                 "/taxes/classes" | "/taxes/classes/{id}" if method != "delete" => json!({ "name": "x" }),
                 "/taxes/rates" | "/taxes/rates/{id}" if method != "delete" => {

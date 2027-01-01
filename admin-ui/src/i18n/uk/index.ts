@@ -8,6 +8,7 @@ import imports from "./imports";
 import modules from "./modules";
 import products from "./products";
 import profile from "./profile";
+import sales from "./sales";
 import shell from "./shell";
 import shop from "./shop";
 import system from "./system";
@@ -25,6 +26,7 @@ export default {
   modules,
   products,
   profile,
+  sales,
   shell,
   shop,
   system,

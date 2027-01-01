@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id, code, name, status, default_locale as \"default_locale: String\", default_currency as \"default_currency: String\", timezone,\n                    array(select host from store_domain d where d.store_id = s.id order by is_primary desc, host) as \"domains!\",\n                    array(select locale from store_locale l where l.store_id = s.id order by locale <> s.default_locale, position, locale) as \"locales!: Vec<String>\",\n                    array(select currency from store_currency c where c.store_id = s.id order by currency <> s.default_currency, currency) as \"currencies!: Vec<String>\",\n                    country as \"country: String\", show_prices_with_tax\n             from store s where $1::uuid[] is null or id = any($1) order by code",
+  "query": "select id, code, name, status, default_locale as \"default_locale: String\", default_currency as \"default_currency: String\", timezone,\n                    array(select host from store_domain d where d.store_id = s.id order by is_primary desc, host) as \"domains!\",\n                    array(select locale from store_locale l where l.store_id = s.id order by locale <> s.default_locale, position, locale) as \"locales!: Vec<String>\",\n                    array(select currency from store_currency c where c.store_id = s.id order by currency <> s.default_currency, currency) as \"currencies!: Vec<String>\",\n                    country as \"country: String\", show_prices_with_tax, tax_rounding\n             from store s where $1::uuid[] is null or id = any($1) order by code",
   "describe": {
     "columns": [
       {
@@ -147,6 +147,17 @@
             "name": "show_prices_with_tax"
           }
         }
+      },
+      {
+        "ordinal": 12,
+        "name": "tax_rounding",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "tax_rounding"
+          }
+        }
       }
     ],
     "parameters": {
@@ -166,8 +177,9 @@
       null,
       null,
       true,
+      false,
       false
     ]
   },
-  "hash": "b0233e2fe56b9c721b913b72018ddb9f9af11ca7170073c417b45bb671ceadd2"
+  "hash": "a08c78c558dc6d1bf5ad7df3ec4b36fc6f854d1b7c620fd9360faf424a768097"
 }

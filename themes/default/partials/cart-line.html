@@ -1,0 +1,34 @@
+{# One line of the cart: `line`. Every form works without scripts. #}
+<li class="good{% if line.trouble %} trouble{% endif %}">
+  <div class="wall">
+    {% if line.picture %}<img src="/files/{{ line.picture.id }}?w=160" srcset="/files/{{ line.picture.id }}?w=160 160w, /files/{{ line.picture.id }}?w=480 480w" sizes="(min-width: 48rem) 9rem, 6rem" alt="" decoding="async">{% else %}<span class="blank" aria-hidden="true">{{ line.name|first }}</span>{% endif %}
+  </div>
+  <div class="what">
+    <p class="title"{% if line.lang %} lang="{{ line.lang }}"{% endif %}>{% if line.url %}<a href="{{ line.url }}">{{ line.name }}</a>{% else %}{{ line.name }}{% endif %}</p>
+    {% if line.options %}
+    <ul class="made">
+      {% for o in line.options %}<li><span{% if o.name.lang %} lang="{{ o.name.lang }}"{% endif %}>{{ o.name.text }}</span>: <span{% if o.value.lang %} lang="{{ o.value.lang }}"{% endif %}>{{ o.value.text }}</span></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if line.trouble %}
+    <p class="why">{% if line.trouble.kind == "few" %}{{ t("line-few", left=line.trouble.left|number) }}{% elif line.trouble.kind == "quantity" %}{{ t("line-quantity", nearest=line.trouble.nearest|number) }}{% elif line.trouble.kind == "out" %}{{ t("line-out") }}{% else %}{{ t("line-gone") }}{% endif %}</p>
+    {% endif %}
+  </div>
+  {% if line.price %}
+  <form class="qty" method="post" action="{{ cart.url }}" data-cart>
+    <input type="hidden" name="do" value="set"><input type="hidden" name="line" value="{{ line.id }}">
+    <label><span class="unseen">{{ t("quantity") }}: {{ line.name }}</span><input type="number" name="qty" value="{{ line.qty }}" min="0" step="any" inputmode="decimal" required></label>
+    <button>{{ t("recount") }}</button>
+  </form>
+  <p class="sum">
+    {% if line.full.amount != line.total.amount %}<del><span class="unseen">{{ t("old-price") }} </span>{{ line.full|money }}</del>{% endif %}
+    <strong>{{ line.total|money }}</strong>
+    {% if line.qty != "1" %}<small>{{ line.qty|number }} × {{ line.price|money }}</small>{% endif %}
+  </p>
+  {% endif %}
+  <form class="away" method="post" action="{{ cart.url }}" data-cart>
+    <input type="hidden" name="do" value="remove"><input type="hidden" name="line" value="{{ line.id }}">
+    <button>{{ t("take-away") }} <span class="unseen">{{ line.name }}</span></button>
+  </form>
+</li>

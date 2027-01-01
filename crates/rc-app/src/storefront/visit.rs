@@ -7,6 +7,7 @@ use crate::content::theme::AllEdits;
 use crate::error::{AppError, Result};
 use crate::exec::App;
 use rc_db::Time;
+use rc_domain::quote::TaxBy;
 use rc_domain::tax::Tax;
 use rc_kernel::Currency;
 use rust_decimal::Decimal;
@@ -52,6 +53,7 @@ pub struct Front {
     /// Menus, blocks and words of the owner.
     pub look: Arc<StoreLook>,
     show_with_tax: bool,
+    pub(super) tax_by: TaxBy,
     percents: HashMap<Uuid, Decimal>,
 }
 
@@ -59,7 +61,7 @@ pub struct Front {
 /// without domains will do too.
 pub async fn find(app: &App, host: &str, main: bool) -> Result<Option<Front>> {
     let found = sqlx::query!(
-        "select s.id, s.name, s.status, s.show_prices_with_tax, s.look_version, s.theme,
+        "select s.id, s.name, s.status, s.show_prices_with_tax, s.tax_rounding, s.look_version, s.theme,
                 (select version from theme_change) as \"theme_change!\",
                 (select host from store_domain d where d.store_id = s.id and d.is_primary) as domain,
                 (select jsonb_agg(jsonb_build_object('locale', l.locale, 'prefix', l.url_prefix) order by l.locale <> s.default_locale, l.position, l.locale)
@@ -93,6 +95,7 @@ pub async fn find(app: &App, host: &str, main: bool) -> Result<Option<Front>> {
         languages: serde_json::from_value(s.languages)?,
         currencies: serde_json::from_value(s.currencies)?,
         show_with_tax: s.show_prices_with_tax,
+        tax_by: if s.tax_rounding == "document" { TaxBy::Document } else { TaxBy::Line },
         percents: s.percents.map(serde_json::from_value).transpose()?.unwrap_or_default(),
     }))
 }

@@ -315,7 +315,9 @@ mod tests {
                 asked.extend(map.split(',').filter_map(|pair| pair.rsplit('"').nth(1)));
             }
             for key in asked {
-                assert!(texts.has("en", key), "{file} asks for {key}");
+                // `t("cart-" ~ page.note)`: whoever gives the other half answers for it.
+                let found = if key.ends_with('-') { texts.all("en").keys().any(|k| k.starts_with(key)) } else { texts.has("en", key) };
+                assert!(found, "{file} asks for {key}");
             }
         }
     }

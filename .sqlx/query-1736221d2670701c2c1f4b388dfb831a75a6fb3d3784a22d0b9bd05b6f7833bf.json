@@ -1,0 +1,66 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select m.at as \"at!: Time\", trim_scale(m.delta)::text as \"delta!\", m.reason, m.note,\n                    (select u.name from staff_user u where m.actor = 'staff:' || u.id) as staff\n             from stock_movement m where m.variant_id = $1 order by m.at desc, m.id desc limit 100",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "at!: Time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "stock_movement",
+            "name": "at"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "delta!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "reason",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stock_movement",
+            "name": "reason"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "note",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stock_movement",
+            "name": "note"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "staff",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "1736221d2670701c2c1f4b388dfb831a75a6fb3d3784a22d0b9bd05b6f7833bf"
+}

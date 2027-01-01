@@ -26,6 +26,8 @@ pub struct Query {
     /// Products to be put side by side.
     pub compare: Vec<Uuid>,
     pub currency: Option<String>,
+    /// What has come of a form, see `act`.
+    pub note: Option<&'static str>,
     /// Permission to try a theme on. Empty takes it off.
     pub theme: Option<String>,
     /// Permission to see blocks that have not been published.
@@ -70,6 +72,7 @@ impl Query {
                 // Some of them may not be sold any more, so there may be a few more than fit.
                 "p" => q.compare.extend(v.parse().ok().filter(|id| !q.compare.contains(id) && q.compare.len() < 2 * MOST_COMPARED)),
                 "theme" => q.theme = Some(v.into_owned()),
+                "note" => q.note = super::act::NOTES.iter().find(|n| **n == v).copied(),
                 "draft" => q.draft = Some(v.into_owned()),
                 "currency" => q.currency = Some(v.to_uppercase()),
                 // A form sends a number as the person has typed it.
