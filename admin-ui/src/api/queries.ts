@@ -57,6 +57,18 @@ export const wordsQuery = (store: string, locale: string) =>
 export const brandsQuery = queryOptions({ queryKey: ["brands"], queryFn: ({ signal }) => api.listBrands(signal) });
 export const brandQuery = (id: string) =>
   queryOptions({ queryKey: ["brand", id], queryFn: ({ signal }) => api.getBrand({ id }, signal) });
+export type StockAsked = NonNullable<Parameters<typeof api.listStock>[0]>;
+export const stockQuery = (asked: StockAsked) =>
+  queryOptions({
+    queryKey: ["stock", asked],
+    queryFn: ({ signal }) => api.listStock(asked, signal),
+    placeholderData: keepPreviousData,
+  });
+export const movementsQuery = (id: string) =>
+  queryOptions({ queryKey: ["movements", id], queryFn: ({ signal }) => api.listMovements({ id }, signal) });
+export const promotionsQuery = queryOptions({ queryKey: ["promotions"], queryFn: ({ signal }) => api.listPromotions(signal) });
+export const promotionQuery = (id: string) =>
+  queryOptions({ queryKey: ["promotion", id], queryFn: ({ signal }) => api.getPromotion({ id }, signal) });
 export const optionsQuery = queryOptions({ queryKey: ["options"], queryFn: ({ signal }) => api.listOptions(signal) });
 export const attributesQuery = queryOptions({ queryKey: ["attributes"], queryFn: ({ signal }) => api.listAttributes(signal) });
 export const productQuery = (id: string) =>

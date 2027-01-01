@@ -7,9 +7,11 @@
 use axum::body::Body;
 use axum::http::{Request, header};
 use http_body_util::BodyExt;
+use rc_app::cart::{AddToCart, Place};
 use rc_app::catalog::ready;
 use rc_app::content::layout::{PageKind, PublishLayout, SaveDraft, Whereabouts};
 use rc_app::content::menu::SaveMenu;
+use rc_app::promotion::SavePromotion;
 use rc_app::storefront::encode;
 use rc_app::testing::Stopwatch;
 use rc_app::{App, Who};
@@ -65,6 +67,37 @@ async fn arrange(app: &App, roots: &[String], leaves: &[String], db: &sqlx::PgPo
     let slots = serde_json::from_value(json!({ "main": blocks })).unwrap();
     app.execute(&Who::system(), &SaveDraft { at, slots: Some(slots), version: None }).await.unwrap();
     app.execute(&Who::system(), &PublishLayout { at, version: None }).await.unwrap();
+}
+
+/// Fifty different things, and twenty discounts of all kinds.
+async fn full_cart(app: &App, db: &sqlx::PgPool) -> String {
+    sqlx::query("delete from promotion").execute(db).await.unwrap();
+    sqlx::query("delete from cart").execute(db).await.unwrap();
+    let categories: Vec<Uuid> = sqlx::query_scalar("select id from category order by id limit 20").fetch_all(db).await.unwrap();
+    for (n, category) in categories.into_iter().enumerate() {
+        let effect = [json!({ "kind": "percent", "percent": "5" }), json!({ "kind": "free", "take": 3, "free": 1 })][n % 2].clone();
+        let goods = if n % 4 == 0 { json!({}) } else { json!({ "categories": [category] }) };
+        let input =
+            json!({ "name": "x", "label": { "uk": "Знижка" }, "status": "active", "effect": effect, "conditions": { "goods": goods } });
+        app.execute(&Who::system(), &SavePromotion { id: None, version: None, input: serde_json::from_value(input).unwrap() })
+            .await
+            .unwrap();
+    }
+    let (store, locale, currency): (Uuid, String, String) =
+        sqlx::query_as("select id, default_locale::text, default_currency::text from store order by id limit 1")
+            .fetch_one(db)
+            .await
+            .unwrap();
+    let place = Place { store, locale, currency };
+    let variants = "select v.id from variant v join product p on p.id = v.product_id and p.status = 'active' join price r on r.variant_id = v.id
+                    join price_list l on l.id = r.price_list_id and l.currency::text = $1 where v.status = 'active' order by md5(v.id::text) limit 50";
+    let variants: Vec<Uuid> = sqlx::query_scalar(variants).bind(&place.currency).fetch_all(db).await.unwrap();
+    let mut token = None;
+    for variant in variants {
+        let add = AddToCart { place: place.clone(), token: token.clone(), variant, qty: 2.into() };
+        token = app.execute(&Who::system(), &add).await.unwrap().token.or(token);
+    }
+    token.unwrap()
 }
 
 /// The first page has one block, and it is made by a module.
@@ -231,6 +264,15 @@ async fn main() {
     let four = "select string_agg('p=' || id, '&') from (select id from product where status = 'active' order by md5(id::text) limit 4) x";
     let four: String = sqlx::query_scalar(four).fetch_one(&db).await.unwrap();
     b.time("four products side by side", 50, async |_| _ = get(&format!("/compare?{four}")).await).await;
+    let token = full_cart(&app, &db).await;
+    let with_cart = async |path: &str| {
+        let r = Request::builder().uri(path).header(header::HOST, "shop.example").header(header::COOKIE, format!("__Host-cart={token}"));
+        let r = router.clone().oneshot(r.body(Body::empty()).unwrap()).await.unwrap();
+        r.into_body().collect().await.unwrap().to_bytes()
+    };
+    assert_eq!(String::from_utf8_lossy(&with_cart("/cart").await).matches("name=\"qty\"").count(), 50, "the cart is not full");
+    b.time("cart with 50 lines and 20 promotions", 80, async |_| _ = with_cart("/cart").await).await;
+    sqlx::query("delete from promotion").execute(&db).await.unwrap();
     block_of_module(&app, &modules, &db).await;
     get("/").await;
     assert!(String::from_utf8_lossy(&get("/").await).contains("Питання 19?"), "the module has said nothing");

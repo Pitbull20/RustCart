@@ -14,6 +14,7 @@ type Group = keyof Messages["team"]["roles"]["groups"];
 const groups: [Group, string[]][] = [
   ["team", ["staff.read", "staff.write", "api_client.write"]],
   ["catalog", ["catalog.read", "catalog.write", "price.write"]],
+  ["sales", ["stock.read", "stock.write", "promotion.read", "promotion.write"]],
   ["look", ["content.read", "content.write", "theme.write"]],
   ["shop", ["store.read", "store.write", "tax.write", "media.read", "media.write"]],
   ["settings", ["setting.read", "setting.write", "secret.write"]],
@@ -29,6 +30,12 @@ const includes: Record<string, string[]> = {
   "tax.write": ["setting.read"],
   "catalog.write": ["catalog.read"],
   "price.write": ["catalog.read", "catalog.write"],
+  // Things in the stock are found by their sections and names.
+  "stock.read": ["catalog.read"],
+  "stock.write": ["stock.read", "catalog.read"],
+  // A promotion is for products and categories, and lives in stores.
+  "promotion.read": ["store.read", "catalog.read"],
+  "promotion.write": ["promotion.read", "store.read", "catalog.read"],
   // Menus and blocks are made of categories, products and pictures of a store.
   "content.read": ["store.read", "catalog.read", "media.read"],
   "content.write": ["content.read", "store.read", "catalog.read", "media.read"],

@@ -19,6 +19,7 @@ import { CatalogGate, useCatalog, useTextLanguage } from "../catalog/Catalog";
 import { OpenInStore } from "../catalog/OpenInStore";
 import { namesIn, wrongLanguage } from "../catalog/texts";
 import { BlocksLink } from "../content/BlocksLink";
+import { StockOfProduct } from "../stock/StockOfProduct";
 import { checkProduct } from "./check";
 import { changesOf, mergeProducts, readProduct } from "./draft";
 import { ProductFields } from "./ProductFields";
@@ -79,6 +80,7 @@ function ProductForm({ product }: { product: api.Product }) {
           <StaleNotice stale={stale} title={p.stale} label={(k) => named(t.codes.fields, k)} show={show} />
         </Form>
       </ReadOnly>
+      <StockOfProduct id={id} />
     </>
   );
 }

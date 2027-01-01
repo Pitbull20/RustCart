@@ -152,7 +152,8 @@ Blocks that can be changed this way, in all templates of the standard theme:
 | Template | Blocks |
 |---|---|
 | every page | `title`, `body`, and `main` inside of it |
-| `pages/product.html` | inside of `main`: `gallery`, `cost`, `choices`, and `below` with everything under the photo: `facts` (attributes), `description`, `tags`, `around` (accessories and similar products) |
+| `pages/cart.html` | inside of `main`: `slip`, the receipt beside the goods |
+| `pages/product.html` | inside of `main`: `gallery`, `cost`, `choices`, `buy`, and `below` with everything under the photo: `facts` (attributes), `description`, `tags`, `around` (accessories and similar products) |
 
 Inside of a block `{{ super() }}` is what the parent has there, and `{{ self.facts() }}` is another block of the same page. Every block asks by itself whether it has something to show, so an empty one leaves nothing behind. Only for a part that is not a block copy the whole file: then updates of the standard theme do not reach it.
 
@@ -245,6 +246,7 @@ On every page except `closed` and `suggest`:
 | `languages`, `currencies` | `code`, `name`, `url`, `current`; empty if there is nothing to choose from |
 | `search.url`, `search.text` | for the search form; the field is called `q` |
 | `compare` | the address of the comparison; add `?p=<product id>` |
+| `cart.url`, `cart.items` | the cart: its address and how many things there are in it |
 | `trial`, `draft`, `preview` | whoever works here tries a theme on, looks at blocks that are not published, or at a shop that is not open: show a line about it |
 | `page` | the page itself |
 
@@ -261,13 +263,14 @@ On every page except `closed` and `suggest`:
 | `product.html` | see below |
 | `brands.html` | `letters`: `letter` and `brands` with `name`, `url`, `picture`, `products` (how many); `total` |
 | `compare.html` | `products` (`card`, `brand`, `url` without this one), `rows` (`name`, `unit`, `values` for every product, `differs`), `more` (`card`, `url` with this one), `most` |
+| `cart.html` | `lines`, `codes`, `discounts`, `hints`, `full`, `discount`, `total`, `taxes`, `tax_included`, `ready`, `note`, see below |
 | `page.html` | a page of the owner: `name`, `body_html`, `draft` |
 | `missing.html` | nothing |
 | `gone.html` | a product that is not sold any more; `instead` is a category with something similar, or `none` |
 | `suggest.html` | under the search field while somebody is typing, without a layout: `products`, `total`, `all` |
 | `closed.html` | the shop is not open: no `page`, only `locale`, `direction`, `store`, `head`, `status` (`draft`, `maintenance`, `closed`), `styles`, `scripts` and `settings` |
 
-**A card of a product** is the same everywhere: `id`, `name`, `lang`, `url`, `picture`, `price`. A price is `none` if there is no price in this currency, otherwise `price`, `old` (crossed out, or `none`), `from` (`true` if variants cost differently) and `up_to`.
+**A card of a product** is the same everywhere: `id`, `name`, `lang`, `url`, `picture`, `price`, `sold_out`. A price is `none` if there is no price in this currency, otherwise `price`, `old` (crossed out, or `none`), `from` (`true` if variants cost differently) and `up_to`.
 
 **A list of products** (`partials/listing.html` shows all of it):
 
@@ -283,7 +286,19 @@ On every page except `closed` and `suggest`:
 
 `values` is also a method of dictionaries in Jinja, so write `g["values"]` and not `g.values`.
 
-**A product**: `id`, `name`, `summary`, `description_html`, `brand` (`name`, `url`), `pictures`, `videos` (ids of files), `choices` (options: `name`, `display`, `chosen`, `values` with `name`, `url`, `chosen`, `exists`, `swatch`, `picture`), `chosen` (the variant: `sku`, `price`, `codes`; `none` if nothing is sold now), `price`, `tax_included` (`true`, `false` or `none`), `attributes` (`name`, `unit`, `values`: `kind` is `text`, `number`, `bool` or `date`), `tags` (`text`, `url`, `lang`), `accessories` and `related` (cards), `hidden` (why customers do not see it, or `none`).
+**A product**: `id`, `name`, `summary`, `description_html`, `brand` (`name`, `url`), `pictures`, `videos` (ids of files), `choices` (options: `name`, `display`, `chosen`, `values` with `name`, `url`, `chosen`, `exists`, `swatch`, `picture`), `chosen` (the variant: `id`, `sku`, `price`, `codes`, `stock.state` (`in`, `few` with `stock.left`, `order`, `out`), `buy` with `min`, `step` and `max`; `none` if nothing is sold now, and `buy` is `none` if this variant cannot be bought), `sold_out` (no variant has enough in stock to be ordered), `price`, `tax_included` (`true`, `false` or `none`), `attributes` (`name`, `unit`, `values`: `kind` is `text`, `number`, `bool` or `date`), `tags` (`text`, `url`, `lang`), `accessories` and `related` (cards), `hidden` (why customers do not see it, or `none`).
+
+**The cart.** A line has `id`, `name`, `lang`, `url`, `sku`, `picture`, `options` (`name`, `value`), `qty`, `min`, `step`, `max`, `price` (of one), `full` and `total` (before discounts and after them) and `trouble`: `none`, or `kind` is `gone`, `out`, `few` (with `left`) or `quantity` (with `nearest`). All three prices are `none` if it cannot be bought. A code has `code`, `label`, `amount` and `why` it gives nothing. `hints` are discounts that are near: `label` and `left`. `note` is what has come of the last form, and its words are texts that begin with `cart-`.
+
+Everything in the cart is done by forms that are sent to `cart.url`, so it works without scripts. The field `do` says what to do:
+
+| `do` | Other fields |
+|---|---|
+| `add` | `variant`, `qty` |
+| `set`, `remove` | `line`, and `qty` for `set` |
+| `code`, `drop-code` | `code` |
+
+Put `data-cart` on a form, and the script of the standard theme sends it without leaving the page. For this it needs `data-swap="cart"` around the cart, `data-swap="sign"` on the link in the header (`partials/cart.html`), and an element with the class `said` outside of them, where the answer is told and read aloud. `data-items` on that link is the number in it: with it, a page that the browser shows again from its memory notices that the cart has changed. Words of `data-total` are read aloud from an element with `data-hear="total"` after every change. If the theme has no `data-swap="cart"`, every form leads to the page of the cart. **A header of your own needs that link**, or customers will not find their cart.
 
 **Menus.** A line has `text`, `url` (`none` for a heading), `kind` (`home`, `categories`, `heading`, `link`), `here`, `lang`, `children` and `more`. `text` is empty if the owner has not named the line: then it is the theme that has words for `home` and `categories`.
 

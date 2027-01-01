@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into auth_throttle as t (key, failures, updated_at) values ($1, 1, $2)\n         on conflict (key) do update set failures = case when t.updated_at <= $2::timestamptz - $3 * interval '1 second' then 1 else t.failures + 1 end,\n             updated_at = case when t.updated_at <= $2::timestamptz - $3 * interval '1 second' then $2 else t.updated_at end\n         returning failures, updated_at as \"began: Time\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "failures",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "auth_throttle",
+            "name": "failures"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "began: Time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "auth_throttle",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "97130b5a239364acbf9d362cf6700808fd0e1fe98fe9c58467961a45f2ca3a39"
+}

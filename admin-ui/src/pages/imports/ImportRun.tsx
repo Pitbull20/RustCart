@@ -49,7 +49,14 @@ function State({ run }: { run: api.ImportView }) {
   return run.state === "stuck" ? <Stuck run={run} /> : <Running run={run} />;
 }
 
-const hasPrices = (r: api.ImportView) => r.columns.some((c) => /^(old_)?price:/.test(c.column ?? ""));
+/** What the file changes, and the person may not. */
+function useForbidden(r: api.ImportView) {
+  const can = useCan();
+  const { t } = useI18n();
+  const has = (column: RegExp) => r.columns.some((c) => column.test(c.column ?? ""));
+  if (has(/^(old_)?price:/) && !can("price.write")) return t.imports.noPriceRight;
+  return has(/^stock$/) && !can("stock.write") ? t.imports.noStockRight : undefined;
+}
 
 function Ready({ run: r }: { run: api.ImportView }) {
   const { t, f } = useI18n();
@@ -61,7 +68,7 @@ function Ready({ run: r }: { run: api.ImportView }) {
     await navigate("/products/import");
   });
   const good = r.total - r.failed;
-  const forbidden = hasPrices(r) && !can("price.write");
+  const forbidden = useForbidden(r);
   return (
     <Card title={i.summary}>
       <div className="stack">
@@ -75,11 +82,11 @@ function Ready({ run: r }: { run: api.ImportView }) {
           ]}
         />
         {good > r.existing && <p className="small soft">{i.freshHint}</p>}
-        {forbidden && <Callout tone="warn">{i.noPriceRight}</Callout>}
+        {forbidden && <Callout tone="warn">{forbidden}</Callout>}
         {good <= 0 && <Callout tone="warn">{i.allBroken}</Callout>}
         {can("catalog.write") && (
           <div className="row">
-            <Button look="main" busy={start.busy} idle={forbidden || good <= 0} onClick={() => start.start()}>
+            <Button look="main" busy={start.busy} idle={!!forbidden || good <= 0} onClick={() => start.start()}>
               {i.start}
             </Button>
             <Button busy={discard.busy} onClick={() => discard.start()}>
@@ -144,7 +151,7 @@ function Stuck({ run: r }: { run: api.ImportView }) {
   const i = t.imports;
   const can = useCan();
   const resume = useAction(() => api.startImport({ id: r.id }), i.resumed);
-  const forbidden = hasPrices(r) && !can("price.write");
+  const forbidden = useForbidden(r);
   return (
     <Card>
       <div className="stack">
@@ -154,10 +161,10 @@ function Stuck({ run: r }: { run: api.ImportView }) {
           </Callout>
         </div>
         <Done run={r} />
-        {forbidden && <Callout tone="warn">{i.noPriceRight}</Callout>}
+        {forbidden && <Callout tone="warn">{forbidden}</Callout>}
         {can("catalog.write") && (
           <div className="row">
-            <Button look="main" busy={resume.busy} idle={forbidden} onClick={() => resume.start()}>
+            <Button look="main" busy={resume.busy} idle={!!forbidden} onClick={() => resume.start()}>
               {i.resume}
             </Button>
             <Stop run={r} />

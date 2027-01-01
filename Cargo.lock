@@ -3566,7 +3566,11 @@ dependencies = [
  "rc-kernel",
  "rust-stemmers",
  "rust_decimal",
+ "serde",
+ "serde_json",
  "unicode-normalization",
+ "utoipa",
+ "uuid",
 ]
 
 [[package]]
@@ -3700,6 +3704,7 @@ dependencies = [
  "rc-modules",
  "rc-theme",
  "rust-embed",
+ "rust_decimal",
  "serde",
  "serde_json",
  "sqlx",

@@ -75,8 +75,10 @@ export async function settled(page: Page) {
   );
 }
 
-export async function accessible(page: Page, what: string) {
-  const { violations } = await new AxeBuilder({ page })
+/** `within`: only a part of the page, for a menu that lies over the rest. What is under it cannot be pressed anyway. */
+export async function accessible(page: Page, what: string, within?: string) {
+  const axe = new AxeBuilder({ page });
+  const { violations } = await (within ? axe.include(within) : axe)
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
     .analyze();
   const found = violations.map(

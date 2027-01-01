@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select least(coalesce(sum(case when qty = trunc(qty) then qty else 1 end), 0), 9999)::bigint as \"n!\" from cart_line where cart_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "43522a9397cbdf57c6ca9e3b8eeb1d7d318f09625c38ee9d43f28ff3dbff4eee"
+}

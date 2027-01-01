@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into stock_location (id, vendor_id, name) values ($1, $1, 'Main') on conflict (id) do nothing",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cb9afb240aa07ba3c374661650970b313895c886d7e0993d40f82325fc9b0ffa"
+}

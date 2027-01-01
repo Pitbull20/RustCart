@@ -10,6 +10,7 @@
   <div class="edge">
     {% set price = card.price %}{% include "partials/price.html" %}
     <h3><a href="{{ href if href is defined else card.url }}"{% if card.lang %} lang="{{ card.lang }}"{% endif %}>{{ card.name }}</a></h3>
+    {% if card.sold_out %}<p class="left out">{{ t("sold-out") }}</p>{% endif %}
     {% if href is not defined %}{% set id = card.id %}{% set of = card.name %}{% include "partials/against.html" %}{% endif %}
   </div>
 </li>

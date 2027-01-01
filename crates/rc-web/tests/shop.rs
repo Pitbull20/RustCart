@@ -6,7 +6,7 @@ mod site;
 
 use axum::http::header;
 use serde_json::{Value, json};
-use site::{Reply, Site, cookie};
+use site::{ORIGIN, Reply, Site, cookie};
 
 struct Shop {
     s: Site,
@@ -536,4 +536,82 @@ async fn the_guide_for_designers_tells_the_truth() {
     assert!(place(&html, "Теплий") < place(&html, "Прати окремо"), "the description goes first");
     assert!(place(&html, "Прати окремо") < place(&html, "Схожі товари"));
     assert!(shop.get("/nema").await.text().contains("<title>Oops</title>"));
+}
+
+/// Every cookie that the answer sets, as the browser sends them back.
+fn cookies(r: &Reply) -> String {
+    let all = r.headers.get_all(header::SET_COOKIE).iter().map(|c| c.to_str().unwrap().split(';').next().unwrap());
+    all.collect::<Vec<_>>().join("; ")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cart_works_by_plain_forms() {
+    let shop = Shop::new().await;
+    let html = shop.get("/futbolka-zirka-b").await.text();
+    let variant = between(&html, "name=\"variant\" value=\"", "\"").remove(0);
+    assert!(html.contains("Є в наявності") && html.contains("InStock") && html.contains("Кошик порожній"), "{html}");
+    assert!(shop.get("/cart").await.text().contains("У кошику поки нічого нема"));
+    let post = async |cookie: &str, form: String| shop.s.post(ORIGIN, "/cart", cookie, &form).await;
+    let add = format!("do=add&variant={variant}&qty=2");
+    let r = post("", add.clone()).await;
+    assert_eq!((r.status.as_u16(), r.location()), (303, "/cart"));
+    let all: Vec<&str> = r.headers.get_all(header::SET_COOKIE).iter().map(|c| c.to_str().unwrap()).collect();
+    assert!(
+        all[0].starts_with("__Host-cart=")
+            && all[0].contains("HttpOnly")
+            && all.iter().all(|c| c.contains("SameSite=Lax") && c.contains("Secure")),
+        "{all:?}"
+    );
+    let mine = cookies(&r);
+    let page = async |path: &str| shop.s.get("shop.example.com", path, &mine).await.text();
+    let r = shop.s.get("shop.example.com", "/cart", &mine).await;
+    assert_eq!(r.headers[header::CACHE_CONTROL], "no-store", "going back shows what is there now");
+    let html = page("/cart").await;
+    assert!(html.contains("Футболка &quot;Зірка&quot; &lt;b&gt;") && html.contains("2\u{a0}599,80") && html.contains("noindex"), "{html}");
+    assert!(html.contains("Кошик: 2 товари") && page("/").await.contains("Кошик: 2 товари"), "the sign is on every page");
+    assert!(page("/en/cart").await.contains("T-shirt"), "and the cart speaks every language");
+
+    // The owner has five of them and a discount for those who know the word.
+    let of = format!("/variants/{variant}/stock");
+    assert_eq!(shop.s.call(&shop.me, "PUT", &of, json!({ "on_hand": "5" })).await.json()["available"], "5");
+    let promotion = json!({ "name": "x", "label": { "uk": "Для своїх" }, "status": "active", "requires_code": true, "code": "СВОЇ", "effect": { "kind": "percent", "percent": "10" } });
+    shop.post("/promotions", promotion).await;
+    assert!(shop.get("/futbolka-zirka-b").await.text().contains("Лишилося 5"));
+    let r = post(&mine, "do=code&code=%D1%81%D0%B2%D0%BE%D1%97".into()).await;
+    assert_eq!(r.location(), "/cart");
+    let html = page("/cart").await;
+    assert!(html.contains("Для своїх") && html.contains("259,98") && html.contains("2\u{a0}339,82"), "{html}");
+    assert_eq!(post(&mine, "do=code&code=nema".into()).await.location(), "/cart?note=unknown_code");
+    assert!(page("/cart?note=unknown_code").await.contains("Такого промокоду нема"));
+    assert!(!page("/cart?note=%3Cb%3Efree").await.contains("free"), "only our own words are shown");
+    let line = between(&html, "name=\"line\" value=\"", "\"").remove(0);
+    assert_eq!(post(&mine, format!("do=code&code={}", "x".repeat(101))).await.location(), "/cart?note=unknown_code");
+    let r = post(&mine, format!("do=set&line={line}&qty=9")).await;
+    assert_eq!(r.location(), "/cart?note=fewer");
+    let token = mine.split("; ").find(|c| c.starts_with("__Host-cart=")).unwrap();
+    assert!(cookies(&r).contains(token), "the browser keeps it from the last change, as the shop does");
+    assert!(page("/cart").await.contains("5 ×"));
+    let r = post(&mine, format!("do=remove&line={line}")).await;
+    assert!(cookies(&r).contains("cart_items=0") && page("/cart").await.contains("поки нічого нема"));
+    assert_eq!(post(&mine, "do=add&variant=x".into()).await.location(), "/cart?note=not_found");
+    assert_eq!(post(&mine, format!("do=add&variant={variant}&qty=abc")).await.location(), "/cart?note=bad_number");
+
+    // Nobody else's page may put things into somebody's cart, and there is nothing else to send forms to.
+    assert_eq!(shop.s.post("https://evil.example", "/cart", &mine, &add).await.status, 404, "a store that is not ours");
+    let forged = axum::http::Request::builder()
+        .method("POST")
+        .uri("/cart")
+        .header(header::HOST, "shop.example.com")
+        .header(header::ORIGIN, "https://evil.example");
+    assert_eq!(shop.s.send(forged.body(axum::body::Body::from(add.clone())).unwrap()).await.code(), "bad_origin");
+    assert_eq!(post(&mine, add.clone()).await.status, 303);
+    for path in ["/", "/futbolka-zirka-b", "/compare"] {
+        assert_eq!(shop.s.post(ORIGIN, path, &mine, &add).await.status, 404, "{path}");
+    }
+    // A store on a domain of its own has forms of its own, and the admin panel does not live there.
+    shop.store(json!({ "domains": ["my.example"] })).await;
+    let r = shop.s.post("https://my.example", "/cart", &mine, &add).await;
+    assert_eq!((r.status.as_u16(), r.location()), (303, "/cart"));
+    shop.store(json!({ "status": "maintenance" })).await;
+    assert_eq!(shop.s.post("https://my.example", "/cart", "", &add).await.status, 503, "the shop is closed");
 }

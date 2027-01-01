@@ -28,6 +28,8 @@ pub struct StoreView {
     /// Where the store sells from. Its taxes are in the prices that strangers see.
     pub country: Option<String>,
     pub show_prices_with_tax: bool,
+    /// `line`: the tax is rounded in every line of an order, `document`: once for all of it.
+    pub tax_rounding: String,
 }
 
 /// Only stores the reader has access to.
@@ -46,7 +48,7 @@ impl Query for ListStores {
                     array(select host from store_domain d where d.store_id = s.id order by is_primary desc, host) as \"domains!\",
                     array(select locale from store_locale l where l.store_id = s.id order by locale <> s.default_locale, position, locale) as \"locales!: Vec<String>\",
                     array(select currency from store_currency c where c.store_id = s.id order by currency <> s.default_currency, currency) as \"currencies!: Vec<String>\",
-                    country as \"country: String\", show_prices_with_tax
+                    country as \"country: String\", show_prices_with_tax, tax_rounding
              from store s where $1::uuid[] is null or id = any($1) order by code",
             visible.as_deref()
         )
@@ -154,6 +156,7 @@ pub struct UpdateStore {
     /// `Some(None)` forgets it, and prices are shown as they are written.
     pub country: Option<Option<String>>,
     pub show_prices_with_tax: Option<bool>,
+    pub tax_rounding: Option<String>,
 }
 impl Command for UpdateStore {
     type Output = ();
@@ -163,7 +166,7 @@ impl Command for UpdateStore {
         Scope::Store(self.id)
     }
     async fn run(&self, ctx: &mut Ctx<'_>) -> Result<()> {
-        let old = sqlx::query!("select name, status, timezone, default_locale as \"locale: String\", default_currency as \"currency: String\", country as \"country: String\", show_prices_with_tax from store where id = $1 for update", self.id)
+        let old = sqlx::query!("select name, status, timezone, default_locale as \"locale: String\", default_currency as \"currency: String\", country as \"country: String\", show_prices_with_tax, tax_rounding from store where id = $1 for update", self.id)
             .fetch_optional(&mut *ctx.db)
             .await?
             .ok_or(AppError::NotFound("store"))?;
@@ -195,6 +198,13 @@ impl Command for UpdateStore {
         if let Some(yes) = self.show_prices_with_tax {
             sqlx::query!("update store set show_prices_with_tax = $2 where id = $1", self.id, yes).execute(&mut *ctx.db).await?;
             diff.insert("show_prices_with_tax".into(), json!({ "from": old.show_prices_with_tax, "to": yes }));
+        }
+        if let Some(by) = &self.tax_rounding {
+            if !["line", "document"].contains(&by.as_str()) {
+                return Err(AppError::invalid("bad_value", "tax_rounding", "line or document"));
+            }
+            sqlx::query!("update store set tax_rounding = $2 where id = $1", self.id, by).execute(&mut *ctx.db).await?;
+            diff.insert("tax_rounding".into(), json!({ "from": old.tax_rounding, "to": by }));
         }
         if let Some(domains) = &self.domains {
             sqlx::query!("delete from store_domain where store_id = $1", self.id).execute(&mut *ctx.db).await?;

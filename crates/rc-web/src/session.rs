@@ -3,7 +3,7 @@
 use crate::{Problem, Web};
 use axum::extract::{ConnectInfo, FromRequestParts, Request, State};
 use axum::http::request::Parts;
-use axum::http::{HeaderMap, HeaderValue, Method, header};
+use axum::http::{HeaderMap, HeaderValue, Method, Uri, header};
 use axum::middleware::Next;
 use axum::response::Response;
 use ipnetwork::IpNetwork;
@@ -64,7 +64,7 @@ pub async fn guard(State(web): State<Web>, mut req: Request, next: Next) -> Resu
         // Browsers never add this header by themselves, so such a request cannot be forged.
         who.actor = api_client::authenticate(&web.app, &who, &key).await?;
     } else {
-        if changes && req.headers().get(header::ORIGIN).and_then(|o| o.to_str().ok()) != Some(web.config.origin().as_str()) {
+        if changes && !from_our_pages(&web, req.uri(), req.headers()) {
             return Err(Problem::forbidden("bad_origin", "the request must come from the address in public_url"));
         }
         if let Some(token) = cookie(req.headers(), cookie_name(web.config.secure())) {
@@ -83,6 +83,20 @@ pub async fn guard(State(web): State<Web>, mut req: Request, next: Next) -> Resu
     Ok(response)
 }
 
+/// A browser tells truly which page has sent a form, and no other site can change it. Every store may have a domain of
+/// its own, and its forms go back to the same domain. The admin panel works only at the address in public_url.
+fn from_our_pages(web: &Web, uri: &Uri, headers: &HeaderMap) -> bool {
+    let origin = headers.get(header::ORIGIN).and_then(|o| o.to_str().ok());
+    let of_store = !uri.path().starts_with("/api/") && same_host(uri, headers, origin);
+    of_store || origin == Some(web.config.origin().as_str())
+}
+fn same_host(uri: &Uri, headers: &HeaderMap, origin: Option<&str>) -> bool {
+    // HTTP/2 has it in the address.
+    let host = uri.authority().map(|a| a.as_str()).or_else(|| headers.get(header::HOST)?.to_str().ok());
+    let from = origin.and_then(|o| o.split_once("://")).map(|o| o.1);
+    from.is_some() && from.map(str::to_lowercase) == host.map(str::to_lowercase)
+}
+
 /// Handlers take this to know who is asking.
 pub struct Me(pub Who);
 impl<S: Send + Sync> FromRequestParts<S> for Me {
@@ -95,6 +109,23 @@ impl<S: Send + Sync> FromRequestParts<S> for Me {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_form_of_another_site_is_told_apart() {
+        let host = HeaderMap::from_iter([(header::HOST, "Shop.example:8080".parse().unwrap())]);
+        for (origin, ours) in [
+            (Some("http://shop.example:8080"), true),
+            (Some("http://shop.example"), false),
+            (Some("https://evil.example"), false),
+            (Some("https://shop.example:8080.evil.example"), false),
+            (Some("null"), false),
+            (None, false),
+        ] {
+            assert_eq!(same_host(&Uri::from_static("/cart"), &host, origin), ours, "{origin:?}");
+        }
+        assert!(!same_host(&Uri::from_static("/cart"), &HeaderMap::new(), None));
+        assert!(same_host(&Uri::from_static("https://a.example/cart"), &HeaderMap::new(), Some("https://a.example")));
+    }
 
     #[test]
     fn forwarded_address_is_believed_only_from_our_proxies() {

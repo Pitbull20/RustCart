@@ -1,0 +1,206 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select p.status, p.tax_class_id, p.min_qty, p.qty_step, p.max_qty, b.name as \"brand?\", t.name, t.locale as \"locale: String\", t.summary, t.description_html, t.meta_title, t.meta_description,\n                p.status = 'active' and s.available_from <= $5 and (s.available_until is null or s.available_until > $5) as \"on_sale!\",\n                (select jsonb_object_agg(locale, path) from url_canonical a where a.entity_id = p.id and a.store_id = $2) as addresses,\n                (select path from url_canonical a where a.entity_id = b.id and a.store_id = $2 limit 1) as brand_address,\n                (select jsonb_object_agg(locale, tags) from (select locale, jsonb_agg(tag order by tag collate \"und-x-icu\", tag) as tags\n                                                             from product_tag g where g.product_id = p.id group by locale) g) as tags,\n                (select jsonb_object_agg(kind, ids) from (\n                    select r.kind, jsonb_agg(r.related_id order by r.position, r.related_id) as ids from product_relation r\n                    join product o on o.id = r.related_id and o.status = 'active'\n                    join product_store d on d.product_id = o.id and d.store_id = $2 and d.available_from <= $5 and (d.available_until is null or d.available_until > $5)\n                    where r.product_id = p.id and r.kind in ('related', 'accessory') group by r.kind) r) as relations,\n                (select c.path from product_category pc join category_on_show c on c.id = pc.category_id and c.store_id = $2\n                 where pc.product_id = p.id order by pc.is_primary desc, cardinality(c.path) desc, c.position, c.id limit 1) as category\n         from product p join product_store s on s.product_id = p.id and s.store_id = $2 left join brand b on b.id = p.brand_id\n         cross join lateral (select * from product_translation x where x.product_id = p.id\n                             order by locale <> $3::text, locale <> $4::text, locale limit 1) t\n         where p.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "tax_class_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "product",
+            "name": "tax_class_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "min_qty",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "product",
+            "name": "min_qty"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "qty_step",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "product",
+            "name": "qty_step"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "max_qty",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "product",
+            "name": "max_qty"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "brand?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brand",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product_translation",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "locale: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product_translation",
+            "name": "locale"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "summary",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product_translation",
+            "name": "summary"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "description_html",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product_translation",
+            "name": "description_html"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "meta_title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product_translation",
+            "name": "meta_title"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "meta_description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product_translation",
+            "name": "meta_description"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "on_sale!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 13,
+        "name": "addresses",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 14,
+        "name": "brand_address",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 15,
+        "name": "tags",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 16,
+        "name": "relations",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 17,
+        "name": "category",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "69f7d1248aa869caf050691561f0428219c5567bdf3b84dde0991ab6f779c58a"
+}

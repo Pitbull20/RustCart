@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select codes from cart where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "codes",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "cart",
+            "name": "codes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2e9d6446f805497e4435e0a7019e60193eae995e579596fe0620a9f30b0a01c6"
+}

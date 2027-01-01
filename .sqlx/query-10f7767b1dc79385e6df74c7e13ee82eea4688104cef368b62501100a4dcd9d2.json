@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select p.min_qty, p.qty_step, p.max_qty, s.available + s.backorder as \"left?\"\n         from variant v join product p on p.id = v.product_id and p.status = 'active'\n         join product_store o on o.product_id = p.id and o.store_id = $2 and o.available_from <= $4 and (o.available_until is null or o.available_until > $4)\n         join price_list l on l.kind = 'base' and l.currency::text = $3 join price r on r.variant_id = v.id and r.price_list_id = l.id and r.min_qty = 1\n         left join lateral variant_stock(v.id) s on true\n         where v.id = $1 and v.status = 'active'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "min_qty",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "product",
+            "name": "min_qty"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "qty_step",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "product",
+            "name": "qty_step"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "max_qty",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "product",
+            "name": "max_qty"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "left?",
+        "type_info": "Numeric",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "10f7767b1dc79385e6df74c7e13ee82eea4688104cef368b62501100a4dcd9d2"
+}

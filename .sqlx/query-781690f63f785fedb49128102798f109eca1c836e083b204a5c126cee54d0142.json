@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select s.id, s.name, s.status, s.show_prices_with_tax, s.look_version, s.theme,\n                (select version from theme_change) as \"theme_change!\",\n                (select host from store_domain d where d.store_id = s.id and d.is_primary) as domain,\n                (select jsonb_agg(jsonb_build_object('locale', l.locale, 'prefix', l.url_prefix) order by l.locale <> s.default_locale, l.position, l.locale)\n                 from store_locale l where l.store_id = s.id) as \"languages!\",\n                (select jsonb_agg(jsonb_build_object('code', c.code, 'exponent', c.exponent, 'list', p.id, 'includes_tax', p.prices_include_tax)\n                                  order by c.code <> s.default_currency, c.code)\n                 from store_currency x join currency c on c.code = x.currency join price_list p on p.currency = c.code and p.kind = 'base'\n                 where x.store_id = s.id) as \"currencies!\",\n                (select jsonb_object_agg(class, percent::text) from (\n                    select t.tax_class_id as class, sum(r.percent) as percent from tax_rule t join tax_rate r on r.id = t.tax_rate_id\n                    where exists (select from zone_rule z where z.zone_id = r.zone_id and z.country = s.country and z.region_id is null\n                                  and z.postcode_from is null and not z.is_exclusion) group by 1) x) as percents\n         from store s\n         where s.id = coalesce((select store_id from store_domain where host = $1),\n                               (select x.id from store x where $2 and not exists (select from store_domain d where d.store_id = x.id) order by x.id limit 1))",
+  "query": "select s.id, s.name, s.status, s.show_prices_with_tax, s.tax_rounding, s.look_version, s.theme,\n                (select version from theme_change) as \"theme_change!\",\n                (select host from store_domain d where d.store_id = s.id and d.is_primary) as domain,\n                (select jsonb_agg(jsonb_build_object('locale', l.locale, 'prefix', l.url_prefix) order by l.locale <> s.default_locale, l.position, l.locale)\n                 from store_locale l where l.store_id = s.id) as \"languages!\",\n                (select jsonb_agg(jsonb_build_object('code', c.code, 'exponent', c.exponent, 'list', p.id, 'includes_tax', p.prices_include_tax)\n                                  order by c.code <> s.default_currency, c.code)\n                 from store_currency x join currency c on c.code = x.currency join price_list p on p.currency = c.code and p.kind = 'base'\n                 where x.store_id = s.id) as \"currencies!\",\n                (select jsonb_object_agg(class, percent::text) from (\n                    select t.tax_class_id as class, sum(r.percent) as percent from tax_rule t join tax_rate r on r.id = t.tax_rate_id\n                    where exists (select from zone_rule z where z.zone_id = r.zone_id and z.country = s.country and z.region_id is null\n                                  and z.postcode_from is null and not z.is_exclusion) group by 1) x) as percents\n         from store s\n         where s.id = coalesce((select store_id from store_domain where host = $1),\n                               (select x.id from store x where $2 and not exists (select from store_domain d where d.store_id = x.id) order by x.id limit 1))",
   "describe": {
     "columns": [
       {
@@ -49,6 +49,17 @@
       },
       {
         "ordinal": 4,
+        "name": "tax_rounding",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "tax_rounding"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
         "name": "look_version",
         "type_info": "Int8",
         "origin": {
@@ -59,7 +70,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "theme",
         "type_info": "Text",
         "origin": {
@@ -70,31 +81,31 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "theme_change!",
         "type_info": "Int8",
         "origin": "Expression"
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "domain",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "languages!",
         "type_info": "Jsonb",
         "origin": "Expression"
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "currencies!",
         "type_info": "Jsonb",
         "origin": "Expression"
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "percents",
         "type_info": "Jsonb",
         "origin": "Expression"
@@ -113,6 +124,7 @@
       false,
       false,
       false,
+      false,
       null,
       null,
       null,
@@ -120,5 +132,5 @@
       null
     ]
   },
-  "hash": "6dc81799454210f5fa6a5f6ef9b121116a8a226368eb91d85b315b0f3edb5ade"
+  "hash": "781690f63f785fedb49128102798f109eca1c836e083b204a5c126cee54d0142"
 }

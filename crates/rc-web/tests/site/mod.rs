@@ -82,6 +82,17 @@ impl Site {
         let r = Request::builder().uri(path).header(header::HOST, host).header(header::COOKIE, cookie);
         self.send(r.body(Body::empty()).unwrap()).await
     }
+    /// Sends a form of the storefront, as a browser does without scripts.
+    pub async fn post(&self, origin: &str, path: &str, cookie: &str, form: &str) -> Reply {
+        let host = origin.split_once("://").unwrap().1;
+        let r = Request::builder()
+            .method("POST")
+            .uri(path)
+            .header(header::HOST, host)
+            .header(header::ORIGIN, origin)
+            .header(header::COOKIE, cookie);
+        self.send(r.header(header::CONTENT_TYPE, "application/x-www-form-urlencoded").body(Body::from(form.to_string())).unwrap()).await
+    }
     /// Goes through the setup link like a real owner.
     pub async fn owner(&self) -> String {
         let token = auth::setup_token(&self.t.app).await.unwrap().unwrap();

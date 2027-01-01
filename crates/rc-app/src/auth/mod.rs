@@ -5,7 +5,7 @@
 mod links;
 mod own_password;
 mod second_factor;
-mod throttle;
+pub(crate) mod throttle;
 
 pub(crate) use links::issue_link;
 pub use links::{LinkInfo, link_info, setup_token, use_link};

@@ -36,6 +36,7 @@ export default {
   nothingBroken: "No mistakes found.",
   start: "Start the import",
   discard: "Do not import",
+  noStockRight: "The file has stock in it, and your role does not let you change it. Remove the column “stock” or ask the owner.",
   noPriceRight:
     "There are prices in the file, and your role does not allow changing them. Remove these columns or ask the owner.",
   allBroken: "There are mistakes in every line, so there is nothing to import. Correct the file and choose it again.",

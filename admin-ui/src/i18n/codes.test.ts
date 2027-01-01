@@ -10,6 +10,8 @@ const crates = join(import.meta.dirname, "../../../crates");
 const sources = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     if (e.isDirectory()) return e.name === "tests" ? [] : sources(join(dir, e.name));
+    // What the cart says is read by customers, and the theme has words for it: see `shop/act.rs`.
+    if (e.name === "cart.rs") return [];
     // Tests at the end of a file make up their own codes.
     return e.name.endsWith(".rs")
       ? [(readFileSync(join(dir, e.name), "utf8").split("#[cfg(test)]")[0] ?? "").replaceAll(/\s+/g, " ")]

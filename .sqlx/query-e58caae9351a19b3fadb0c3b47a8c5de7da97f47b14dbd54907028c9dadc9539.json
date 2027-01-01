@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into cart_line (id, cart_id, variant_id, qty, fingerprint) values ($1, $2, $3, $4, $5)\n             on conflict (cart_id, fingerprint) do update set qty = excluded.qty",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        {
+          "Custom": {
+            "name": "quantity",
+            "kind": {
+              "Domain": "Numeric"
+            }
+          }
+        },
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e58caae9351a19b3fadb0c3b47a8c5de7da97f47b14dbd54907028c9dadc9539"
+}

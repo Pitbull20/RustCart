@@ -57,6 +57,8 @@ struct PatchStore {
     #[schema(value_type = Option<String>)]
     country: Option<Option<String>>,
     show_prices_with_tax: Option<bool>,
+    /// `line` or `document`.
+    tax_rounding: Option<String>,
 }
 #[utoipa::path(patch, path = "/stores/{id}", request_body = PatchStore, params(("id" = Uuid, Path)), responses((status = 204), (status = 422, body = Problem)))]
 async fn update_store(State(web): State<Web>, Me(who): Me, Path(id): Path<Uuid>, Json(b): Json<PatchStore>) -> Done {
@@ -70,6 +72,7 @@ async fn update_store(State(web): State<Web>, Me(who): Me, Path(id): Path<Uuid>,
         currencies: b.currencies,
         country: b.country,
         show_prices_with_tax: b.show_prices_with_tax,
+        tax_rounding: b.tax_rounding,
     };
     web.app.execute(&who, &c).await?;
     DONE

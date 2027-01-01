@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into promotion (id, name, label, status, requires_code, conditions, effect, priority, exclusive_group, starts_at, ends_at, limit_total, limit_per_customer)\n             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)\n             on conflict (id) do update set name = excluded.name, label = excluded.label, status = excluded.status, requires_code = excluded.requires_code,\n                conditions = excluded.conditions, effect = excluded.effect, priority = excluded.priority, exclusive_group = excluded.exclusive_group,\n                starts_at = excluded.starts_at, ends_at = excluded.ends_at, limit_total = excluded.limit_total, limit_per_customer = excluded.limit_per_customer",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Jsonb",
+        "Text",
+        "Bool",
+        "Jsonb",
+        "Jsonb",
+        "Int4",
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "75f52ce1b02f1f78ab7f42b8edbf544efaf5efec8918b8309fdedd6046c34946"
+}

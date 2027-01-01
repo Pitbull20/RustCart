@@ -33,7 +33,23 @@ pub struct View<'a, P: Serialize> {
     pub search: Search<'a>,
     /// Where products are compared: `compare?p=<id>&p=<id>`.
     pub compare: String,
+    pub cart: CartSign,
     pub page: &'a P,
+}
+/// The same on every page.
+#[derive(Serialize)]
+pub struct CartSign {
+    /// Forms that put something into the cart go there too.
+    pub url: String,
+    /// How many things there are in it, as far as the browser remembers.
+    pub items: i64,
+}
+#[derive(Serialize)]
+pub struct Cart<'a> {
+    #[serde(flatten)]
+    pub page: &'a storefront::CartPage,
+    /// What has come of the last form, if there is something to say.
+    pub note: Option<&'static str>,
 }
 #[derive(Serialize)]
 pub struct Search<'a> {
@@ -60,10 +76,10 @@ impl<'a, P: Serialize> View<'a, P> {
     pub fn new(
         v: &'a Visit,
         place: &'a Place,
-        tree: &'a Tree,
         head: Head,
-        (blocks, draft): (&'a Blocks, bool),
+        (tree, blocks, draft): (&'a Tree, &'a Blocks, bool),
         trial: bool,
+        items: i64,
         page: &'a P,
     ) -> Self {
         let codes = || v.front.currencies.iter().map(|c| c.code.as_str());
@@ -98,6 +114,7 @@ impl<'a, P: Serialize> View<'a, P> {
             ambiguous_currencies: rc_theme::same_sign(codes()),
             preview: v.front.status != "live",
             compare: v.link(storefront::COMPARE),
+            cart: CartSign { url: v.link(storefront::CART), items },
             search: Search { url: v.link(storefront::SEARCH), text: &place.query.words },
             page,
         }

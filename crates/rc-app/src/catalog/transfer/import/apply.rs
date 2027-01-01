@@ -11,6 +11,7 @@ use crate::catalog::transfer::refs::{Refs, split};
 use crate::catalog::{Labels, Languages, invalid, languages};
 use crate::error::{AppError, Result};
 use crate::exec::{Command, Ctx};
+use crate::inventory::{self, Reason, StockChange};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use uuid::Uuid;
@@ -25,6 +26,8 @@ const ROWS_AT_ONCE: i64 = 1000;
 struct Place {
     line: usize,
     of_variants: Vec<usize>,
+    /// How many there are of a variant with this number.
+    stock: Vec<(usize, String)>,
 }
 impl Place {
     fn of(&self, e: &AppError) -> usize {
@@ -202,7 +205,7 @@ async fn gather(ctx: &mut Ctx<'_>, run: Uuid, lines: Vec<(i32, String, Cells)>) 
 async fn apply(ctx: &mut Ctx<'_>, run: Uuid, items: Vec<Item>) -> Result<Vec<Outcome>> {
     let l = languages(&mut *ctx.db).await?;
     let mut refs = Refs::load(&mut *ctx.db, &l, false).await?;
-    let (mut written, mut new) = (Vec::new(), Vec::new());
+    let (mut written, mut new, mut restocked) = (Vec::new(), Vec::new(), Vec::new());
     for item in items {
         let lines: Vec<i32> = item.lines.iter().map(|x| x.0).collect();
         let mut place = Place::default();
@@ -213,11 +216,13 @@ async fn apply(ctx: &mut Ctx<'_>, run: Uuid, items: Vec<Item>) -> Result<Vec<Out
             };
             let changes = changes(ctx, &l, &mut refs, item.product.as_ref(), &item.lines, &mut place).await?;
             product::write(ctx, &l, &old, &changes).await?;
-            Ok(old)
+            let restocked = count(ctx, old.id, &mut place).await?;
+            Ok((old, restocked))
         })
         .await?;
         match done {
-            Ok(p) => {
+            Ok((p, changed)) => {
+                restocked.push(changed);
                 if item.product.is_none() {
                     new.push(p.id);
                 }
@@ -236,7 +241,38 @@ async fn apply(ctx: &mut Ctx<'_>, run: Uuid, items: Vec<Item>) -> Result<Vec<Out
             }
         }
     }
-    finish(ctx, &l, &written, &new).await
+    let done = finish(ctx, &l, &written, &new).await?;
+    let told = |(o, restocked)| if restocked && o == Outcome::Unchanged { Outcome::Updated } else { o };
+    Ok(done.into_iter().zip(restocked).map(told).collect())
+}
+/// Writes how many there are, after the variants themselves. Nobody has seen the numbers that a file replaces, so there
+/// is nothing to compare them with.
+async fn count(ctx: &mut Ctx<'_>, product: Uuid, place: &mut Place) -> Result<bool> {
+    if place.stock.is_empty() {
+        return Ok(false);
+    }
+    let kind = sqlx::query_scalar!("select kind from product where id = $1", product).fetch_one(&mut *ctx.db).await?;
+    if kind != "physical" {
+        // Other programs write a zero next to services and files too. It means nothing there.
+        return Ok(false);
+    }
+    let ids =
+        sqlx::query_scalar!("select id from variant where product_id = $1 order by position, id", product).fetch_all(&mut *ctx.db).await?;
+    let mut changed = false;
+    for (at, cell) in std::mem::take(&mut place.stock) {
+        place.line = place.of_variants.get(at).copied().unwrap_or_default();
+        let Some(id) = ids.get(at) else { continue };
+        // A dash in the cell: do not count them any more.
+        let change = StockChange { on_hand: Some(cell).filter(|c| !c.is_empty()), reason: Reason::Import, ..Default::default() };
+        changed |= inventory::set(ctx, *id, &change)
+            .await
+            .map_err(|e| match e {
+                AppError::Invalid { code, detail, .. } => invalid(code, "stock", detail),
+                e => e,
+            })?
+            .1;
+    }
+    Ok(changed)
 }
 
 /// A person knows the attribute by its column, not by its id.
@@ -421,6 +457,7 @@ async fn variants(
                 Column::Length => v.length_mm = some,
                 Column::Width => v.width_mm = some,
                 Column::Height => v.height_mm = some,
+                Column::Stock => place.stock.push((at, cell.clone())),
                 Column::Code(k) => _ = v.codes.insert(k.clone(), cell.clone()),
                 Column::Price(x) => match some {
                     Some(amount) => {

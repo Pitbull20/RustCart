@@ -1,5 +1,6 @@
 import {
   Award,
+  BadgePercent,
   Blocks,
   Files,
   FileText,
@@ -20,6 +21,7 @@ import {
   ShieldCheck,
   Store,
   Users,
+  Warehouse,
 } from "lucide-react";
 import { type ComponentType, lazy } from "react";
 import type { Messages } from "../i18n";
@@ -130,6 +132,27 @@ export const sections: Section[] = [
       "/attributes/:id": page(() => import("../pages/attributes/AttributePage")),
     },
     actions: [{ id: "newAttribute", to: "/attributes/new", needs: "catalog.write" }],
+  },
+  {
+    id: "stock",
+    group: "sales",
+    path: "/stock",
+    icon: Warehouse,
+    needs: "stock.read",
+    pages: { "/stock": page(() => import("../pages/stock/StockPage")) },
+  },
+  {
+    id: "promotions",
+    group: "sales",
+    path: "/promotions",
+    icon: BadgePercent,
+    needs: "promotion.read",
+    pages: {
+      "/promotions": page(() => import("../pages/promotions/PromotionList")),
+      "/promotions/new": page(() => import("../pages/promotions/NewPromotion")),
+      "/promotions/:id": page(() => import("../pages/promotions/PromotionPage")),
+    },
+    actions: [{ id: "newPromotion", to: "/promotions/new", needs: "promotion.write" }],
   },
   {
     id: "themes",

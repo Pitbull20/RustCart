@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select kind from product where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product",
+            "name": "kind"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a6617a7ebc1b747da6f62b7821dc515abf18afcefff77d593f6b791747343d4d"
+}

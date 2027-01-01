@@ -1,0 +1,20 @@
+{% extends "layouts/page.html" %}
+{% block title %}{{ t("cart") }} — {{ head.title }}{% endblock %}
+{% block main %}
+{% set trail = [] %}{% include "partials/crumbs.html" %}
+<header class="heading"><h1>{{ t("cart") }}</h1></header>
+{# Outside of what the script replaces: an element that disappears is not read aloud. #}
+<p class="said" role="status">{% if page.note %}{{ t("cart-" ~ page.note|replace("_", "-")) }}{% endif %}</p>
+<p class="unseen" role="status" data-hear="total"></p>
+<div class="till" data-swap="cart">
+  {% if page.lines %}
+  <ul class="goods">
+    {% for line in page.lines %}{% include "partials/cart-line.html" %}{% endfor %}
+  </ul>
+  {% block slip %}{% include "partials/slip.html" %}{% endblock %}
+  {% else %}
+  <p class="empty">{{ t("cart-empty") }}</p>
+  <p><a class="button" href="{{ store.url }}">{{ t("to-goods") }}</a></p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,41 @@
+{# What it all costs, as a receipt. #}
+<section class="slip" aria-labelledby="slip">
+  <h2 id="slip">{{ t("to-pay") }}</h2>
+  <dl>
+    <div><dt>{{ t("goods-cost") }}</dt><dd>{{ page.full|money }}</dd></div>
+    {% for d in page.discounts %}
+    <div class="off"><dt{% if d.label.lang %} lang="{{ d.label.lang }}"{% endif %}>{{ d.label.text }}</dt><dd>−{{ d.amount|money }}</dd></div>
+    {% endfor %}
+    {% if page.tax_included is false %}
+    {% for x in page.taxes %}<div><dt>{{ x.name }}</dt><dd>{{ x.amount|money }}</dd></div>
+    {% endfor %}
+    {% endif %}
+    <div class="all" data-total><dt>{{ t("total") }}</dt><dd>{{ page.total|money }}</dd></div>
+    {% if page.tax_included %}
+    {% for x in page.taxes %}<div class="inside"><dt>{{ t("tax-inside", name=x.name) }}</dt><dd>{{ x.amount|money }}</dd></div>
+    {% endfor %}
+    {% endif %}
+  </dl>
+  <p class="later">{{ t("delivery-later") }}</p>
+  {% for h in page.hints %}
+  <p class="hint"{% if h.label.lang %} lang="{{ h.label.lang }}"{% endif %}>{{ t("buy-more", left=h.left|money, name=h.label.text) }}</p>
+  {% endfor %}
+  {% if page.codes %}
+  <ul class="codes">
+    {% for c in page.codes %}
+    <li>
+      <form method="post" action="{{ cart.url }}" data-cart>
+        <input type="hidden" name="do" value="drop-code"><input type="hidden" name="code" value="{{ c.code }}">
+        <span><strong>{{ c.code }}</strong>{% if c.why %} <span class="why">{% if c.why.money is defined and c.why.money %}{{ t("code-min-total", left=c.why.money|money) }}{% elif c.why.qty is defined and c.why.qty %}{{ t("code-min-qty", left=c.why.qty|number) }}{% else %}{{ t("code-" ~ c.why.why|replace("_", "-")) }}{% endif %}</span>{% endif %}</span>
+        <button>{{ t("take-away") }} <span class="unseen">{{ c.code }}</span></button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <form class="code" method="post" action="{{ cart.url }}" data-cart>
+    <input type="hidden" name="do" value="code">
+    <label for="code">{{ t("promo-code") }}</label>
+    <span><input id="code" name="code" maxlength="50" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button>{{ t("use-code") }}</button></span>
+  </form>
+</section>

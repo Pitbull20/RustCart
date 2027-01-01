@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from promotion_code where promotion_id = $1 and main",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "15646b383b2f2e8f377ed5ffecaacb9cdac0db704d37fc42daa98542fec475a1"
+}

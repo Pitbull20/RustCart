@@ -1,0 +1,39 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select array(select id from product where id = any($1)) as \"products!\", array(select id from category where id = any($2)) as \"categories!\",\n                array(select id from brand where id = any($3)) as \"brands!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "products!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "categories!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "brands!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "35c75f7a569ddb2c17b1be619ee32ca624ebc69499386977816819a23d128056"
+}

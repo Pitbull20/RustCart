@@ -52,10 +52,10 @@ export default function StorePage({ params }: PageProps) {
 function StoreForm({ store }: { store: api.StoreView }) {
   const { t, f } = useI18n();
   const editable = useCanSomewhere("store.write");
-  const { name, status, timezone, country = null, show_prices_with_tax, domains, locales, currencies } = store;
+  const { name, status, timezone, country = null, show_prices_with_tax, tax_rounding, domains, locales, currencies } = store;
   const known = useKnown();
   const form = useForm({
-    initial: { name, status, timezone, country, show_prices_with_tax, domains, locales, currencies },
+    initial: { name, status, timezone, country, show_prices_with_tax, tax_rounding, domains, locales, currencies },
     required: ["name"],
     async submit(v, base) {
       const closing = base.status === "live" && v.status !== "live";
@@ -89,6 +89,13 @@ function StoreForm({ store }: { store: api.StoreView }) {
             <TimezoneField {...form.field("timezone")} />
             <CountryField {...form.field("country")} />
             <CheckField label={t.shop.stores.withTax} hint={t.shop.stores.withTaxHint} {...form.field("show_prices_with_tax")} />
+            <SelectField label={t.shop.stores.taxRounding} hint={t.shop.stores.taxRoundingHint} {...form.field("tax_rounding")}>
+              {(["line", "document"] as const).map((by) => (
+                <option key={by} value={by}>
+                  {t.shop.stores.taxRoundings[by]}
+                </option>
+              ))}
+            </SelectField>
             <Domains {...form.field("domains")} />
             <ManyOf
               label={t.shop.stores.languages}

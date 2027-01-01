@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update cart set version = version + 1, updated_at = $2, currency = coalesce($3::text, currency::text), locale = coalesce($4::text, locale::text) where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "13cf12b301c503910534ddddc9a21aa4b668cde9655034e2da6c0c93e09caf66"
+}

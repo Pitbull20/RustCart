@@ -1,0 +1,13 @@
+{# Puts the chosen variant into the cart. #}
+{% set c = page.chosen %}
+{% if c %}
+<p class="left {{ c.stock.state }}">{% if c.stock.state == "few" %}{{ t("stock-few", left=c.stock.left|number) }}{% elif c.stock.state == "order" %}{{ t("stock-order") }}{% elif c.stock.state == "out" %}{{ t("sold-out") }}{% else %}{{ t("stock-in") }}{% endif %}</p>
+{% if c.buy %}
+<form class="buy" method="post" action="{{ cart.url }}" data-cart>
+  <input type="hidden" name="do" value="add"><input type="hidden" name="variant" value="{{ c.id }}">
+  <label><span class="unseen">{{ t("quantity") }}</span><input type="number" name="qty" value="{{ c.buy.min }}" min="{{ c.buy.min }}" step="{{ c.buy.step }}"{% if c.buy.max %} max="{{ c.buy.max }}"{% endif %} inputmode="decimal" required></label>
+  <button class="button">{{ t("to-cart") }}</button>
+</form>
+<p class="said" role="status" data-added="{{ t("added") }}" data-go="{{ t("go-to-cart") }}"></p>
+{% endif %}
+{% endif %}

@@ -1,0 +1,129 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with f as materialized (\n                select v.id, v.product_id, v.sku, v.position, p.title, v.track_stock, s.on_hand, s.reserved, s.backorder\n                from variant v join product p on p.id = v.product_id\n                left join lateral (select sum(l.on_hand) as on_hand, sum(l.reserved) as reserved, sum(l.backorder_limit) as backorder\n                                   from stock_level l where l.variant_id = v.id) s on true\n                where p.status <> 'archived' and p.kind = 'physical' and ($2::uuid is null or p.id = $2)\n                  and not exists (select from unnest($1::text[]) w where p.search_text not ilike w)\n                  and case $3 when 'out' then v.track_stock and coalesce(s.on_hand - s.reserved, 0) <= 0\n                              when 'few' then v.track_stock and coalesce(s.on_hand - s.reserved, 0) between 0.001 and 5\n                              when 'short' then v.track_stock and s.reserved > s.on_hand\n                              when 'uncounted' then not v.track_stock else true end)\n             select f.id as \"id!\", f.product_id as \"product!\", f.sku as \"sku!\", f.title as \"title!\", f.track_stock as \"counted!\",\n                    trim_scale(coalesce(f.on_hand, 0))::text as \"on_hand!\", trim_scale(coalesce(f.reserved, 0))::text as \"reserved!\",\n                    trim_scale(coalesce(f.on_hand - f.reserved, 0))::text as \"available!\", trim_scale(coalesce(f.backorder, 0))::text as \"backorder!\",\n                    (select coalesce(jsonb_agg(x.label order by o.position, o.option_type_id), '[]') from variant_option_value y\n                     join option_value x on x.id = y.option_value_id join product_option o on o.product_id = f.product_id and o.option_type_id = y.option_type_id\n                     where y.variant_id = f.id) as \"options!\",\n                    (select m.media_id from product_media m left join variant_media w on w.variant_id = f.id and w.media_id = m.media_id\n                     where m.product_id = f.product_id order by w.media_id is null, m.position, m.media_id limit 1) as media_id,\n                    (select count(*) from f) as \"total!\"\n             from f order by f.title collate \"und-x-icu\", f.product_id, f.position, f.id limit $4 offset $5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "variant",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "product!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "variant",
+            "name": "product_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "sku!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "variant",
+            "name": "sku"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "title!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "counted!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "variant",
+            "name": "track_stock"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "on_hand!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "reserved!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "available!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "backorder!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "options!",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "media_id",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Uuid",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "6ae5450a276335a97ab644e0d328cf68f0263b3e8787ad4b6df485620005695b"
+}

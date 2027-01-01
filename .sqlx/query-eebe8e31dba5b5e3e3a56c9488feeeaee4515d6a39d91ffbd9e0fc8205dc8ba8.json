@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select w.id, w.sku, p.amount as \"amount?\", p.compare_at as old,\n                (select jsonb_object_agg(option_type_id, option_value_id) from variant_option_value o where o.variant_id = w.id) as values,\n                (select jsonb_object_agg(kind, value) from variant_code c where c.variant_id = w.id) as codes\n         from variant w left join price p on p.variant_id = w.id and p.price_list_id = $2 and p.min_qty = 1\n         where w.product_id = $1 and w.status = 'active' order by w.position, w.id",
+  "query": "select w.id, w.sku, p.amount as \"amount?\", p.compare_at as old,\n                s.available as \"left?\", coalesce(s.backorder, 0) as \"backorder!\",\n                (select jsonb_object_agg(option_type_id, option_value_id) from variant_option_value o where o.variant_id = w.id) as values,\n                (select jsonb_object_agg(kind, value) from variant_code c where c.variant_id = w.id) as codes\n         from variant w left join price p on p.variant_id = w.id and p.price_list_id = $2 and p.min_qty = 1\n         left join lateral variant_stock(w.id) s on true\n         where w.product_id = $1 and w.status = 'active' order by w.position, w.id",
   "describe": {
     "columns": [
       {
@@ -49,12 +49,24 @@
       },
       {
         "ordinal": 4,
+        "name": "left?",
+        "type_info": "Numeric",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "backorder!",
+        "type_info": "Numeric",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
         "name": "values",
         "type_info": "Jsonb",
         "origin": "Expression"
       },
       {
-        "ordinal": 5,
+        "ordinal": 7,
         "name": "codes",
         "type_info": "Jsonb",
         "origin": "Expression"
@@ -72,8 +84,10 @@
       false,
       true,
       null,
+      null,
+      null,
       null
     ]
   },
-  "hash": "fc08962dc35ec0f7174ffa0135f90a543ae29083f205144cbdd079c10f7a6309"
+  "hash": "eebe8e31dba5b5e3e3a56c9488feeeaee4515d6a39d91ffbd9e0fc8205dc8ba8"
 }

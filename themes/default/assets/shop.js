@@ -76,7 +76,11 @@ const leave = (url) => (error) => error.name === 'AbortError' || location.assign
 /** Another variant of a product. */
 async function choose(link) {
   const spoken = link.textContent.trim();
+  const many = () => document.querySelector('.buy input[name="qty"]');
+  const typed = many()?.value !== many()?.defaultValue && many()?.value;
   await swap(link.href);
+  if (typed && many()) many().value = typed;
+  recount().catch(() => {});
   history.replaceState(null, '', link.href);
   [...document.querySelectorAll('[data-choice]')].find((a) => a.textContent.trim() === spoken)?.focus({ preventScroll: true });
 }
@@ -271,3 +275,114 @@ if (chosen.bar) {
   });
   addEventListener('storage', () => chosen.show());
 }
+
+/** Forms of the cart. The answer is the page with the cart, and only what has changed is taken from it. */
+document.documentElement.classList.add('quick');
+const parsed = (html) => new DOMParser().parseFromString(html, 'text/html');
+const sign = (root = document) => root.querySelector('[data-swap="sign"]');
+const till = (root = document) => root.querySelector('[data-swap="cart"]');
+/** The last of what is being sent, how much of it there is, and where to go if an answer has been lost. */
+let [counting, waiting, lost] = [Promise.resolve(), 0, ''];
+/** The field in which somebody is typing: not sent yet, even if it says the same as before. */
+let typing;
+document.addEventListener('input', (e) => {
+  typing = e.target;
+});
+const busy = () => typing && typing === document.activeElement && typing.isConnected;
+/** An answer that came at that time. */
+let late;
+document.addEventListener('focusout', () => setTimeout(() => late && !waiting && !busy() && show(late)));
+/** A button that is taken away while it is pressed down is never clicked. */
+let pressed = Promise.resolve();
+addEventListener('pointerdown', () => {
+  pressed = new Promise((up) => {
+    for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => setTimeout(up), { once: true });
+    setTimeout(up, 1000);
+  });
+});
+async function send(form) {
+  const sent = new FormData(form);
+  const answer = await fetch(form.action, { method: 'POST', body: new URLSearchParams(sent), headers: { accept: 'text/html' } });
+  const page = parsed(await answer.text());
+  const cart = till(page);
+  if (!answer.ok || !cart) {
+    lost = answer.redirected ? answer.url : form.action;
+    return;
+  }
+  if (sign(page)) sign()?.replaceWith(sign(page));
+  const words = one('.said', page)?.textContent.trim() ?? '';
+  const here = till();
+  if (!here) return tell(one('.said'), words, answer.url.split('?')[0]);
+  const said = one('.said');
+  if (said) said.textContent = words;
+  // A code with a mistake stays in its field, to be corrected. One that works does not.
+  const code = one('#code', here);
+  if (code && sent.get('do') === 'code' && !words && !(busy() && typing === code)) code.value = '';
+  // Something newer is on its way already, and the next answer will know about it.
+  if (waiting > 1) return;
+  // What is being typed stays where it is. If it is sent afterwards, the answer to that will be newer than this one.
+  if (busy() && here.contains(typing)) late = cart;
+  else await show(cart);
+}
+async function show(cart) {
+  late = undefined;
+  await pressed;
+  const here = till();
+  const was = here.contains(document.activeElement) ? document.activeElement : null;
+  const at = was?.closest('form')?.elements;
+  const row = was?.closest('.goods > li');
+  const next = row?.nextElementSibling ?? row?.previousElementSibling;
+  const beside = next?.querySelector('input[name="line"]')?.value;
+  const [old, code] = [one('#code', here), one('#code', cart)];
+  if (old && code) code.value = old.value;
+  here.replaceWith(cart);
+  // Whoever does not see the receipt has to hear what it comes to.
+  const [heard, sum] = [one('[data-hear="total"]'), one('[data-total]', cart)];
+  if (heard) heard.textContent = sum ? [...sum.children].map((e) => e.textContent).join(' ') : '';
+  // Who has worked with the keyboard goes on from the same place, or from the nearest one.
+  const of = (line) => line && all('input[name="line"]', cart).find((i) => i.value === line)?.form.closest('li');
+  const field = of(at?.line?.value)?.querySelector('input[type="number"]') ?? of(beside)?.querySelector('input[type="number"], button');
+  if (at?.code) code?.focus({ preventScroll: true });
+  else if (at?.line) (field ?? one('h1'))?.focus({ preventScroll: true });
+}
+/** A page from the memory of the browser, or one that was asked for before the cart has changed, has an old number. */
+async function recount() {
+  const now = document.cookie.match(/(?:^|; )cart_items=(\d+)/)?.[1] ?? '0';
+  if (!sign()?.dataset.items || sign().dataset.items === now) return;
+  const fresh = sign(parsed(await (await fetch(sign().href)).text()));
+  if (fresh) sign().replaceWith(fresh);
+}
+addEventListener('pageshow', (e) => {
+  if (e.persisted && till()) location.reload();
+  else recount().catch(() => {});
+});
+function tell(said, note, url) {
+  if (!said) return;
+  const link = document.createElement('a');
+  link.href = url;
+  link.textContent = said.dataset.go;
+  said.replaceChildren(note || said.dataset.added, ' ', link);
+}
+document.addEventListener('submit', (e) => {
+  const form = e.target;
+  if (!form.matches('[data-cart]')) return;
+  e.preventDefault();
+  form.setAttribute('aria-busy', 'true');
+  waiting += 1;
+  if (form.contains(typing)) typing = undefined;
+  // One after another: two quick clicks are two pieces. If an answer is lost, nobody knows whether it has been done, and
+  // sending it again could do it twice. The cart itself knows, when there is nothing else on its way.
+  counting = counting
+    .then(() => send(form))
+    .catch(() => {
+      lost = form.action;
+    })
+    .finally(() => {
+      waiting -= 1;
+      form.removeAttribute('aria-busy');
+      if (lost && !waiting) location.assign(lost);
+    });
+});
+document.addEventListener('change', (e) => {
+  if (e.target.matches?.('.qty input[type="number"]')) e.target.form.requestSubmit();
+});

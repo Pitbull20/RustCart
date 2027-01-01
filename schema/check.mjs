@@ -18,7 +18,7 @@ const { btree_gin } = await load('@electric-sql/pglite/contrib/btree_gin');
 const db = new PGlite({ extensions: { pg_trgm, btree_gist, btree_gin } });
 console.log((await db.query('select version()')).rows[0].version.split(' on ')[0]);
 // Платформа й основа каталогу вже стали міграціями, решта — проєкт майбутніх етапів.
-const migrated = ['0001_platform', '0003_catalog', '0004_storefront', '0006_search', '0007_content', '0008_themes', '0009_brands_and_relations', '0010_module_blocks'].map((f) => join(here, `../crates/rc-db/migrations/${f}.sql`));
+const migrated = ['0001_platform', '0003_catalog', '0004_storefront', '0006_search', '0007_content', '0008_themes', '0009_brands_and_relations', '0010_module_blocks', '0011_cart'].map((f) => join(here, `../crates/rc-db/migrations/${f}.sql`));
 for (const f of [...migrated, ...readdirSync(here).filter((f) => f.endsWith('.sql')).sort().map((f) => join(here, f))]) {
   await db.exec(readFileSync(f, 'utf8'));
   console.log('ok   схема', f.split(/[\\/]/).pop());
@@ -171,7 +171,7 @@ await rejects('переписати проводку', /append-only/, async (tx)
 
 // ---------- Купони, адреси, каталог ----------
 const promo = async (tx, total, perCustomer) => {
-  const p = uuid(); await tx.query(`insert into promotion(id,name,label,effects,limit_total,limit_per_customer) values ($1,'x','{}','[]',$2,$3)`, [p, total, perCustomer]); return p;
+  const p = uuid(); await tx.query(`insert into promotion(id,name,label,effect,limit_total,limit_per_customer) values ($1,'x','{}','{}',$2,$3)`, [p, total, perCustomer]); return p;
 };
 const redeem = async (tx, p, who) => {
   const { o } = await order(tx); await tx.query(`insert into promotion_redemption(order_id,promotion_id,customer_key) values ($1,$2,$3)`, [o, p, who]); return o;

@@ -1,0 +1,136 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select p.id, p.name, p.status, p.requires_code, p.effect, p.starts_at as \"starts_at: Time\", p.ends_at as \"ends_at: Time\", p.used_total as used, p.limit_total,\n                    (select code from promotion_code c where c.promotion_id = p.id order by c.main desc, c.id limit 1) as code,\n                    (select count(*) from promotion_code c where c.promotion_id = p.id) as \"codes!\"\n             from promotion p order by p.status = 'archived', p.id desc limit 1000",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "requires_code",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "requires_code"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "effect",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "effect"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "starts_at: Time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "starts_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "ends_at: Time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "ends_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "used",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "used_total"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "limit_total",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "promotion",
+            "name": "limit_total"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "code",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "codes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "c8f92f0e7d6066bc0862487489e6f27ab6db21cb379724a4b58faf7390b95f8b"
+}

@@ -242,6 +242,9 @@ impl Command for StartImport {
         if prices && !ctx.who.actor.may(Permission::PriceWrite, Scope::All) {
             return Err(AppError::Denied(Permission::PriceWrite));
         }
+        if columns.iter().any(|c| c.column == Some(Column::Stock)) && !ctx.who.actor.may(Permission::StockWrite, Scope::All) {
+            return Err(AppError::Denied(Permission::StockWrite));
+        }
         // An import that an error has stopped may be started again: it goes on from the same place.
         let stuck = sqlx::query!(
             "update job set status = 'done' where kind = 'catalog.import' and status = 'dead' and payload->>'run' = $1::uuid::text",

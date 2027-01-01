@@ -18,6 +18,7 @@
     {% block choices %}
     {% for c in page.choices %}{% include "partials/choice.html" %}{% endfor %}
     {% endblock %}
+    {% block buy %}{% include "partials/buy.html" %}{% endblock %}
     {% if page.chosen %}<p class="sku">{{ t("sku") }} <span>{{ page.chosen.sku }}</span></p>{% endif %}
     {% if not page.hidden %}{% set id = page.id %}<p>{% include "partials/against.html" %}</p>{% endif %}
   </div>
