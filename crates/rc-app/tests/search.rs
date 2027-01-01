@@ -41,7 +41,7 @@ async fn fill(s: &Shop) -> HashMap<Uuid, String> {
         if let Some(name) = p["brand"].as_str() {
             if !brands.contains_key(name) {
                 let changes = BrandChanges { name: Some(name.into()), ..Default::default() };
-                brands.insert(name.to_string(), s.t.app.execute(&s.owner, &SaveBrand { id: None, changes }).await.unwrap());
+                brands.insert(name.to_string(), s.t.app.execute(&s.owner, &SaveBrand { id: None, version: None, changes }).await.unwrap());
             }
             brand = brands.get(name);
         }
@@ -115,7 +115,7 @@ async fn a_new_name_is_found_and_the_old_one_is_not() {
     let (above, category) = (s.category("Інструменти", None).await, s.category("Дрилі", None).await);
     let brand = async |id, name: &str| {
         let changes = BrandChanges { name: Some(name.into()), ..Default::default() };
-        s.t.app.execute(&s.owner, &SaveBrand { id, changes }).await.unwrap()
+        s.t.app.execute(&s.owner, &SaveBrand { id, version: None, changes }).await.unwrap()
     };
     let attribute = async |id: Option<Uuid>, name: &str| {
         let mut choice = json!({ "code": "oak", "label": { "uk": name } });
@@ -233,7 +233,10 @@ async fn a_product_without_a_translation_is_found_in_its_own_language() {
     let c = s.category("Чайники", None).await;
     let brand =
         s.t.app
-            .execute(&s.owner, &SaveBrand { id: None, changes: BrandChanges { name: Some("Tepluk".into()), ..Default::default() } })
+            .execute(
+                &s.owner,
+                &SaveBrand { id: None, version: None, changes: BrandChanges { name: Some("Tepluk".into()), ..Default::default() } },
+            )
             .await
             .unwrap();
     for (name, sku) in [("Чайник", "TWK-7403"), ("Чашка", "CUP-1")] {

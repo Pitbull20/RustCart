@@ -1,23 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
-import { Award, Plus, Trash2 } from "lucide-react";
+import { Award, Plus } from "lucide-react";
 import { useState } from "react";
 import * as api from "../../api/client.gen";
 import { brandsQuery } from "../../api/queries";
 import { useCan } from "../../app/access";
 import { useI18n } from "../../i18n";
-import { useAction } from "../../lib/action";
 import { useForm } from "../../lib/form";
-import { Link } from "../../lib/router";
-import { changed } from "../../lib/same";
+import { Link, navigate } from "../../lib/router";
 import { Button } from "../../ui/Button";
-import { Problem } from "../../ui/Callout";
-import { ask, Dialog } from "../../ui/Dialog";
+import { Dialog } from "../../ui/Dialog";
 import { TextField } from "../../ui/Field";
 import { Card, Empty, Form, Loaded, PageHeader } from "../../ui/Page";
 import { Picture } from "../../ui/Picture";
-import { type Column, RowButton, Table } from "../../ui/Table";
+import { type Column, Table } from "../../ui/Table";
 import { toast } from "../../ui/Toasts";
-import { HistoryLink } from "../audit/HistoryLink";
 import { PictureField } from "../files/PictureField";
 import css from "./BrandList.module.css";
 
@@ -28,7 +24,7 @@ export default function BrandList() {
   const b = t.catalog.brands;
   const editable = useCan()("catalog.write");
   const brands = useQuery(brandsQuery);
-  const [open, setOpen] = useState<api.BrandView | "new" | null>(null);
+  const [creating, setCreating] = useState(false);
   const [text, setText] = useState("");
   const [shown, setShown] = useState(SHOWN);
   const columns: Column<api.BrandView>[] = [
@@ -37,7 +33,9 @@ export default function BrandList() {
       cell: (x) => (
         <span className={css.brand}>
           <Picture id={x.media_id} />
-          {editable ? <RowButton onClick={() => setOpen(x)}>{x.name}</RowButton> : <span className="strong">{x.name}</span>}
+          <Link className="strong" to={`/brands/${x.id}`}>
+            {x.name}
+          </Link>
         </span>
       ),
     },
@@ -47,7 +45,7 @@ export default function BrandList() {
     },
   ];
   const create = editable && (
-    <Button look="main" icon={Plus} onClick={() => setOpen("new")}>
+    <Button look="main" icon={Plus} onClick={() => setCreating(true)}>
       {b.create}
     </Button>
   );
@@ -98,58 +96,29 @@ export default function BrandList() {
           }}
         </Loaded>
       </Card>
-      {open && <BrandDialog brand={open === "new" ? null : open} onClose={() => setOpen(null)} />}
+      {creating && <NewBrand onClose={() => setCreating(false)} />}
     </>
   );
 }
 
-function BrandDialog({ brand, onClose }: { brand: api.BrandView | null; onClose: () => void }) {
+/** Only what is needed to begin with. Everything else is on the page of the brand. */
+function NewBrand({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const b = t.catalog.brands;
   const form = useForm({
-    initial: { name: brand?.name ?? "", media_id: brand?.media_id ?? null },
+    initial: { name: "", media_id: null as string | null },
     required: ["name"],
-    submit: async (v, base) => {
-      if (brand) await api.updateBrand({ id: brand.id, body: changed(v, base) });
-      else await api.createBrand({ body: v });
-    },
-    done() {
-      toast({ kind: "ok", text: brand ? b.saved : b.created });
-      onClose();
+    submit: (v) => api.createBrand({ body: v }),
+    async done({ id }) {
+      toast({ kind: "ok", text: b.created });
+      await navigate(`/brands/${id}`);
     },
   });
-  const remove = useAction(
-    async () => {
-      if (!brand) return;
-      const question = { title: b.deleteTitle(brand.name), text: b.deleteText, action: t.common.delete, danger: true };
-      if (!(await ask(question))) return;
-      await api.deleteBrand({ id: brand.id });
-      toast({ kind: "ok", text: b.deleted });
-      onClose();
-    },
-    undefined,
-    { inline: true },
-  );
   return (
-    <Dialog title={brand ? b.edit(brand.name) : b.create} onClose={onClose}>
-      <Form
-        form={form}
-        action={brand ? t.common.save : b.create}
-        always={!brand}
-        extra={
-          brand && (
-            <>
-              <Button look="danger" icon={Trash2} busy={remove.busy} onClick={() => remove.start()}>
-                {t.common.delete}
-              </Button>
-              <HistoryLink kind="brand" id={brand.id} />
-            </>
-          )
-        }
-      >
+    <Dialog title={b.create} onClose={onClose}>
+      <Form form={form} action={b.create} always>
         <TextField label={b.name} autoComplete="off" {...form.field("name")} />
         <PictureField label={b.logo} {...form.field("media_id")} />
-        <Problem error={remove.problem} />
       </Form>
     </Dialog>
   );

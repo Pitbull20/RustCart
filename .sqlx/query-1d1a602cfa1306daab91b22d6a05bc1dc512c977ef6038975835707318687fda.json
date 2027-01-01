@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update theme_change set version = version + 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "1d1a602cfa1306daab91b22d6a05bc1dc512c977ef6038975835707318687fda"
+}

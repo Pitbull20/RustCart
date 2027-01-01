@@ -1,6 +1,7 @@
 //! Settings of a module, checked by its own schema.
 
 use super::{Modules, bad};
+use crate::blocks::drop_tag;
 use crate::package::{is_secret, settings_validator};
 use jsonschema::error::ValidationErrorKind;
 use rc_app::settings::{Layers, MODULE, Place, PutSettings, PutSettingsWithSecrets, layers};
@@ -59,10 +60,13 @@ impl Modules {
         let c = PutSettings { namespace, place, values, expected_version: version };
         // Secrets ask for the password, ordinary settings do not. Everything is saved, or nothing is.
         if secrets.is_empty() {
-            app.execute(who, &c).await
+            app.execute(who, &c).await?;
         } else {
-            app.execute(who, &PutSettingsWithSecrets { settings: c, secrets }).await
+            app.execute(who, &PutSettingsWithSecrets { settings: c, secrets }).await?;
         }
+        // What blocks say depends on them, and the owner is going to look right away.
+        self.kept().drop_tag(id, "");
+        Ok(drop_tag(&app.db, id, "").await?)
     }
 }
 
@@ -71,7 +75,7 @@ fn invalid(code: &'static str, field: &str, detail: impl Into<String>) -> AppErr
 }
 
 /// `saved` are secrets that already have a value. They are not decrypted for this, only known to exist.
-fn check(schema: &Value, saved: &[String], values: Map<String, Value>) -> Result<()> {
+pub(crate) fn check(schema: &Value, saved: &[String], values: Map<String, Value>) -> Result<()> {
     let mut schema = schema.clone();
     if let Some(required) = schema.get_mut("required").and_then(Value::as_array_mut) {
         required.retain(|r| !r.as_str().is_some_and(|r| saved.iter().any(|s| s == r)));

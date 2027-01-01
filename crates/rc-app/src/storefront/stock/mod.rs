@@ -124,6 +124,27 @@ impl Goods {
         all.dedup_by_key(|x| x.0);
         all.into_iter().map(|(p, position)| (p, position.into())).collect()
     }
+    /// They have no order of their own.
+    pub fn of_brand(&self, id: Uuid) -> Vec<(u32, f64)> {
+        let Some(facet) = self.number(Facet::Brand(id)) else { return vec![] };
+        let of_it = |(place, item): (usize, &Option<Item>)| item.as_ref()?.facets.contains(&facet).then_some((place as u32, 0.0));
+        self.items.iter().enumerate().filter_map(of_it).collect()
+    }
+    /// Those that something is on sale of here, and how many things.
+    pub fn brands(&self, store: Uuid, now: Time) -> Vec<(Uuid, i64)> {
+        let mut counts: HashMap<Uuid, i64> = HashMap::new();
+        for i in self.items.iter().flatten().filter(|i| i.on_sale(store, now)) {
+            let of = i.facets.iter().filter_map(|f| if let Facet::Brand(b) = self.facets[*f as usize] { Some(b) } else { None });
+            of.for_each(|b| *counts.entry(b).or_default() += 1);
+        }
+        counts.into_iter().collect()
+    }
+    /// Others of the same categories.
+    pub fn neighbours(&self, id: Uuid, store: Uuid, now: Time, limit: usize) -> Vec<Uuid> {
+        let Some(item) = self.places.get(&id).and_then(|p| self.item(*p)) else { return vec![] };
+        let categories: Vec<Uuid> = item.categories.iter().map(|c| c.0).collect();
+        self.first_of(&categories, store, now, limit + 1).into_iter().filter(|x| *x != id).take(limit).collect()
+    }
     /// The latest ones that are on sale here. Ids grow with time.
     pub fn newest(&self, store: Uuid, now: Time, limit: usize, fits: impl Fn(&Item) -> bool) -> Vec<Uuid> {
         let mut best: BinaryHeap<Reverse<Uuid>> = BinaryHeap::with_capacity(limit + 1);

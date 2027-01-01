@@ -5,7 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
  * Needs a running server with an empty shop:
  *   BASE_URL    its address, for example http://dev:8080/
  *   OWNER_LINK  the link for creating the owner, which the server prints on the first start
- *   MODULES     a folder with flat-rate.rcm and nova-post.rcm
+ *   MODULES     a folder with flat-rate.rcm, nova-post.rcm and faq.rcm
  *   OUT         a folder for pictures and traces, `results` by default
  */
 export default defineConfig({
@@ -32,11 +32,12 @@ export default defineConfig({
     launchOptions: { downloadsPath: `${tmpdir()}/downloads` },
   },
   projects: [
-    // `--project=shop` runs all four, in this order: each needs what the previous one has left behind.
+    // `--project=shop` runs all five, in this order: each needs what the previous one has left behind.
     { name: "foundation", testMatch: "shop.spec.ts" },
     { name: "catalog", testMatch: "catalog.spec.ts", dependencies: ["foundation"] },
     { name: "storefront", testMatch: "storefront.spec.ts", dependencies: ["catalog"] },
-    { name: "shop", testMatch: "content.spec.ts", dependencies: ["storefront"] },
+    { name: "content", testMatch: "content.spec.ts", dependencies: ["storefront"] },
+    { name: "shop", testMatch: "look.spec.ts", dependencies: ["content"] },
     // Pictures of every screen for looking at them with one's own eyes. Run after `shop`, on the same server.
     { name: "screens", testMatch: "screens.spec.ts" },
   ],

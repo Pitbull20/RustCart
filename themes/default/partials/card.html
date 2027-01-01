@@ -1,3 +1,4 @@
+{# `href` leads somewhere else than to the product itself. #}
 <li class="item">
   <div class="wall">
     {% if card.picture %}
@@ -8,6 +9,7 @@
   </div>
   <div class="edge">
     {% set price = card.price %}{% include "partials/price.html" %}
-    <h3><a href="{{ card.url }}"{% if card.lang %} lang="{{ card.lang }}"{% endif %}>{{ card.name }}</a></h3>
+    <h3><a href="{{ href if href is defined else card.url }}"{% if card.lang %} lang="{{ card.lang }}"{% endif %}>{{ card.name }}</a></h3>
+    {% if href is not defined %}{% set id = card.id %}{% set of = card.name %}{% include "partials/against.html" %}{% endif %}
   </div>
 </li>

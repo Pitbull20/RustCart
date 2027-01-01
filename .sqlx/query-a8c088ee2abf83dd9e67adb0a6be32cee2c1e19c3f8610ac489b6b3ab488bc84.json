@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select a.id, a.label, a.unit, trim_scale(p.value_number)::text as number, p.value_bool as flag, p.value_date::text as date, c.label as \"choice?\", x.texts as \"texts?\"\n         from product_attribute p join attribute a on a.id = p.attribute_id left join attribute_choice c on c.id = p.choice_id\n         left join lateral (select jsonb_object_agg(q.locale, q.value_text) as texts, min(q.locale::text) as first from product_attribute q\n                            where q.product_id = p.product_id and q.attribute_id = p.attribute_id and q.value_text is not null) x on p.value_text is not null\n         where p.product_id = $1 and (p.value_text is null or p.locale = x.first) order by a.position, a.id, c.position, c.id",
+  "query": "select p.product_id, a.id, a.label, a.unit, trim_scale(p.value_number)::text as number, p.value_bool as flag, p.value_date::text as date, c.label as \"choice?\", x.texts as \"texts?\"\n         from product_attribute p join attribute a on a.id = p.attribute_id left join attribute_choice c on c.id = p.choice_id\n         left join lateral (select jsonb_object_agg(q.locale, q.value_text) as texts, min(q.locale::text) as first from product_attribute q\n                            where q.product_id = p.product_id and q.attribute_id = p.attribute_id and q.value_text is not null) x on p.value_text is not null\n         where p.product_id = any($1) and (a.comparable or not $2) and (p.value_text is null or p.locale = x.first)\n         order by a.position, a.id, p.product_id, c.position, c.id",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "product_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "product_attribute",
+            "name": "product_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "id",
         "type_info": "Uuid",
         "origin": {
@@ -15,7 +26,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "label",
         "type_info": "Jsonb",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "unit",
         "type_info": "Text",
         "origin": {
@@ -37,13 +48,13 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "number",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "flag",
         "type_info": "Bool",
         "origin": {
@@ -54,13 +65,13 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "date",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "choice?",
         "type_info": "Jsonb",
         "origin": {
@@ -71,7 +82,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "texts?",
         "type_info": "Jsonb",
         "origin": "Expression"
@@ -79,10 +90,12 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "UuidArray",
+        "Bool"
       ]
     },
     "nullable": [
+      false,
       false,
       false,
       false,
@@ -93,5 +106,5 @@
       null
     ]
   },
-  "hash": "fd98d5572ed17e551880b6c9f30dcad09017b5d819d2e6c20e7668c051d5720e"
+  "hash": "a8c088ee2abf83dd9e67adb0a6be32cee2c1e19c3f8610ac489b6b3ab488bc84"
 }

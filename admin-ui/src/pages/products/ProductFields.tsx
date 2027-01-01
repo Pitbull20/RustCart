@@ -12,6 +12,7 @@ import { useCatalog } from "../catalog/Catalog";
 import { SeoFields } from "../catalog/SeoFields";
 import { StoresField } from "../catalog/StoresField";
 import { isEmpty, isWrong } from "../catalog/texts";
+import { RelatedCard, TagsField } from "./Around";
 import { AttributeFields } from "./AttributeFields";
 import type { ProductDraft, ProductTexts } from "./draft";
 import { KindAndQuantity } from "./KindAndQuantity";
@@ -30,6 +31,8 @@ interface Props {
   editable: boolean;
   /** Which of the saved files are videos. */
   videos?: string[];
+  /** Unless it is being created. */
+  id?: string;
 }
 const NONE: string[] = [];
 
@@ -97,9 +100,11 @@ export function ProductFields(props: Props) {
           <div className="stack">
             {tabs}
             <RichText key={lang} label={p.description} disabled={!editable} {...wire("description_html")} />
+            <TagsField key={`tags-${lang}`} form={form} lang={lang} />
           </div>
         </Card>
         <AttributeFields {...props} />
+        <RelatedCard form={form} id={props.id} />
         <FoldCard
           title={t.catalog.seo}
           summary={described.length ? p.seoFilled(f.list(described.map(f.language))) : p.seoUsual}

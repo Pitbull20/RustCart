@@ -88,7 +88,8 @@ impl Refs {
         if let Some(id) = self.brands.get(&name.to_lowercase()) {
             return Ok(*id);
         }
-        let id = SaveBrand { id: None, changes: BrandChanges { name: Some(name.into()), media_id: None } }.run(ctx).await?;
+        let id =
+            SaveBrand { changes: BrandChanges { name: Some(name.into()), ..Default::default() }, ..Default::default() }.run(ctx).await?;
         self.brands.insert(name.to_lowercase(), id);
         Ok(id)
     }

@@ -1,0 +1,44 @@
+name = "Night"
+version = "1.0.0"
+description = "An example of a child theme: a few files on top of the standard one."
+parent = "default"
+# Goes after the styles of the parent.
+styles = ["night.css"]
+
+# The same settings with other values to begin with. Everything that is not named stays as the parent has it.
+[[settings]]
+name = "ink"
+default = "#f2efe9"
+# Not on the accent: letters there are dark, see night.css.
+on = ["paper", "wall"]
+
+[[settings]]
+name = "paper"
+default = "#14161c"
+
+[[settings]]
+name = "wall"
+default = "#232733"
+
+[[settings]]
+name = "accent"
+default = "#ff8a5c"
+
+[[settings]]
+name = "headings"
+default = "serif"
+
+[[settings]]
+name = "corner"
+default = 0.75
+
+[[settings]]
+name = "blend"
+default = false
+
+# And one of its own.
+[[settings]]
+name = "motto"
+kind = "text"
+default = ""
+label = { en = "A line above the header", uk = "Рядок над шапкою" }

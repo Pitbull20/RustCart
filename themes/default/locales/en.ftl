@@ -74,6 +74,8 @@ yes = yes
 no = no
 
 preview-store = The shop is not open yet. Only people who work here can see this page.
+trying-theme = You are trying a theme on. Customers see the shop as it was.
+stop-trying = Take it off
 draft-blocks = These blocks are a draft. Customers do not see them.
 hidden-draft = This is a draft. Only people who work in the shop can see it.
 hidden-archived = This product is archived. Customers do not see it.
@@ -87,3 +89,21 @@ see-similar = See similar: { $name }
 closed-draft = We are getting ready to open. Please come back a little later.
 closed-maintenance = We are tidying up and will be back soon.
 closed-forever = The shop is closed.
+
+brands = Brands
+by-letter = By letter
+empty-brand = There is nothing of this brand right now.
+no-brands = There are no brands yet.
+tags = Tags
+accessories = Goes well with it
+related = Similar products
+
+compare = Compare
+compare-add = Compare
+compare-remove = Do not compare
+compare-clear = Remove all
+compare-most = Up to four products fit side by side. Remove one of them.
+compare-more = Add to the comparison
+compare-empty = Nothing here yet. Press “Compare” next to products, and they will stand side by side.
+only-differences = Only differences
+not-known = not known

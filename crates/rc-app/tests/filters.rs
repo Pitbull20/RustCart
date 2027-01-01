@@ -45,7 +45,7 @@ impl Tools {
         let mut brands = vec![];
         for name in ["Bosch", "Black & Decker"] {
             let changes = BrandChanges { name: Some(name.into()), ..Default::default() };
-            brands.push(s.t.app.execute(&s.owner, &SaveBrand { id: None, changes }).await.unwrap());
+            brands.push(s.t.app.execute(&s.owner, &SaveBrand { id: None, version: None, changes }).await.unwrap());
         }
         let color = Self::option(&s, "color", &COLORS).await;
         let size = Self::option(&s, "size", &SIZES).await;

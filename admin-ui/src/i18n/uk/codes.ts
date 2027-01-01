@@ -2,6 +2,8 @@ import type { Messages } from "..";
 
 const codes: Messages["codes"] = {
   errors: {
+    bad_path: "Такого файлу в темі бути не може. Приклади: pages/home.html, assets/mine.css.",
+    broken_theme: "Тему не вдалося зібрати, у її файлах помилка.",
     broken_words: "Дужки не закрито, або у виборі форми нема звичайного варіанта із зірочкою.",
     bad_dates: "Кінець має бути пізніше за початок.",
     bad_link: "Така адреса не підійде. Приклади: https://example.com, /delivery, tel:+380441234567.",
@@ -64,6 +66,8 @@ const codes: Messages["codes"] = {
     too_long: "Цей текст задовгий.",
     too_many: "Їх забагато.",
     repeated: "Одне й те саме вказано двічі.",
+    itself: "Товар не може вести сам до себе.",
+    unknown_product: "Такого товару вже немає.",
     bad_number: "Введіть число, наприклад 149,90.",
     bad_date: "Введіть дату.",
     bad_color: "Колір записують так: #ff8800",
@@ -152,6 +156,7 @@ const codes: Messages["codes"] = {
   },
 
   permissions: {
+    "theme.write": "Змінювати файли тем. Їхні скрипти працюють там само, де адмінка",
     "content.read": "Бачити сторінки, меню, блоки й тексти магазину",
     "content.write": "Змінювати сторінки, меню, блоки й тексти магазину",
     "staff.read": "Бачити співробітників, ролі та ключі API",
@@ -176,6 +181,11 @@ const codes: Messages["codes"] = {
   },
 
   actions: {
+    "theme.choose": "Вибрано іншу тему",
+    "theme.edit": "Змінено файли теми в чернетці",
+    "theme.publish": "Опубліковано файли теми",
+    "theme.revert": "Повернуто іншу версію теми",
+    "theme.tune": "Змінено налаштування теми",
     "layout.draft": "Змінено чернетку блоків",
     "layout.publish": "Опубліковано блоки",
     "layout.revert": "Повернуто іншу версію блоків",
@@ -264,6 +274,7 @@ const codes: Messages["codes"] = {
   },
 
   targets: {
+    theme: "Тема",
     layout: "Блоки",
     menu: "Меню",
     page: "Сторінка",
@@ -300,11 +311,19 @@ const codes: Messages["codes"] = {
   },
 
   fields: {
+    theme: "Тема",
     body_html: "Текст",
     items: "Рядки меню",
     revision: "Версія",
     slots: "Блоки",
     addresses: "Адреси",
+    address: "Адреса",
+    relations: "Інші товари",
+    accessory: "Разом із цим",
+    related: "Схожі товари",
+    upsell: "Щось краще",
+    cross_sell: "Часто купують разом",
+    tags: "Теги",
     classes: "Класи товарів",
     country: "Країна",
     currency: "Валюта",

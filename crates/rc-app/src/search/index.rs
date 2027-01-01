@@ -33,7 +33,7 @@ struct Said {
     summary: String,
     /// SKUs, barcodes, the brand.
     codes: Vec<String>,
-    /// Names of categories with everything above them, of options and attributes.
+    /// Names of categories with everything above them, of options and attributes, tags.
     around: Vec<String>,
 }
 
@@ -70,6 +70,7 @@ pub(crate) async fn refresh(db: &mut PgConnection, main: &str, ids: &[Uuid]) -> 
                      select o.label from product_attribute a join attribute_choice o on o.id = a.choice_id where a.product_id = t.product_id
                      union all select distinct o.label from variant_option_value a join variant v on v.id = a.variant_id and v.status = 'active'
                        join option_value o on o.id = a.option_value_id where a.product_id = t.product_id) l
+                 union all select g.tag from product_tag g where g.product_id = t.product_id and g.locale = t.locale
                  union all select a.value_text from product_attribute a where a.product_id = t.product_id and a.locale = t.locale
                  union all select trim_scale(a.value_number)::text || ' ' || d.unit from product_attribute a join attribute d on d.id = a.attribute_id
                    where a.product_id = t.product_id and a.value_number is not null) s where x is not null)) as \"said!\"

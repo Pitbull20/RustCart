@@ -61,6 +61,7 @@ export function SchemaField({ schema, name, path, value, onChange, errorOf, requ
         <TextField {...common} hint={hint} inputMode="decimal" autoComplete="off" value={value as string} onChange={onChange} />
       );
     case "text":
+      if (schema["x-multiline"]) return <AreaField {...common} wide hint={hint} value={value as string} onChange={onChange} />;
       return <TextField {...common} hint={hint} autoComplete="off" value={value as string} onChange={onChange} />;
     case "json":
       return (

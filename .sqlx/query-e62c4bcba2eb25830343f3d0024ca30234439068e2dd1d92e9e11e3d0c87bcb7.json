@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select p.id, b.name from product p join brand b on b.id = p.brand_id where p.id = any($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "product",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brand",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "e62c4bcba2eb25830343f3d0024ca30234439068e2dd1d92e9e11e3d0c87bcb7"
+}

@@ -5,6 +5,7 @@ pub mod link;
 pub mod menu;
 pub mod page;
 pub(crate) mod stored;
+pub mod theme;
 pub mod words;
 
 use crate::catalog::{Labels, Languages};
@@ -12,6 +13,11 @@ use crate::error::{AppError, Result};
 use crate::exec::Ctx;
 use stored::Before;
 use uuid::Uuid;
+
+/// What a template of a module has made, without anything that could work on the page by itself.
+pub fn clean_block(html: &str) -> std::result::Result<String, String> {
+    crate::html::html_of_module(html)
+}
 
 /// Everybody who changes the look of the store goes one after another.
 pub(crate) async fn queue(ctx: &mut Ctx<'_>, store: Uuid) -> Result<()> {

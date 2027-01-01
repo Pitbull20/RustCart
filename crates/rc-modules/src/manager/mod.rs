@@ -7,7 +7,9 @@ mod settings;
 mod states;
 
 pub use install::{Asked, Inspection, InstallOptions, Obstacle};
+pub(crate) use settings::check;
 
+use crate::blocks::Kept;
 use crate::commands::{ListModules, ModuleView, ReadLog};
 use crate::compile::{Cache, default_memory};
 use crate::guest_db::GuestDb;
@@ -23,7 +25,7 @@ use rc_app::{App, AppError, Query, Result, Time, Who};
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{Connection, PgConnection};
 use std::collections::HashMap;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use tokio::sync::Semaphore;
 use uuid::Uuid;
 
@@ -53,6 +55,13 @@ struct Inner {
     live: RwLock<HashMap<String, Live>>,
     running: RunningModules,
     journal: Journal,
+    kept: Kept,
+    tags: Mutex<Tags>,
+}
+/// Which news about blocks this process has heard.
+struct Tags {
+    since: Time,
+    known: HashMap<(String, String), Time>,
 }
 #[derive(Clone)]
 struct Live {
@@ -79,6 +88,8 @@ impl Modules {
         }
         let runtime = Runtime::new().map_err(AppError::internal)?;
         let journal = Journal::start(app.db.clone());
+        // By the clock of the database: news about blocks have its time.
+        let since = sqlx::query_scalar!("select now() as \"now!: Time\"").fetch_one(&app.db).await?;
         let me = Modules(Arc::new(Inner {
             app,
             database,
@@ -92,6 +103,8 @@ impl Modules {
             live: RwLock::default(),
             running: RunningModules::default(),
             journal,
+            kept: Kept::default(),
+            tags: Mutex::new(Tags { since, known: HashMap::new() }),
         }));
         me.refresh().await?;
         Ok(me)
@@ -102,6 +115,13 @@ impl Modules {
         self.0.live.read().expect("modules").get(id).map(|l| l.module.clone())
     }
 
+    pub(crate) fn running(&self) -> Vec<Arc<Module>> {
+        self.0.live.read().expect("modules").values().map(|l| l.module.clone()).collect()
+    }
+    pub(crate) fn kept(&self) -> &Kept {
+        &self.0.kept
+    }
+
     async fn load(&self, p: &Package, db: Option<GuestDb>) -> Result<Module> {
         let code = self.0.cache.get(&p.wasm).await.map_err(|e| bad("bad_module", e))?;
         let env = Env {
@@ -110,7 +130,8 @@ impl Modules {
             db: db.map(Arc::new),
             upstream: self.0.upstream.clone(),
             commerce: self.0.commerce.clone(),
-            locales: load_locales(&p.locales).map_err(|e| bad("bad_package", e))?,
+            shown: p.shown.clone(),
+            locales: load_locales(&p.shown.locales).map_err(|e| bad("bad_package", e))?,
             memory: MemoryPool { used: 0.into(), limit: self.0.memory },
             journal: self.0.journal.clone(),
             quotas: Default::default(),

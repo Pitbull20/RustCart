@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id from brand b where exists (select from store s where not exists (select from url_canonical u where u.entity_id = b.id and u.store_id = s.id))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "brand",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "98bf85ce69df9c53e4a164965a94ea0448d7a5f01b7a754622e28673627157f8"
+}

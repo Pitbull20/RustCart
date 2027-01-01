@@ -71,6 +71,7 @@ fn said(blocks: &Blocks) -> Vec<String> {
         BlockShown::Slides { slides } => names(slides.iter().map(|s| s.url.as_deref().unwrap_or("—")).collect()),
         BlockShown::Products { products, .. } => names(products.iter().map(|p| p.name.as_str()).collect()),
         BlockShown::Categories { tiles, .. } => names(tiles.iter().map(|t| t.name.as_str()).collect()),
+        BlockShown::Module { module, block, .. } => format!("{module}/{block}"),
     };
     blocks.values().flatten().map(|b| one(&b.content)).collect()
 }

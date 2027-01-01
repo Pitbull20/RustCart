@@ -19,6 +19,7 @@ pub const ORIGIN: &str = "https://shop.example.com";
 pub struct Site {
     pub t: TestApp,
     pub router: Router,
+    pub modules: rc_modules::Modules,
 }
 pub struct Reply {
     pub status: StatusCode,
@@ -48,9 +49,14 @@ impl Site {
         let t = TestApp::new().await;
         let modules = plain(&t).await;
         let config = Arc::new(Options { public_url: format!("{ORIGIN}/").parse().unwrap(), trusted_proxies: vec![], version: "0" });
-        let router =
-            rc_web::router(Web { app: t.app.clone(), modules, config, theme: rc_theme::Theme::load().unwrap(), words: Default::default() });
-        Site { t, router }
+        let router = rc_web::router(Web {
+            app: t.app.clone(),
+            modules: modules.clone(),
+            config,
+            themes: rc_theme::Themes::new(Some(t.dir().join("themes"))).unwrap(),
+            wardrobe: Default::default(),
+        });
+        Site { t, router, modules }
     }
     pub async fn send(&self, r: Request<Body>) -> Reply {
         let r = self.router.clone().oneshot(r).await.unwrap();

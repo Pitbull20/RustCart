@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select name, media_id from brand where id = $1 for update",
+  "query": "select name, media_id, version from brand where id = $1",
   "describe": {
     "columns": [
       {
@@ -24,6 +24,17 @@
             "name": "media_id"
           }
         }
+      },
+      {
+        "ordinal": 2,
+        "name": "version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "brand",
+            "name": "version"
+          }
+        }
       }
     ],
     "parameters": {
@@ -33,8 +44,9 @@
     },
     "nullable": [
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "56172dd17c2e091238c8e548a8f7990fedd568787027eb53391677d0754e2420"
+  "hash": "6be91ad078824ebce695b2a084299673a0a28dae4092242e55777690402b4db9"
 }

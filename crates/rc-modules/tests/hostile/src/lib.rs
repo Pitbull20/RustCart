@@ -1,6 +1,7 @@
 //! A module that does harm on purpose. Every `source` is a separate attack.
 #![allow(unconditional_recursion)]
 use rustcart_sdk::admin::AdminSource;
+use rustcart_sdk::blocks::{self, BlockOutput, StorefrontBlock};
 use rustcart_sdk::events::{Event, EventHandler};
 use rustcart_sdk::tasks::ScheduledTask;
 use rustcart_sdk::db::{self, SqlValue};
@@ -8,7 +9,7 @@ use rustcart_sdk::{CallContext, Lifecycle, ModuleError, Result, background, http
 use std::hint::black_box;
 
 struct Hostile;
-module!(Hostile: admin_source, event_handler, scheduled_task);
+module!(Hostile: admin_source, event_handler, scheduled_task, storefront_block);
 impl Lifecycle for Hostile {
     fn setup(_: Option<String>) -> Result<()> {
         if kv::get(None, "fail-setup").is_some() { Err(ModuleError::Internal("setup refused".into())) } else { Ok(()) }
@@ -30,6 +31,41 @@ impl EventHandler for Hostile {
 impl ScheduledTask for Hostile {
     fn run(task: String, payload: String) -> Result<()> {
         kv::set(None, &format!("ran:{task}"), payload.as_bytes(), None).map_err(ModuleError::Internal)
+    }
+}
+
+/// Settings say what to do. Every real call is counted, so that a test sees what has been kept.
+impl StorefrontBlock for Hostile {
+    fn render(ctx: CallContext, _: String, settings: String, page: String) -> Result<BlockOutput> {
+        let ask: serde_json::Value = serde_json::from_str(&settings)?;
+        let calls = kv::get(None, "calls").and_then(|b| String::from_utf8(b).ok()?.parse().ok()).unwrap_or(0u32) + 1;
+        let _ = kv::set(None, "calls", calls.to_string().as_bytes(), None);
+        let page: serde_json::Value = serde_json::from_str(&page)?;
+        let data = serde_json::json!({ "calls": calls, "locale": ctx.locale, "page": page, "html": "<script>alert(1)</script>" });
+        match ask["do"].as_str().unwrap_or_default() {
+            "loop" => loop {
+                black_box(1);
+            },
+            "big" => blocks::show("trap.html", &serde_json::json!({ "calls": 1, "html": "x".repeat(100 << 10) }), 60),
+            "json" => Ok(BlockOutput { template: "trap.html".into(), data: "{".into(), cache_seconds: 60, cache_tags: vec![] }),
+            "long tag" => Ok(BlockOutput { cache_tags: vec!["x".repeat(3 << 20)], ..blocks::show("trap.html", &data, 60)? }),
+            "long name" => blocks::show(&"x".repeat(3 << 20), &data, 60),
+            "broken" => blocks::show("broken.html", &data, 60),
+            "nowhere" => blocks::show("nowhere.html", &data, 60),
+            "panic" => panic!("on purpose"),
+            "tags" => Ok(BlockOutput { cache_tags: vec!["one".into()], ..blocks::show("trap.html", &data, 60)? }),
+            "fade" => blocks::show("trap.html", &data, u32::from(calls == 1)),
+            "flood" => {
+                while background::publish("flood", "1").is_ok() {}
+                background::invalidate("another");
+                blocks::show("trap.html", &data, 0)
+            }
+            "drop" => {
+                background::invalidate("one");
+                blocks::show("trap.html", &data, 0)
+            }
+            _ => blocks::show("trap.html", &data, 0),
+        }
     }
 }
 

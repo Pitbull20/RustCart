@@ -1,6 +1,8 @@
 /** Everything that comes from the server as a code. A test compares this with the source code of the server. */
 export default {
   errors: {
+    bad_path: "A theme cannot have such a file. For example: pages/home.html or assets/mine.css.",
+    broken_theme: "The theme cannot be built, there is a mistake in its files.",
     broken_words: "Braces do not close, or a choice of forms has no usual one marked with an asterisk.",
     bad_dates: "It has to end after it begins.",
     bad_link: "This address will not do. For example: https://example.com, /delivery, tel:+380441234567.",
@@ -65,6 +67,8 @@ export default {
     too_long: "This text is too long.",
     too_many: "Too many of them.",
     repeated: "The same thing is here twice.",
+    itself: "A product cannot lead to itself.",
+    unknown_product: "This product does not exist any more.",
     bad_number: "Enter a number, for example 149.90.",
     bad_date: "Enter a date.",
     bad_color: "A colour looks like this: #ff8800",
@@ -155,6 +159,7 @@ export default {
   },
 
   permissions: {
+    "theme.write": "Change files of themes. Their scripts run where the admin panel does",
     "content.read": "See pages, menus, blocks and texts of the shop",
     "content.write": "Change pages, menus, blocks and texts of the shop",
     "staff.read": "See employees, roles and API keys",
@@ -180,6 +185,11 @@ export default {
 
   /** What happened, for the activity log. */
   actions: {
+    "theme.choose": "Another theme is in use",
+    "theme.edit": "Files of a theme changed in the draft",
+    "theme.publish": "Files of a theme published",
+    "theme.revert": "Another version of a theme shown",
+    "theme.tune": "Settings of a theme changed",
     "layout.draft": "Draft of blocks changed",
     "layout.publish": "Blocks published",
     "layout.revert": "Another version of blocks shown",
@@ -268,6 +278,7 @@ export default {
   },
 
   targets: {
+    theme: "Theme",
     layout: "Blocks",
     menu: "Menu",
     page: "Page",
@@ -306,11 +317,19 @@ export default {
 
   /** Names of fields in the activity log. */
   fields: {
+    theme: "Theme",
     body_html: "Text",
     items: "Lines of the menu",
     revision: "Version",
     slots: "Blocks",
     addresses: "Addresses",
+    address: "Address",
+    relations: "Other products",
+    accessory: "Goes well with it",
+    related: "Similar products",
+    upsell: "Something better",
+    cross_sell: "Often bought together",
+    tags: "Tags",
     classes: "Classes of products",
     country: "Country",
     currency: "Currency",

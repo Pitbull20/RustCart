@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select r.theme, r.number, r.files from theme_edit e join theme_edit_revision r on r.theme = e.theme and r.number = e.live",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "theme",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "theme_edit_revision",
+            "name": "theme"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "number",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "theme_edit_revision",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "files",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "theme_edit_revision",
+            "name": "files"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "8fb7317ea07ad1af512eb136e4dd7799c81648c090c4efb7e28230ee968bd539"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from theme_edit_revision where theme = $1 and number <= $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e2daa61035d3ed163a72cbb2caddfc40f05242ff6f02582664f9dc7e8d4740c5"
+}

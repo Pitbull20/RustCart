@@ -1,6 +1,7 @@
 //! Shared concepts with no I/O: money, identifiers, language, clock.
 
 mod clock;
+pub mod fluent;
 mod id;
 mod locale;
 pub mod money;

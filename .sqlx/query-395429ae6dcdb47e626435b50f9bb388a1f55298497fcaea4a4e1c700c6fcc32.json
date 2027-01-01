@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select theme, values from theme_setting where store_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "theme",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "theme_setting",
+            "name": "theme"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "values",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "theme_setting",
+            "name": "values"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "395429ae6dcdb47e626435b50f9bb388a1f55298497fcaea4a4e1c700c6fcc32"
+}

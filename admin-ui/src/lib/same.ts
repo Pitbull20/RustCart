@@ -52,3 +52,32 @@ export function mergeLists<T extends Listed>(base: T[], mine: T[], theirs: T[]):
   });
   return [...kept, ...theirs.filter((x) => !was.has(x.key) && !own.has(x.key))];
 }
+
+/**
+ * What a person has typed while `sent` was on its way, on top of what has come back. Whatever was new in it has got
+ * its id from the server, and that must not look like a different thing: it would be created once more.
+ */
+export function catchUp<T>(sent: T, now: T, saved: T, bring: (base: T, mine: T, theirs: T) => T = merge): T {
+  if (same(now, sent)) return saved;
+  const ids = new Map<string, Listed>();
+  meet(sent, saved, ids);
+  return bring(named(sent, ids), named(now, ids), saved);
+}
+/** The server keeps the order, so a new item is found by its place. */
+function meet(sent: unknown, saved: unknown, ids: Map<string, Listed>) {
+  if (Array.isArray(sent) && Array.isArray(saved)) {
+    if (sent.length === saved.length) sent.forEach((x, n) => void meet(x, saved[n], ids));
+  } else if (isRecord(sent) && isRecord(saved)) {
+    if (isNew(sent) && typeof saved.id === "string" && typeof saved.key === "string") {
+      ids.set(sent.key, { key: saved.key, id: saved.id });
+    }
+    for (const k of Object.keys(sent)) meet(sent[k], saved[k], ids);
+  }
+}
+const isNew = (x: Record<string, unknown>): x is Record<string, unknown> & Listed => x.id === null && typeof x.key === "string";
+function named<T>(value: T, ids: Map<string, Listed>): T {
+  if (Array.isArray(value)) return value.map((x) => named(x, ids)) as T;
+  if (!isRecord(value)) return value;
+  const inside = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, named(v, ids)]));
+  return { ...inside, ...(isNew(inside) ? ids.get(inside.key) : undefined) } as T;
+}

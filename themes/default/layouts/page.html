@@ -1,10 +1,18 @@
 {% extends "layouts/base.html" %}
 {% block body %}
-  {% if draft %}<p class="notice">{{ t("draft-blocks") }}</p>{% endif %}
-  {% if preview %}<p class="notice">{{ t("preview-store") }}</p>{% endif %}
+  {% if trial %}<p class="notice" role="status">{{ t("trying-theme") }} <a href="{{ store.url }}?theme=">{{ t("stop-trying") }}</a></p>{% endif %}
+  {% if draft %}<p class="notice" role="status">{{ t("draft-blocks") }}</p>{% endif %}
+  {% if preview %}<p class="notice" role="status">{{ t("preview-store") }}</p>{% endif %}
   {% include "partials/header.html" %}
   <main id="main" tabindex="-1">
     {% block main %}{% endblock %}
   </main>
+  {% if settings.compare %}
+  <aside class="chosen" aria-label="{{ t("compare") }}" data-most="{{ t("compare-most") }}" hidden>
+    <a href="{{ compare }}">{{ t("compare") }} (<span class="count">0</span>)</a>
+    <button type="button">{{ t("compare-clear") }}</button>
+    <p role="status"></p>
+  </aside>
+  {% endif %}
   {% include "partials/footer.html" %}
 {% endblock %}

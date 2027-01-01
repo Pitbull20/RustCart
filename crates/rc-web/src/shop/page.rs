@@ -20,6 +20,8 @@ pub struct View<'a, P: Serialize> {
     pub blocks: &'a Blocks,
     /// Blocks are not published yet.
     pub draft: bool,
+    /// Somebody is trying a theme on, and others see another one.
+    pub trial: bool,
     pub crumbs: &'a [Crumb],
     /// Empty if there is nothing to choose from.
     pub languages: Vec<Switch>,
@@ -29,6 +31,8 @@ pub struct View<'a, P: Serialize> {
     /// The store is not open yet, and only people who work here see it.
     pub preview: bool,
     pub search: Search<'a>,
+    /// Where products are compared: `compare?p=<id>&p=<id>`.
+    pub compare: String,
     pub page: &'a P,
 }
 #[derive(Serialize)]
@@ -53,7 +57,15 @@ pub struct Switch {
 }
 
 impl<'a, P: Serialize> View<'a, P> {
-    pub fn new(v: &'a Visit, place: &'a Place, tree: &'a Tree, head: Head, (blocks, draft): (&'a Blocks, bool), page: &'a P) -> Self {
+    pub fn new(
+        v: &'a Visit,
+        place: &'a Place,
+        tree: &'a Tree,
+        head: Head,
+        (blocks, draft): (&'a Blocks, bool),
+        trial: bool,
+        page: &'a P,
+    ) -> Self {
         let codes = || v.front.currencies.iter().map(|c| c.code.as_str());
         let more_than_one = |all: Vec<Switch>| if all.len() > 1 { all } else { vec![] };
         // The address may differ in another language, and the page itself knows the way: it answers with a redirect.
@@ -79,11 +91,13 @@ impl<'a, P: Serialize> View<'a, P> {
             menus: &tree.menus,
             blocks,
             draft,
+            trial,
             crumbs: &tree.crumbs,
             languages: more_than_one(v.front.languages.iter().map(language).collect()),
             currencies: more_than_one(codes().map(currency).collect()),
             ambiguous_currencies: rc_theme::same_sign(codes()),
             preview: v.front.status != "live",
+            compare: v.link(storefront::COMPARE),
             search: Search { url: v.link(storefront::SEARCH), text: &place.query.words },
             page,
         }
@@ -155,7 +169,7 @@ impl Address<'_> {
 }
 
 impl<'a, P: Serialize> Listing<'a, P> {
-    pub fn new(page: &'a P, shelf: &'a Shelf, children: &'a [Tile], at: Address<'a>) -> Self {
+    pub fn new(page: &'a P, shelf: &'a Shelf, children: &'a [Tile], sorts: &[SortBy], at: Address<'a>) -> Self {
         let (now, last) = (shelf.paging.page, shelf.paging.pages);
         let to = |number: i64| at.link(|_| true, at.sort, number);
         let sort = |s: SortBy| Switch { code: s.key().into(), name: s.key().into(), url: at.link(|_| true, s, 1), current: s == at.sort };
@@ -164,7 +178,7 @@ impl<'a, P: Serialize> Listing<'a, P> {
         Listing {
             page,
             children,
-            sorts: SortBy::ALL.into_iter().map(sort).collect(),
+            sorts: sorts.iter().copied().map(sort).collect(),
             pages: numbers(now, last)
                 .into_iter()
                 .map(|n| PageLink { number: n, url: n.map(to).unwrap_or_default(), current: n == Some(now) })

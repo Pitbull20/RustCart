@@ -15,7 +15,12 @@ futures.workspace = true
 hkdf = "0.13"
 hmac = "0.13"
 ipnetwork.workspace = true
+metrics.workspace = true
+metrics-exporter-prometheus = { version = "0.19", default-features = false }
 object_store = { version = "0.14", default-features = false, features = ["fs", "aws"] }
+opentelemetry = { version = "0.33", default-features = false, features = ["trace"] }
+opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace"] }
+opentelemetry-otlp = { version = "0.33", default-features = false, features = ["http-proto", "reqwest-blocking-client", "reqwest-rustls", "trace"] }
 rand.workspace = true
 serde.workspace = true
 sha1 = "0.11"
@@ -25,6 +30,7 @@ thiserror.workspace = true
 tokio.workspace = true
 toml.workspace = true
 tracing.workspace = true
+tracing-opentelemetry = { version = "0.34", default-features = false }
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 url = { version = "2", features = ["serde"] }
 

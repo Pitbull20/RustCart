@@ -40,9 +40,23 @@ export const layoutsQuery = (store: string) =>
   queryOptions({ queryKey: ["layouts", store], queryFn: ({ signal }) => api.listLayouts({ store }, signal) });
 export const layoutQuery = (at: { store: string; kind: api.PageKind; entity: string | null }) =>
   queryOptions({ queryKey: ["layout", at], queryFn: ({ signal }) => api.getLayout(at, signal) });
+export const moduleBlocksQuery = (store: string) =>
+  queryOptions({ queryKey: ["module-blocks", store], queryFn: ({ signal }) => api.moduleBlocks({ store }, signal) });
+export const themesQuery = queryOptions({ queryKey: ["themes"], queryFn: ({ signal }) => api.listThemes(signal) });
+export const storeThemeQuery = (store: string, theme: string | null) =>
+  queryOptions({
+    queryKey: ["store-theme", store, theme],
+    queryFn: ({ signal }) => api.storeTheme({ store, theme: theme ?? undefined }, signal),
+  });
+export const themeFilesQuery = (code: string) =>
+  queryOptions({ queryKey: ["theme-files", code], queryFn: ({ signal }) => api.themeFiles({ code }, signal) });
+export const themeFileQuery = (code: string, path: string) =>
+  queryOptions({ queryKey: ["theme-file", code, path], queryFn: ({ signal }) => api.themeFile({ code, path }, signal) });
 export const wordsQuery = (store: string, locale: string) =>
   queryOptions({ queryKey: ["words", store, locale], queryFn: ({ signal }) => api.getWords({ store, locale }, signal) });
 export const brandsQuery = queryOptions({ queryKey: ["brands"], queryFn: ({ signal }) => api.listBrands(signal) });
+export const brandQuery = (id: string) =>
+  queryOptions({ queryKey: ["brand", id], queryFn: ({ signal }) => api.getBrand({ id }, signal) });
 export const optionsQuery = queryOptions({ queryKey: ["options"], queryFn: ({ signal }) => api.listOptions(signal) });
 export const attributesQuery = queryOptions({ queryKey: ["attributes"], queryFn: ({ signal }) => api.listAttributes(signal) });
 export const productQuery = (id: string) =>

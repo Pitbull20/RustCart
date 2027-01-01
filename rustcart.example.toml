@@ -21,3 +21,11 @@ kind = "local"
 # kind = "s3"
 # bucket = "my-shop"
 # region = "eu-central-1"
+
+# For those who look after the shop. Nothing of it is on unless it is written here.
+# [telemetry]
+# Numbers for Prometheus at http://127.0.0.1:9464/metrics. There is no password, so keep it from strangers.
+# metrics = "127.0.0.1:9464"
+# A separate worker on the same machine needs another port: RUSTCART__TELEMETRY__METRICS=127.0.0.1:9465
+# Traces by OTLP over HTTP.
+# traces = "http://127.0.0.1:4318"

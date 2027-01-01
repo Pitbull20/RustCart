@@ -1,6 +1,7 @@
 //! Creating and changing products. The form, bulk actions and the import all go through `write`, so a rule
 //! that is kept in one of them is kept in all.
 
+use super::around::{Relations, Tags, write_relations, write_tags};
 use super::variants::{self, VariantInput};
 use super::{AttributeValue, Product, ProductText, load, nothing, refresh};
 use crate::access::{Permission, Scope};
@@ -51,6 +52,12 @@ pub struct ProductChanges {
     pub options: Option<Vec<Uuid>>,
     /// All variants in their order; those that are not here are removed.
     pub variants: Option<Vec<VariantInput>>,
+    /// Reasons that are not mentioned stay as they are.
+    #[schema(value_type = Option<BTreeMap<String, Vec<Uuid>>>)]
+    pub relations: Option<Relations>,
+    /// Languages that are not mentioned stay as they are.
+    #[schema(value_type = Option<BTreeMap<String, Vec<String>>>)]
+    pub tags: Option<Tags>,
 }
 
 const MAX_MEDIA: usize = 100;
@@ -100,6 +107,12 @@ pub(crate) async fn write(ctx: &mut Ctx<'_>, l: &Languages, old: &Product, c: &P
         Some(v) => variants::write(ctx, old, options, media, v).await?,
         None if options != &old.options => return Err(invalid("required", "variants", "a new set of options needs new variants")),
         None => {}
+    }
+    if let Some(relations) = &c.relations {
+        write_relations(ctx, old, relations).await?;
+    }
+    if let Some(tags) = &c.tags {
+        write_tags(ctx, l, old, tags).await?;
     }
     Ok(())
 }
@@ -501,7 +514,7 @@ impl Command for CopyProduct {
         let p = load(&mut *ctx.db, &[self.id]).await?.pop().ok_or(AppError::NotFound("product"))?;
         let may_price = ctx.who.actor.may(Permission::PriceWrite, Scope::All);
         let of_attributes = p.attributes.values().filter_map(|a| if let AttributeValue::Text(t) = a { Some(t.keys()) } else { None });
-        let spoken: HashSet<String> = p.translations.keys().chain(of_attributes.flatten()).cloned().collect();
+        let spoken: HashSet<String> = p.translations.keys().chain(p.tags.keys()).chain(of_attributes.flatten()).cloned().collect();
         let variants = p.variants.into_iter().map(|v| {
             let v = VariantInput::from(v);
             let prices = if may_price { v.prices } else { Default::default() };
@@ -523,6 +536,8 @@ impl Command for CopyProduct {
             media: Some(p.media),
             attributes: Some(p.attributes.into_iter().map(|(a, v)| (a, Some(v))).collect()),
             options: Some(p.options),
+            relations: Some(p.relations),
+            tags: Some(p.tags),
         };
         // Texts in a language that no store speaks now are copied too.
         let mut l = languages(&mut *ctx.db).await?;

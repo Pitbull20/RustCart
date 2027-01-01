@@ -1,8 +1,10 @@
 //! The page of a product. A variant is chosen by its SKU in the address, so everything works by plain links.
 
-use super::card::Picture;
+use super::card::{Card, Picture, cards};
+use super::filter::Chosen as Filtered;
 use super::price::{Amounts, PriceTag};
 use super::{Crumb, Said, Tree, Visit};
+use crate::catalog::product::Relation;
 use crate::catalog::read_labels;
 use crate::error::Result;
 use crate::exec::App;
@@ -22,7 +24,7 @@ pub struct ProductPage {
     pub description_html: String,
     pub meta_title: String,
     pub meta_description: String,
-    pub brand: Option<String>,
+    pub brand: Option<BrandLink>,
     /// Only people who work here can see it: `draft`, `archived`, or `active` outside its dates.
     pub hidden: Option<String>,
     pub pictures: Vec<Picture>,
@@ -35,6 +37,13 @@ pub struct ProductPage {
     /// `true` or `false` says that prices have the tax inside or not, `null` that there is no tax.
     pub tax_included: Option<bool>,
     pub attributes: Vec<AttributeLine>,
+    /// Words to look for something similar by.
+    pub tags: Vec<Tag>,
+    /// What the owner offers together with it, and only what can be bought now.
+    pub accessories: Vec<Card>,
+    pub related: Vec<Card>,
+    /// Where to put it next to others.
+    pub compare: String,
     /// Where it lives in this language.
     pub url: String,
     /// The same page in languages that it is translated into.
@@ -43,6 +52,18 @@ pub struct ProductPage {
     pub variants: usize,
     #[serde(skip)]
     pub tree: Tree,
+}
+#[derive(Debug, Serialize)]
+pub struct BrandLink {
+    pub name: String,
+    pub url: Option<String>,
+}
+#[derive(Debug, Serialize)]
+pub struct Tag {
+    pub text: String,
+    pub lang: Option<String>,
+    /// The search for it.
+    pub url: String,
 }
 /// An option: colour, size.
 #[derive(Debug, Serialize)]
@@ -105,6 +126,14 @@ pub async fn product(app: &App, v: &Visit, id: Uuid, sku: Option<&str>, staff: b
         "select p.status, p.tax_class_id, b.name as \"brand?\", t.name, t.locale as \"locale: String\", t.summary, t.description_html, t.meta_title, t.meta_description,
                 p.status = 'active' and s.available_from <= $5 and (s.available_until is null or s.available_until > $5) as \"on_sale!\",
                 (select jsonb_object_agg(locale, path) from url_canonical a where a.entity_id = p.id and a.store_id = $2) as addresses,
+                (select path from url_canonical a where a.entity_id = b.id and a.store_id = $2 limit 1) as brand_address,
+                (select jsonb_object_agg(locale, tags) from (select locale, jsonb_agg(tag order by tag collate \"und-x-icu\", tag) as tags
+                                                             from product_tag g where g.product_id = p.id group by locale) g) as tags,
+                (select jsonb_object_agg(kind, ids) from (
+                    select r.kind, jsonb_agg(r.related_id order by r.position, r.related_id) as ids from product_relation r
+                    join product o on o.id = r.related_id and o.status = 'active'
+                    join product_store d on d.product_id = o.id and d.store_id = $2 and d.available_from <= $5 and (d.available_until is null or d.available_until > $5)
+                    where r.product_id = p.id and r.kind in ('related', 'accessory') group by r.kind) r) as relations,
                 (select c.path from product_category pc join category_on_show c on c.id = pc.category_id and c.store_id = $2
                  where pc.product_id = p.id order by pc.is_primary desc, cardinality(c.path) desc, c.position, c.id limit 1) as category
          from product p join product_store s on s.product_id = p.id and s.store_id = $2 left join brand b on b.id = p.brand_id
@@ -139,6 +168,7 @@ pub async fn product(app: &App, v: &Visit, id: Uuid, sku: Option<&str>, staff: b
         let price = v.tag(&Amounts { min: x.amount, max: None, old: x.old }, p.tax_class_id)?;
         Ok::<_, crate::AppError>(Chosen { sku: x.sku.clone(), price, codes: x.codes.clone() })
     });
+    let (accessories, related) = offered(&mut db, v, p.relations).await?;
     Ok(Some(Found::Page(Box::new(ProductPage {
         id,
         name: p.name,
@@ -147,7 +177,7 @@ pub async fn product(app: &App, v: &Visit, id: Uuid, sku: Option<&str>, staff: b
         description_html: p.description_html,
         meta_title: p.meta_title,
         meta_description: p.meta_description,
-        brand: p.brand,
+        brand: p.brand.map(|name| BrandLink { name, url: p.brand_address.map(|a| v.link(&a)) }),
         hidden: (!p.on_sale).then_some(p.status),
         pictures,
         videos,
@@ -158,7 +188,11 @@ pub async fn product(app: &App, v: &Visit, id: Uuid, sku: Option<&str>, staff: b
         chosen: chosen.transpose()?,
         price: v.tag(&amounts, p.tax_class_id)?,
         tax_included: (!v.percent(p.tax_class_id).is_zero()).then(|| v.wanted == rc_domain::tax::Tax::Included),
-        attributes: attributes(&mut db, v, id).await?,
+        attributes: attributes(&mut db, v, &[id], false).await?.into_iter().map(|a| a.line).collect(),
+        tags: p.tags.map(serde_json::from_value).transpose()?.map(|t| tags(v, t)).unwrap_or_default(),
+        accessories,
+        related,
+        compare: format!("{}?p={id}", v.link(super::COMPARE)),
         url,
         languages: v.links(&addresses),
         variants: variants.len(),
@@ -285,22 +319,57 @@ async fn media(
     Ok((own, videos))
 }
 
-async fn attributes(db: &mut PgConnection, v: &Visit, product: Uuid) -> Result<Vec<AttributeLine>> {
+/// At most so many of each kind.
+const OFFERED: usize = 12;
+/// Accessories and similar things, read together.
+async fn offered(db: &mut PgConnection, v: &Visit, relations: Option<serde_json::Value>) -> Result<(Vec<Card>, Vec<Card>)> {
+    let mut all: HashMap<String, Vec<Uuid>> = relations.map(serde_json::from_value).transpose()?.unwrap_or_default();
+    let mut take = |kind: Relation| all.remove(kind.key()).unwrap_or_default().into_iter().take(OFFERED).collect::<Vec<_>>();
+    let (accessories, related) = (take(Relation::Accessory), take(Relation::Related));
+    let ids: Vec<Uuid> = accessories.iter().chain(&related).copied().collect();
+    if ids.is_empty() {
+        return Ok(Default::default());
+    }
+    let mut shown = cards(db, v, &ids, &Filtered::default()).await?;
+    let rest = shown.split_off(accessories.len().min(shown.len()));
+    Ok((shown, rest))
+}
+/// In the language of the visitor, or in the main one: a mixture of languages would look like a mistake.
+fn tags(v: &Visit, mut all: BTreeMap<String, Vec<String>>) -> Vec<Tag> {
+    let found = all.remove_entry(&v.locale).or_else(|| all.remove_entry(v.default_locale()));
+    let Some((locale, tags)) = found else { return vec![] };
+    let lang = v.foreign(locale);
+    let tag = |text: String| Tag { url: format!("{}?q={}", v.link(super::SEARCH), in_query(&text)), lang: lang.clone(), text };
+    tags.into_iter().map(tag).collect()
+}
+
+/// An attribute of one of several products.
+pub(super) struct Of {
+    pub product: Uuid,
+    /// The attribute itself.
+    pub id: Uuid,
+    pub line: AttributeLine,
+}
+/// Attributes go in their order, and values of one attribute for all products stand together.
+pub(super) async fn attributes(db: &mut PgConnection, v: &Visit, products: &[Uuid], comparable: bool) -> Result<Vec<Of>> {
     let rows = sqlx::query!(
-        "select a.id, a.label, a.unit, trim_scale(p.value_number)::text as number, p.value_bool as flag, p.value_date::text as date, c.label as \"choice?\", x.texts as \"texts?\"
+        "select p.product_id, a.id, a.label, a.unit, trim_scale(p.value_number)::text as number, p.value_bool as flag, p.value_date::text as date, c.label as \"choice?\", x.texts as \"texts?\"
          from product_attribute p join attribute a on a.id = p.attribute_id left join attribute_choice c on c.id = p.choice_id
          left join lateral (select jsonb_object_agg(q.locale, q.value_text) as texts, min(q.locale::text) as first from product_attribute q
                             where q.product_id = p.product_id and q.attribute_id = p.attribute_id and q.value_text is not null) x on p.value_text is not null
-         where p.product_id = $1 and (p.value_text is null or p.locale = x.first) order by a.position, a.id, c.position, c.id",
-        product
+         where p.product_id = any($1) and (a.comparable or not $2) and (p.value_text is null or p.locale = x.first)
+         order by a.position, a.id, p.product_id, c.position, c.id",
+        products,
+        comparable
     )
     .fetch_all(db)
     .await?;
-    let mut out: Vec<AttributeLine> = Vec::new();
+    let mut out: Vec<Of> = Vec::new();
     let mut last = None;
     for r in rows {
-        if last.replace(r.id) != Some(r.id) {
-            out.push(AttributeLine { name: v.pick(&read_labels(r.label)), unit: r.unit, values: vec![] });
+        if last.replace((r.id, r.product_id)) != Some((r.id, r.product_id)) {
+            let line = AttributeLine { name: v.pick(&read_labels(r.label)), unit: r.unit, values: vec![] };
+            out.push(Of { product: r.product_id, id: r.id, line });
         }
         let value = match (r.number, r.flag, r.date, r.choice, r.texts) {
             (Some(n), ..) => AttributeText::Number(n),
@@ -310,8 +379,8 @@ async fn attributes(db: &mut PgConnection, v: &Visit, product: Uuid) -> Result<V
             (.., Some(t)) => AttributeText::Text(v.pick(&read_labels(t))),
             _ => continue,
         };
-        if let Some(line) = out.last_mut() {
-            line.values.push(value);
+        if let Some(a) = out.last_mut() {
+            a.line.values.push(value);
         }
     }
     Ok(out)

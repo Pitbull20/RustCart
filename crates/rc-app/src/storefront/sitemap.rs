@@ -9,7 +9,7 @@ use uuid::Uuid;
 /// One file. It is named after the last thing of the previous one, so it does not move when something is added.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SitemapPart {
-    /// The first page, categories and pages with texts.
+    /// The first page, categories, brands and pages with texts.
     Sections,
     Products {
         after: Option<Uuid>,
@@ -37,6 +37,23 @@ pub async fn sitemap(app: &App, v: &Visit) -> Result<Vec<SitemapPart>> {
     Ok(std::iter::once(SitemapPart::Sections).chain(products).collect())
 }
 
+/// Addresses of the list of brands and of those that something is sold of. Nothing if there are none.
+async fn brands(app: &App, v: &Visit) -> Result<Vec<String>> {
+    let mut db = app.db.acquire().await?;
+    app.stock.catch_up(&mut db).await?;
+    let ids: Vec<Uuid> = app.stock.look(|goods| goods.brands(v.front.id, v.now)).into_iter().map(|b| b.0).collect();
+    let mut paths = sqlx::query_scalar!(
+        "select distinct on (entity_id) path from url_canonical where entity_id = any($1) and store_id = $2 order by entity_id",
+        &ids,
+        v.front.id
+    )
+    .fetch_all(&mut *db)
+    .await?;
+    if !paths.is_empty() {
+        paths.insert(0, super::BRANDS.into());
+    }
+    Ok(paths)
+}
 /// Every page in every language that it has a text in.
 pub async fn sitemap_part(app: &App, v: &Visit, part: SitemapPart) -> Result<Vec<SitemapEntry>> {
     let spoken: Vec<String> = v.front.languages.iter().map(|l| l.locale.clone()).collect();
@@ -56,6 +73,10 @@ pub async fn sitemap_part(app: &App, v: &Visit, part: SitemapPart) -> Result<Vec
             );
             let rows = rows.fetch_all(&app.db).await?;
             all.extend(rows.into_iter().map(|r| SitemapEntry { url: v.link_in(&r.locale, &r.path), changed: r.changed }));
+            all.extend(brands(app, v).await?.iter().flat_map(|path| {
+                let one = |l: &String| SitemapEntry { url: v.link_in(l, path), changed: None };
+                spoken.iter().map(one).collect::<Vec<_>>()
+            }));
         }
         SitemapPart::Products { after } => {
             let rows = sqlx::query!(

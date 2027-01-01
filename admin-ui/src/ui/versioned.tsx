@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ApiError, Cancelled } from "../api/http";
 import { useI18n } from "../i18n";
 import { type FieldErrors, useForm } from "../lib/form";
-import { changed, same } from "../lib/same";
+import { catchUp, changed, same } from "../lib/same";
 import { Button } from "./Button";
 import { Callout } from "./Callout";
 import { toast } from "./Toasts";
@@ -40,12 +40,16 @@ export function useVersionedForm<S extends { version: number }, V extends object
     else queries.setQueryData(query.queryKey, next);
     return next;
   };
+  /** What is on the screen now, and what has been sent. */
+  const latest = useRef<V | null>(null);
+  const sent = useRef<V | null>(null);
   const form = useForm<V, S>({
     initial: read(base),
     check: o.check && ((values) => o.check?.(values, base) ?? {}),
     explain: o.explain,
     failed: o.failed,
     async submit(values, from) {
+      sent.current = values;
       try {
         await o.save(changed(values, from), base.version, values, base);
       } catch (e) {
@@ -56,10 +60,16 @@ export function useVersionedForm<S extends { version: number }, V extends object
       return fresh();
     },
     done(next) {
-      take(next);
+      // On a slow connection a person goes on typing while it is being saved.
+      const saved = read(next);
+      const now = latest.current && sent.current ? catchUp(sent.current, latest.current, saved, o.merge) : saved;
+      take(next, changed(now, saved));
       toast({ kind: "ok", text: o.saved });
     },
   });
+  useEffect(() => {
+    latest.current = form.values;
+  }, [form.values]);
   function take(next: S, edits: Partial<V> = {}) {
     setBase(next);
     setTheirs(null);

@@ -1,0 +1,31 @@
+{
+  "type": "object",
+  "required": ["items"],
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Heading",
+      "x-title": { "uk": "Заголовок" },
+      "description": "If it is empty, the text of the module is used.",
+      "x-description": { "uk": "Якщо порожньо, буде текст модуля." }
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "title": "Questions",
+      "x-title": { "uk": "Питання" },
+      "items": {
+        "type": "object",
+        "required": ["question", "answer"],
+        "additionalProperties": false,
+        "properties": {
+          "question": { "type": "string", "minLength": 1, "maxLength": 300, "title": "Question", "x-title": { "uk": "Питання" } },
+          "answer": { "type": "string", "minLength": 1, "maxLength": 3000, "x-multiline": true, "title": "Answer", "x-title": { "uk": "Відповідь" } }
+        }
+      }
+    }
+  }
+}

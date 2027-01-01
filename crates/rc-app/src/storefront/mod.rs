@@ -2,8 +2,10 @@
 //! on sale in this store now. The number of queries of a page does not depend on how much there is on it.
 
 mod blocks;
+mod brand;
 mod card;
 mod category;
+mod compare;
 mod filter;
 mod home;
 mod links;
@@ -20,14 +22,16 @@ mod tree;
 mod visit;
 
 pub use blocks::{BlockShown, BlockView, Blocks, SlideShown, blocks};
+pub use brand::{BrandPage, BrandTile, BrandsPage, Letter, PATH as BRANDS, brand, brands};
 pub use card::{Card, Picture};
 pub use category::{CategoryPage, category};
+pub use compare::{ComparePage, Compared, MOST as MOST_COMPARED, PATH as COMPARE, Row, compare};
 pub use filter::{FilterGroup, FilterRange, FilterValue, Filters, Picked, Wanted, plain_number};
 pub use home::menu;
 pub use links::MenuLink;
 pub use look::{Looks, StoreLook};
 pub use price::{Price, PriceTag};
-pub use product::{AttributeLine, AttributeText, Choice, ChoiceValue, Chosen, Found, ProductPage, product};
+pub use product::{AttributeLine, AttributeText, BrandLink, Choice, ChoiceValue, Chosen, Found, ProductPage, Tag, product};
 pub use results::{PATH as SEARCH, ResultsPage, Suggested, results, suggest};
 pub use shelf::{Look, PER_PAGE, Paging, Shelf, SortBy};
 pub use sitemap::{SitemapEntry, SitemapPart, sitemap, sitemap_part};
@@ -51,6 +55,7 @@ pub enum Target {
     Product(Uuid),
     Category(Uuid),
     Page(Uuid),
+    Brand(Uuid),
 }
 /// `path` is without the prefix of the language, in lower case.
 pub async fn resolve(app: &App, store: Uuid, path: &str) -> Result<Option<Target>> {
@@ -60,6 +65,7 @@ pub async fn resolve(app: &App, store: Uuid, path: &str) -> Result<Option<Target
     Ok(found.and_then(|f| match f.entity_kind.as_str() {
         crate::catalog::address::PRODUCT => Some(Target::Product(f.entity_id)),
         crate::catalog::address::CATEGORY => Some(Target::Category(f.entity_id)),
+        crate::catalog::address::BRAND => Some(Target::Brand(f.entity_id)),
         crate::catalog::address::PAGE => Some(Target::Page(f.entity_id)),
         _ => None,
     }))

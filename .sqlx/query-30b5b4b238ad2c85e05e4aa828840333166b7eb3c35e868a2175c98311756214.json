@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into theme_setting_media (store_id, theme, media_id) select distinct $1::uuid, $2::text, m from unnest($3::uuid[]) m",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "30b5b4b238ad2c85e05e4aa828840333166b7eb3c35e868a2175c98311756214"
+}

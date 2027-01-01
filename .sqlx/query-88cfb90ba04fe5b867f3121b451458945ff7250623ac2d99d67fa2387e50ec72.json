@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into theme_edit (theme, draft) values ($1, $2) on conflict (theme) do update set draft = excluded.draft, version = theme_edit.version + 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "88cfb90ba04fe5b867f3121b451458945ff7250623ac2d99d67fa2387e50ec72"
+}

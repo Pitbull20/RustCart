@@ -47,10 +47,16 @@ impl console::Host for State {
     }
 }
 
+/// A text may repeat what it gets a hundred times.
+const MOST_GIVEN: usize = 10 << 10;
+
 pub fn load_locales(source: &BTreeMap<String, String>) -> std::result::Result<BTreeMap<String, FluentBundle<FluentResource>>, String> {
     source
         .iter()
         .map(|(lang, text)| {
+            if rc_kernel::fluent::too_deep(text) {
+                return Err(format!("locales/{lang}.ftl: too many braces in one text"));
+            }
             let id = lang.parse::<unic_langid::LanguageIdentifier>().map_err(|_| format!("locales/{lang}.ftl: not a language"))?;
             let res = FluentResource::try_new(text.clone()).map_err(|(_, e)| format!("locales/{lang}.ftl: {e:?}"))?;
             let mut b = FluentBundle::new_concurrent(vec![id]);
@@ -64,6 +70,10 @@ pub fn load_locales(source: &BTreeMap<String, String>) -> std::result::Result<BT
 impl i18n::Host for State {
     fn text(&mut self, locale: String, key: String, args: Vec<(String, String)>) -> Result<String> {
         self.charge()?;
+        if let Some((name, _)) = args.iter().find(|(_, v)| v.len() > MOST_GIVEN) {
+            self.write_log("error", format!("the text \"{key}\": {name} is larger than {} KB", MOST_GIVEN >> 10), json!({}));
+            return Ok(key);
+        }
         let base = locale.split('-').next().unwrap_or_default().to_string();
         for lang in [locale.as_str(), &base, "en"] {
             let Some(b) = self.env.locales.get(lang) else { continue };

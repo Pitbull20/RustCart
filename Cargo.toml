@@ -25,6 +25,7 @@ bytes = "1"
 futures = "0.3"
 hex = "0.4"
 jiff = { version = "1.1", features = ["serde", "tzdb-bundle-always"] }
+metrics = "0.25"
 rand = "0.10"
 reqwest = { version = "0.13.6", default-features = false, features = ["rustls", "json"] }
 rust_decimal = { version = "1", features = ["serde-str"] }

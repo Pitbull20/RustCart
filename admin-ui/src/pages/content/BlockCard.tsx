@@ -1,6 +1,6 @@
-import { ChevronRight, ImagePlus, Plus, X } from "lucide-react";
+import { ChevronRight, ImagePlus, X } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
-import type { Block, BlockContent, ProductSource, Slide } from "../../api/client.gen";
+import type { Block, BlockContent, ModuleBlock, ProductSource, Slide } from "../../api/client.gen";
 import { RichText } from "../../editor/RichText";
 import { useI18n } from "../../i18n";
 import type { FieldErrors } from "../../lib/form";
@@ -14,8 +14,9 @@ import { MediaPicker } from "../files/MediaPicker";
 import { PictureField } from "../files/PictureField";
 import { fromLocal, toggleLocale, toLocal } from "./blocks";
 import css from "./content.module.css";
+import { ModuleFields } from "./ModuleFields";
 import { ProductPicker, TargetField } from "./TargetField";
-import { useTargetName } from "./targets";
+import { Things } from "./Things";
 
 type Labels = Record<string, string>;
 interface Props {
@@ -24,6 +25,8 @@ interface Props {
   lang: string;
   /** Languages of the store. */
   locales: string[];
+  /** Blocks of modules that are running. */
+  offered: ModuleBlock[];
   errors: FieldErrors;
   /** What the server calls this block. */
   at: string;
@@ -31,8 +34,18 @@ interface Props {
   onRemove: () => void;
 }
 
+/** A block of a module is called as its author has named it. */
+export function useBlockName(offered: ModuleBlock[]) {
+  const { t, lang } = useI18n();
+  return (c: BlockContent) => {
+    if (c.kind !== "module") return t.content.blocks.names[c.kind];
+    const title = offered.find((o) => o.module === c.module && o.block === c.block)?.title;
+    return title?.[lang] ?? title?.en ?? `${c.module}: ${c.block}`;
+  };
+}
+
 /** One block: a line that says what it is, and everything about it when it is open. */
-export function BlockCard({ block, handle, lang, locales, errors, at, onChange, onRemove }: Props) {
+export function BlockCard({ block, handle, lang, locales, offered, errors, at, onChange, onRemove }: Props) {
   const { t, f } = useI18n();
   const b = t.content.blocks;
   const id = useId();
@@ -44,7 +57,7 @@ export function BlockCard({ block, handle, lang, locales, errors, at, onChange, 
   const [open, setOpen] = useState(() => isBlank(content));
   if (wrong && !open) setOpen(true);
   const wrongTime = !!errors[`${at}.until`];
-  const name = b.names[content.kind];
+  const name = useBlockName(offered)(content);
   const about = "title" in content && content.title ? nameOf(content.title) : "";
   const set = (next: BlockContent) => onChange({ ...block, content: next });
   return (
@@ -59,7 +72,7 @@ export function BlockCard({ block, handle, lang, locales, errors, at, onChange, 
       </header>
       <div id={id} hidden={!open} className="stack">
         <FieldError>{errors[at]}</FieldError>
-        <Content {...{ content, lang, errors }} at={`${at}.content`} raw={at} onChange={set} />
+        <Content {...{ content, lang, errors, offered }} at={`${at}.content`} raw={at} onChange={set} />
         <details open={wrongTime || undefined}>
           <summary>{b.when}</summary>
           <div className="stack">
@@ -90,7 +103,9 @@ export function BlockCard({ block, handle, lang, locales, errors, at, onChange, 
   );
 }
 const isBlank = (c: BlockContent) =>
-  (c.kind === "slides" && !c.slides.length) || (c.kind === "text" && !Object.values(c.html).some(Boolean));
+  (c.kind === "module" && Object.values(c.settings ?? {}).every((v) => !v || (Array.isArray(v) && !v.length))) ||
+  (c.kind === "slides" && !c.slides.length) ||
+  (c.kind === "text" && !Object.values(c.html).some(Boolean));
 function summary(c: BlockContent, t: ReturnType<typeof useI18n>["t"]): string {
   const b = t.content.blocks;
   if (c.kind === "products") return b.sources[c.source.kind];
@@ -108,11 +123,21 @@ interface ContentProps<C> {
   raw: string;
   onChange: (content: BlockContent) => void;
 }
-function Content(p: ContentProps<BlockContent>) {
+function Content(p: ContentProps<BlockContent> & { offered: ModuleBlock[] }) {
   const { t } = useI18n();
   const { content: c, lang, errors, raw, onChange } = p;
   const readOnly = useReadOnly();
   switch (c.kind) {
+    case "module":
+      return (
+        <ModuleFields
+          content={c}
+          offered={p.offered.find((o) => o.module === c.module && o.block === c.block)}
+          errors={errors}
+          at={`${raw}.settings`}
+          onChange={(settings) => onChange({ ...c, settings })}
+        />
+      );
     case "text":
       return (
         <RichText
@@ -400,53 +425,4 @@ function CategoriesOf({ content, lang, errors, raw, onChange }: ContentProps<Of<
       )}
     </div>
   );
-}
-
-/** Chosen things in their order. */
-function Things(p: {
-  kind: "category" | "product";
-  ids: string[];
-  onChange: (ids: string[]) => void;
-  onAdd: () => void;
-  single?: boolean;
-}) {
-  const { t } = useI18n();
-  const b = t.content.blocks;
-  const readOnly = useReadOnly();
-  return (
-    <div className="stack-s">
-      {p.ids.length > 0 && (
-        <Sortable
-          label={b.chosen}
-          items={p.ids}
-          keyOf={(id) => id}
-          nameOf={(_, n) => String(n + 1)}
-          onChange={p.onChange}
-          className={css.lines}
-          disabled={readOnly}
-          row={({ item: id, handle }) => (
-            <div className={css.line}>
-              {handle}
-              <ThingName kind={p.kind} id={id} />
-              {!readOnly && (
-                <IconButton label={t.common.delete} icon={X} onClick={() => p.onChange(p.ids.filter((x) => x !== id))} />
-              )}
-            </div>
-          )}
-        />
-      )}
-      {!readOnly && (
-        <div className="row">
-          <Button icon={Plus} onClick={p.onAdd}>
-            {p.kind === "product" ? b.addProduct : p.single && p.ids.length ? t.content.change : b.pickCategory}
-          </Button>
-        </div>
-      )}
-    </div>
-  );
-}
-function ThingName({ kind, id }: { kind: "category" | "product"; id: string }) {
-  const { t } = useI18n();
-  const name = useTargetName({ kind, id });
-  return <span className={`${css.said} ${name === null ? "soft" : ""}`}>{name === null ? t.content.gone : name}</span>;
 }

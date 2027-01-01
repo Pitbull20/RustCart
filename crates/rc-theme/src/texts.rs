@@ -19,10 +19,17 @@ pub struct Texts {
 }
 
 /// Texts of an owner, in one language. They go before those of the theme.
-pub struct OwnWords(FluentBundle<FluentResource>);
+pub struct OwnWords {
+    id: u64,
+    bundle: FluentBundle<FluentResource>,
+}
 impl OwnWords {
+    /// See [`crate::Theme::id`].
+    pub fn id(&self) -> u64 {
+        self.id
+    }
     /// What does not fit any more, say after an update of the theme, is left out.
-    pub fn new<'a>(locale: &str, words: impl Iterator<Item = (&'a String, &'a String)>) -> Self {
+    pub fn new<'a>(locale: &str, words: impl Iterator<Item = (&'a str, &'a str)>) -> Self {
         let mut bundle = FluentBundle::new_concurrent(locale.parse().into_iter().collect());
         bundle.set_use_isolating(false);
         for (key, value) in words {
@@ -32,7 +39,7 @@ impl OwnWords {
                 tracing::warn!(locale, key, "a text of the owner is broken");
             }
         }
-        OwnWords(bundle)
+        OwnWords { id: crate::next_id(), bundle }
     }
 }
 /// Why a text cannot be used.
@@ -45,25 +52,39 @@ pub enum BadText {
     /// Something in braces that this text does not get.
     Strange(String),
 }
-/// The parser goes into every brace and never asks how deep it is, and when the stack ends, so does the whole program.
-const DEEPEST: usize = 10;
-fn too_deep(value: &str) -> bool {
-    let (mut braces, mut calls) = (0usize, 0usize);
-    value.bytes().any(|b| {
-        match b {
-            b'{' => braces += 1,
-            b'}' => braces = braces.saturating_sub(1),
-            // Outside of braces these are only signs of the text.
-            b'(' if braces > 0 => calls += 1,
-            b')' => calls = calls.saturating_sub(1),
-            _ => {}
+/// How much a template may give to a text, and how much it may get.
+#[derive(Clone, Copy)]
+pub struct Limits {
+    given: usize,
+    got: usize,
+}
+impl Limits {
+    pub const THEME: Limits = Limits { given: usize::MAX, got: usize::MAX };
+    /// A text may repeat what it gets a hundred times, and a module may ask for it in a loop.
+    pub const GUEST: Limits = Limits { given: 1000, got: 16 << 10 };
+
+    pub fn check(self, given: &[(String, Value)]) -> Result<(), String> {
+        let long = given.iter().find(|(_, v)| v.as_str().map_or_else(|| v.len().unwrap_or(0) > 0, |s| s.len() > self.given));
+        match long {
+            Some((name, _)) if self.given < usize::MAX => Err(format!("{name} is longer than {} characters or not a text", self.given)),
+            _ => Ok(()),
         }
-        braces + calls > DEEPEST
-    })
+    }
+    pub fn check_text(self, text: String) -> Result<String, String> {
+        if text.len() > self.got { Err(format!("a text is longer than {} KB", self.got >> 10)) } else { Ok(text) }
+    }
+}
+/// As the database knows it. A text with another name is shown as it is, but nobody can write it in another way.
+fn good_key(key: &str) -> bool {
+    (1..=100).contains(&key.len())
+        && key.starts_with(|c: char| c.is_ascii_lowercase())
+        && key.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 /// One text of an owner as a file of its own.
 fn parse(key: &str, value: &str) -> Option<FluentResource> {
-    if too_deep(value) { None } else { FluentResource::try_new(entry(key, value)).ok() }
+    // Together with the indent: a line of the text must not look like the beginning of another one.
+    let whole = entry(key, value);
+    if rc_kernel::fluent::too_deep(&whole) { None } else { FluentResource::try_new(whole).ok() }
 }
 fn entry(key: &str, value: &str) -> String {
     let lines: String = value.lines().map(|l| format!("\n    {l}")).collect();
@@ -120,18 +141,24 @@ fn split(source: &str) -> BTreeMap<String, String> {
 }
 
 impl Texts {
+    /// The same language may come several times: a child theme changes some of the texts of its parent.
     pub fn load(files: impl Iterator<Item = (String, String)>) -> Result<Self, ThemeError> {
         let (mut all, mut sources) = (HashMap::new(), HashMap::new());
         for (locale, source) in files {
             let bad = |e: String| ThemeError::Texts(format!("locales/{locale}.ftl: {e}"));
+            if rc_kernel::fluent::too_deep(&source) {
+                return Err(bad("too many braces in one text".into()));
+            }
             let language: LanguageIdentifier = locale.parse().map_err(|e| bad(format!("{e:?}")))?;
-            sources.insert(locale.clone(), split(&source));
+            sources.entry(locale.clone()).or_insert_with(BTreeMap::new).extend(split(&source));
             let resource = FluentResource::try_new(source).map_err(|(_, e)| bad(format!("{e:?}")))?;
-            let mut bundle = FluentBundle::new_concurrent(vec![language]);
-            // Invisible marks around every value would get into titles and descriptions for search engines.
-            bundle.set_use_isolating(false);
-            bundle.add_resource(resource).map_err(|e| bad(format!("{e:?}")))?;
-            all.insert(locale, bundle);
+            let bundle = all.entry(locale).or_insert_with(|| {
+                let mut b = FluentBundle::new_concurrent(vec![language]);
+                // Invisible marks around every value would get into titles and descriptions for search engines.
+                b.set_use_isolating(false);
+                b
+            });
+            bundle.add_resource_overriding(resource);
         }
         Ok(Texts { bundles: all, sources })
     }
@@ -139,12 +166,12 @@ impl Texts {
         [locale, locale.split('-').next().unwrap_or_default(), FALLBACK]
     }
 
-    /// Every text of the theme as an owner would see it in this language, with the language that it is really in.
+    /// Every text that an owner may change, as it looks in this language, with the language that it is really in.
     pub fn all(&self, locale: &str) -> BTreeMap<&str, (&str, &str)> {
         let mut out = BTreeMap::new();
         for l in self.of(locale).into_iter().rev() {
             if let Some((l, texts)) = self.sources.get_key_value(l) {
-                out.extend(texts.iter().map(|(k, v)| (k.as_str(), (v.as_str(), l.as_str()))));
+                out.extend(texts.iter().filter(|t| good_key(t.0)).map(|(k, v)| (k.as_str(), (v.as_str(), l.as_str()))));
             }
         }
         out
@@ -157,7 +184,7 @@ impl Texts {
         };
         // One language may use less than another: a plural needs a number, and a plain word does not.
         let given: Vec<BTreeSet<String>> = self.bundles.values().filter_map(allowed).collect();
-        if given.is_empty() {
+        if given.is_empty() || !good_key(key) {
             return Err(BadText::Unknown);
         }
         let mut given: BTreeSet<String> = given.into_iter().flatten().filter(|n| n.starts_with('$')).collect();
@@ -177,7 +204,7 @@ impl Texts {
     /// `pt-BR` → `pt` → `en`. A whole number `n` is also given as `n_text`, written in the way of the language.
     pub fn get(&self, own: Option<&OwnWords>, locale: &str, key: &str, given: &[(String, Value)]) -> Option<String> {
         let theirs = self.of(locale).into_iter().filter_map(|l| self.bundles.get(l));
-        let (bundle, message) = own.map(|o| &o.0).into_iter().chain(theirs).find_map(|b| Some((b, b.get_message(key)?)))?;
+        let (bundle, message) = own.map(|o| &o.bundle).into_iter().chain(theirs).find_map(|b| Some((b, b.get_message(key)?)))?;
         let mut args = FluentArgs::new();
         for (name, v) in given {
             match i64::try_from(v.clone()) {
@@ -205,11 +232,12 @@ impl Texts {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Files;
+    use crate::files::standard;
 
     fn sources() -> Vec<(String, String)> {
-        let read = |n: &str| String::from_utf8(Files::get(n).unwrap().data.into_owned()).unwrap();
-        Files::iter().filter_map(|n| Some((n.strip_prefix("locales/")?.strip_suffix(".ftl")?.to_string(), read(&n)))).collect()
+        let text = |data: &[u8]| String::from_utf8(data.to_vec()).unwrap();
+        let locale = |n: &str| Some(n.strip_prefix("locales/")?.strip_suffix(".ftl")?.to_string());
+        standard().iter().filter_map(|(n, data)| Some((locale(n)?, text(data)))).collect()
     }
 
     #[test]
@@ -248,8 +276,10 @@ mod tests {
             assert_eq!(t.check("find", &endless.repeat(100_000)), Err(BadText::Broken));
         }
         assert_eq!(t.check("find", &":( ".repeat(500)), Ok(()), "sad, but a text");
+        let odd = Texts::load([("en".to_string(), "a_b = x\na-b = y".to_string())].into_iter()).unwrap();
+        assert_eq!((odd.check("a_b", "z"), odd.all("en").len()), (Err(BadText::Unknown), 1), "the database has no place for it");
         let words = BTreeMap::from([("find".to_string(), "Szukaj".to_string()), ("home".into(), "{ broken".into())]);
-        let own = OwnWords::new("pl", words.iter());
+        let own = OwnWords::new("pl", words.iter().map(|(k, v)| (k.as_str(), v.as_str())));
         let say = |key| t.get(Some(&own), "pl", key, &[]).unwrap();
         assert_eq!((say("find").as_str(), say("home").as_str(), say("skip").as_str()), ("Szukaj", "Home", "Skip to content"));
         // Every text can be saved again exactly as it is shown.
@@ -277,8 +307,8 @@ mod tests {
             }
         }
         // And templates do not ask for others.
-        for file in Files::iter().filter(|n| n.ends_with(".html")) {
-            let html = String::from_utf8(Files::get(&file).unwrap().data.into_owned()).unwrap();
+        for (file, data) in standard().iter().filter(|f| f.0.ends_with(".html")) {
+            let html = String::from_utf8(data.to_vec()).unwrap();
             // t("key") and t({"value": "key", …}[value])
             let mut asked: Vec<&str> = html.split(" t(\"").skip(1).filter_map(|p| p.split('"').next()).collect();
             for map in html.split(" t({").skip(1).filter_map(|p| p.split('}').next()) {

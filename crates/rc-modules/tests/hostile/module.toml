@@ -6,7 +6,12 @@ name = { en = "Hostile" }
 [provides]
 admin-source = {}
 scheduled-task = {}
+storefront-block = {}
 event-handler = { events = ["store.updated"], on_error = "retry" }
+
+[[block]]
+code = "trap"
+title = { en = "Trap" }
 
 [permissions]
 net = ["api.novaposhta.ua", "internal.example.com"]

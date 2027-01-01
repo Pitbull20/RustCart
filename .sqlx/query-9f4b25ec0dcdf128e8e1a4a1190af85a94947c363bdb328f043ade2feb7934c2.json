@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select locale as \"locale: String\", description_html, meta_title, meta_description from brand_translation where brand_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "locale: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brand_translation",
+            "name": "locale"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "description_html",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brand_translation",
+            "name": "description_html"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "meta_title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brand_translation",
+            "name": "meta_title"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "meta_description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brand_translation",
+            "name": "meta_description"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "9f4b25ec0dcdf128e8e1a4a1190af85a94947c363bdb328f043ade2feb7934c2"
+}

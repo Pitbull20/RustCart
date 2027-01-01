@@ -18,7 +18,6 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 use std::collections::BTreeMap;
-use std::sync::LazyLock;
 use uuid::Uuid;
 
 /// A short text in several languages: `{"uk": "Колір", "en": "Colour"}`.
@@ -195,48 +194,7 @@ pub(crate) fn read_labels(v: Value) -> Labels {
     serde_json::from_value(v).unwrap_or_default()
 }
 
-const MAX_HTML: usize = 200_000;
-const MAX_DEPTH: usize = 100;
-/// Time of cleaning grows with depth, and forty thousand blocks one inside another take seconds. No text is
-/// written like that. Tags that old pages leave open are not counted.
-fn too_deep(v: &str) -> bool {
-    const FLAT: &[&str] = &[
-        "p", "li", "td", "th", "tr", "dt", "dd", "tbody", "thead", "tfoot", "option", "br", "hr", "img", "col", "wbr", "input", "meta",
-        "link",
-    ];
-    let mut depth = 0usize;
-    for tag in v.split('<').skip(1) {
-        let (closing, tag) = tag.strip_prefix('/').map_or((false, tag), |t| (true, t));
-        let name: String = tag.chars().take_while(char::is_ascii_alphanumeric).collect::<String>().to_ascii_lowercase();
-        if name.is_empty() || FLAT.contains(&name.as_str()) {
-            continue;
-        }
-        depth = if closing { depth.saturating_sub(1) } else { depth + 1 };
-        if depth > MAX_DEPTH {
-            return true;
-        }
-    }
-    false
-}
-/// Descriptions come from people, imports and integrations, and are shown to customers as they are. Scripts,
-/// frames, styles and handlers are removed once, when it is written.
-pub(crate) fn html(field: impl Into<String>, v: &str) -> Result<String> {
-    static CLEANER: LazyLock<ammonia::Builder<'static>> = LazyLock::new(|| {
-        let mut b = ammonia::Builder::default();
-        b.url_schemes(["https", "http", "mailto", "tel"].into());
-        b
-    });
-    if v.len() > MAX_HTML {
-        return Err(invalid("too_long", field, format!("up to {} KB", MAX_HTML / 1000)));
-    }
-    if too_deep(v) {
-        return Err(invalid("too_complex", field, format!("blocks inside of blocks, up to {MAX_DEPTH} levels")));
-    }
-    let clean = CLEANER.clean(&v.replace('\0', "")).to_string().trim().to_string();
-    // An editor leaves an empty paragraph where a person sees nothing.
-    let empty = !clean.contains("<img") && ammonia::Builder::empty().clean(&clean).to_string().replace("&nbsp;", "").trim().is_empty();
-    Ok(if empty { String::new() } else { clean })
-}
+pub(crate) use crate::html::html;
 
 /// In a partial update a missing field means "leave it", and `null` means "remove".
 pub fn given<'de, T: Deserialize<'de>, D: Deserializer<'de>>(d: D) -> Result<Option<Option<T>>, D::Error> {
@@ -346,20 +304,6 @@ pub(crate) fn in_use(code: &'static str, detail: &'static str) -> impl Fn(sqlx::
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn descriptions_lose_everything_that_runs() {
-        let clean = |s: &str| html("x", s).unwrap();
-        assert_eq!(clean("<p onclick=\"evil()\">Hi<script>evil()</script></p>"), "<p>Hi</p>");
-        assert_eq!(clean("<img src=\"/files/1\" onerror=\"evil()\" alt=\"x\">"), "<img src=\"/files/1\" alt=\"x\">");
-        assert!(!clean("<a href=\"javascript:evil()\">x</a>").contains("javascript"));
-        assert!(!clean("<iframe src=\"https://evil.example\"></iframe><style>*{}</style>").contains('<'));
-        assert_eq!(clean("<p>&nbsp;</p><p><br></p>"), "", "what looks empty is empty");
-        assert_eq!(clean("  <p>x</p>\n"), "<p>x</p>", "otherwise saving the same again would be a change");
-        assert!(html("x", &"x".repeat(MAX_HTML + 1)).is_err());
-        assert!(html("x", &"<div>".repeat(5000)).is_err() && html("x", &"<ul><li>".repeat(500)).is_err());
-        assert!(html("x", &"<p>старий опис без закритих тегів<br>".repeat(500)).is_ok());
-    }
 
     #[test]
     fn numbers_are_exact() {

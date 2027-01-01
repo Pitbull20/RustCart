@@ -89,9 +89,23 @@ impl background::Host for State {
         env.app.execute(&Who::system(), &c).await.map_err(trouble)?;
         Ok(Ok(()))
     }
-    fn invalidate(&mut self, _tag: String) -> Result<()> {
-        // The page cache comes at stage E2.
-        self.charge()
+    async fn invalidate(&mut self, tag: String) -> Result<()> {
+        self.charge()?;
+        // A block with such a tag has never been kept, so there is nothing to drop.
+        if !crate::blocks::good_tag(&tag) {
+            return Ok(());
+        }
+        // Old prices are worse than a slow block. Everything of the module is one record, however often it is written.
+        let tag = if self.env.quotas.background.take(RECORD_COST) {
+            tag
+        } else {
+            self.write_log("warn", "too many tags at once: all blocks of the module are forgotten".into(), json!({}));
+            String::new()
+        };
+        let (env, _permit) = self.core_db().await?;
+        // Every process reads it, this one too: see `Modules::refresh`.
+        crate::blocks::drop_tag(&env.app.db, &env.manifest.id, &tag).await.map_err(trouble)?;
+        Ok(())
     }
 }
 struct Publish {

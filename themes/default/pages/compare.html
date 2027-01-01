@@ -1,0 +1,54 @@
+{% extends "layouts/page.html" %}
+{% block title %}{{ t("compare") }} — {{ head.title }}{% endblock %}
+{% block main %}
+{% set trail = [] %}{% include "partials/crumbs.html" %}
+<header class="heading"><h1>{{ t("compare") }}</h1></header>
+{% if page.products %}
+<div class="versus">
+  {% if page.products|length > 1 and page.rows %}
+  <p><label class="check"><input type="checkbox" id="differences"> <span>{{ t("only-differences") }}</span></label></p>
+  {% endif %}
+  <div class="scroll" role="region" aria-label="{{ t("compare") }}" tabindex="0">
+    <table>
+      <thead>
+        <tr>
+          <td></td>
+          {% for x in page.products %}{% set card = x.card %}
+          <th scope="col">
+            <a class="wall" href="{{ card.url }}" tabindex="-1" aria-hidden="true">{% if card.picture %}<img src="/files/{{ card.picture.id }}?w=480" alt="" decoding="async">{% else %}<span class="blank">{{ card.name|first }}</span>{% endif %}</a>
+            {% set price = card.price %}{% include "partials/price.html" %}
+            <a href="{{ card.url }}"{% if card.lang %} lang="{{ card.lang }}"{% endif %}>{{ card.name }}</a>
+            <a class="off" href="{{ x.url }}" rel="nofollow">{{ t("compare-remove") }}<span class="unseen">: {{ card.name }}</span></a>
+          </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% if page.products|map(attribute="brand")|select|list %}
+        <tr{% if page.products|map(attribute="brand")|unique|list|length > 1 %} data-differs{% endif %}>
+          <th scope="row">{{ t("brand") }}</th>
+          {% for x in page.products %}<td>{% if x.brand %}{{ x.brand }}{% else %}<span aria-hidden="true">—</span><span class="unseen">{{ t("not-known") }}</span>{% endif %}</td>{% endfor %}
+        </tr>
+        {% endif %}
+        {% for row in page.rows %}
+        <tr{% if row.differs %} data-differs{% endif %}>
+          <th scope="row"{% if row.name.lang %} lang="{{ row.name.lang }}"{% endif %}>{{ row.name.text }}</th>
+          {% for values in row["values"] %}<td>{% if values %}{% set a = {"unit": row.unit, "values": values} %}{% include "partials/value.html" %}{% else %}<span aria-hidden="true">—</span><span class="unseen">{{ t("not-known") }}</span>{% endif %}</td>{% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<p class="empty">{{ t("compare-empty") }}</p>
+{% endif %}
+{% if page.more %}
+<section aria-labelledby="more">
+  <h2 id="more">{{ t("compare-more") }}</h2>
+  <ul class="shelf">
+    {% for x in page.more %}{% set card = x.card %}{% set href = x.url %}{% include "partials/card.html" %}{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

@@ -12,6 +12,7 @@ pub mod catalog;
 pub mod content;
 pub mod error;
 pub mod exec;
+mod html;
 pub mod media;
 pub mod queue;
 mod search;

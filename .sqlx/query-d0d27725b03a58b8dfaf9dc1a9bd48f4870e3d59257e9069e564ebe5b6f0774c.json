@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select e.draft, e.live, r.files as \"published?\", e.version from theme_edit e\n         left join theme_edit_revision r on r.theme = e.theme and r.number = e.live where e.theme = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "draft",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "theme_edit",
+            "name": "draft"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "live",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "theme_edit",
+            "name": "live"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "published?",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "theme_edit_revision",
+            "name": "files"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "theme_edit",
+            "name": "version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "d0d27725b03a58b8dfaf9dc1a9bd48f4870e3d59257e9069e564ebe5b6f0774c"
+}

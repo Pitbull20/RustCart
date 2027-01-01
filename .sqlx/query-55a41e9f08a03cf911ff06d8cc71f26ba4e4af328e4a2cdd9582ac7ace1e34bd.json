@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select product_id, locale as \"locale: String\", array_agg(tag order by tag collate \"und-x-icu\", tag) as \"tags!\"\n         from product_tag where product_id = any($1) group by 1, 2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "product_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "product_tag",
+            "name": "product_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "locale: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "product_tag",
+            "name": "locale"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "tags!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "55a41e9f08a03cf911ff06d8cc71f26ba4e4af328e4a2cdd9582ac7ace1e34bd"
+}

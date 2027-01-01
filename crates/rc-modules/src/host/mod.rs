@@ -12,6 +12,7 @@ pub use basics::load_locales;
 pub use commerce::{Commerce, NoCommerce, Order, Product, Shipment, ShipmentData, VariantItem};
 
 use crate::bindings::host::types;
+use crate::blocks::Shown;
 use crate::guest_db::SharedDb;
 use crate::journal::{Journal, Line};
 use crate::manifest::Manifest;
@@ -61,6 +62,7 @@ pub struct Env {
     pub upstream: Upstream,
     pub commerce: Arc<dyn Commerce>,
     pub locales: BTreeMap<String, FluentBundle<FluentResource>>,
+    pub shown: Arc<Shown>,
     pub memory: MemoryPool,
     pub journal: Journal,
     pub quotas: Quotas,

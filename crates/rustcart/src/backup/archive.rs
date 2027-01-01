@@ -21,6 +21,9 @@ pub fn module(i: usize) -> String {
 pub fn file(i: usize) -> String {
     format!("files/{i}")
 }
+fn of_theme(i: usize) -> String {
+    format!("themes/{i}")
+}
 
 #[derive(Serialize, Deserialize)]
 pub struct Contents {
@@ -30,6 +33,9 @@ pub struct Contents {
     pub tables: Tables,
     pub modules: Vec<SavedModule>,
     pub files: BTreeMap<String, FileSum>,
+    /// Files of themes by their paths, `sea/pages/home.html`. Older copies do not have them.
+    #[serde(default)]
+    pub themes: BTreeMap<String, FileSum>,
 }
 #[derive(Serialize, Deserialize)]
 pub struct SavedModule {
@@ -45,8 +51,8 @@ pub struct FileSum {
     sha256: String,
 }
 impl Contents {
-    pub fn new(tables: Tables, modules: Vec<SavedModule>, files: BTreeMap<String, FileSum>) -> Self {
-        Contents { format: FORMAT, version: VERSION.into(), created_at: Time::now(), tables, modules, files }
+    pub fn new(tables: Tables, modules: Vec<SavedModule>, files: BTreeMap<String, FileSum>, themes: BTreeMap<String, FileSum>) -> Self {
+        Contents { format: FORMAT, version: VERSION.into(), created_at: Time::now(), tables, modules, files, themes }
     }
 }
 
@@ -70,6 +76,40 @@ pub async fn fetch_files(files: &Files, work: &Path) -> Result<BTreeMap<String, 
     Ok(out)
 }
 
+/// Without them the restored shop would silently look like the standard one. What a designer keeps in the folder
+/// besides the theme itself is not taken.
+pub fn fetch_themes(root: &Path, work: &Path) -> Result<BTreeMap<String, FileSum>> {
+    std::fs::create_dir(work.join("themes"))?;
+    let mut all = BTreeMap::new();
+    for code in rc_theme::folders(root) {
+        match rc_theme::files::read(&root.join(&code)) {
+            Ok(files) => all.extend(files.into_iter().map(|(path, data)| (format!("{code}/{path}"), data))),
+            Err(e) => tracing::error!(theme = code, error = %e, "a theme is not in the backup"),
+        }
+    }
+    let mut out = BTreeMap::new();
+    for (i, (path, data)) in all.into_iter().enumerate() {
+        std::fs::write(work.join(of_theme(i)), &data)?;
+        out.insert(path, FileSum { bytes: data.len() as u64, sha256: hex::encode(Sha256::digest(&data)) });
+    }
+    Ok(out)
+}
+/// A theme that is already there is left as it is: nobody knows which of the two is newer.
+pub fn put_themes(contents: &Contents, work: &Path, root: &Path) -> Result {
+    let there = rc_theme::folders(root);
+    for (i, path) in contents.themes.keys().enumerate() {
+        let Some((code, inside)) = path.split_once('/') else { continue };
+        if !rc_theme::good_code(code) || !rc_theme::files::allowed(inside) || there.iter().any(|t| t == code) {
+            tracing::warn!(file = path, "not restored: there is a theme with this name already");
+            continue;
+        }
+        let to = root.join(code).join(inside);
+        std::fs::create_dir_all(to.parent().unwrap_or(root))?;
+        std::fs::copy(work.join(of_theme(i)), to)?;
+    }
+    Ok(())
+}
+
 /// The file appears under its name only when it is complete.
 pub fn pack(work: TempDir, contents: &Contents, ring: &Keyring, to: &Path) -> Result {
     let draft = work.path().join("ready");
@@ -80,7 +120,7 @@ pub fn pack(work: TempDir, contents: &Contents, ring: &Keyring, to: &Path) -> Re
     h.set_mode(0o600);
     tar.append_data(&mut h, "contents.json", &list[..])?;
     let modules = contents.modules.iter().enumerate().filter(|(_, m)| m.error.is_none()).map(|(i, _)| module(i));
-    let files = (0..contents.files.len()).map(file);
+    let files = (0..contents.files.len()).map(file).chain((0..contents.themes.len()).map(of_theme));
     for name in std::iter::once(CORE.to_string()).chain(modules).chain(files) {
         tar.append_path_with_name(work.path().join(&name), &name)?;
     }
@@ -108,8 +148,10 @@ pub fn unpack(dir: &Path, ring: &Keyring, from: &Path) -> Result<(TempDir, Conte
     if contents.format != FORMAT {
         return Err(format!("the backup is made by another RustCart, {}", contents.version).into());
     }
-    for (i, (key, sum)) in contents.files.iter().enumerate() {
-        if hash_file(&work.path().join(file(i)))? != sum.sha256 {
+    let files = contents.files.iter().enumerate().map(|(i, f)| (file(i), f));
+    let themes = contents.themes.iter().enumerate().map(|(i, f)| (of_theme(i), f));
+    for (name, (key, sum)) in files.chain(themes) {
+        if hash_file(&work.path().join(name))? != sum.sha256 {
             return Err(format!("file {key} in the backup is damaged").into());
         }
     }

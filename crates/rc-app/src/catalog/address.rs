@@ -15,6 +15,7 @@ pub type NewAddresses = BTreeMap<String, Option<String>>;
 pub(crate) const PRODUCT: &str = "product";
 pub(crate) const CATEGORY: &str = "category";
 pub(crate) const PAGE: &str = "page";
+pub(crate) const BRAND: &str = "brand";
 
 /// First parts of addresses that belong to the program, now or at the next stages.
 const RESERVED: &[&str] = &[
@@ -28,6 +29,7 @@ const RESERVED: &[&str] = &[
     "checkout",
     "account",
     "compare",
+    "brands",
     "wishlist",
     "index.php",
     "robots.txt",

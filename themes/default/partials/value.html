@@ -1,0 +1,2 @@
+{# Values of one attribute: `a` has a unit and `values`. #}
+{% for v in a.values %}{% if v.kind == "number" %}{{ v.value|number }}{% if a.unit %}&nbsp;{{ a.unit }}{% endif %}{% elif v.kind == "bool" %}{{ t("yes") if v.value else t("no") }}{% elif v.kind == "date" %}{{ v.value|date }}{% else %}<span{% if v.value.lang %} lang="{{ v.value.lang }}"{% endif %}>{{ v.value.text }}</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}

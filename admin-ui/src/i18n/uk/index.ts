@@ -12,6 +12,7 @@ import shell from "./shell";
 import shop from "./shop";
 import system from "./system";
 import team from "./team";
+import themes from "./themes";
 
 export default {
   auth,
@@ -28,4 +29,5 @@ export default {
   shop,
   system,
   team,
+  themes,
 };

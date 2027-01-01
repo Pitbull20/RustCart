@@ -306,7 +306,10 @@ async fn list_finds_and_pages_without_gaps() {
     let shirts = s.category("Футболки", Some(clothes)).await;
     let brand =
         s.t.app
-            .execute(&s.owner, &SaveBrand { id: None, changes: BrandChanges { name: Some("Ґава 100%".into()), media_id: None } })
+            .execute(
+                &s.owner,
+                &SaveBrand { id: None, version: None, changes: BrandChanges { name: Some("Ґава 100%".into()), ..Default::default() } },
+            )
             .await
             .unwrap();
     for n in 0..25 {
@@ -370,7 +373,12 @@ async fn list_finds_and_pages_without_gaps() {
 
     // Renaming a brand reaches its products in the background.
     s.t.app
-        .execute(&s.owner, &SaveBrand { id: Some(brand), changes: BrandChanges { name: Some("Сорока".into()), media_id: None } })
+        .execute(
+            &s.owner,
+            &SaveBrand {
+                id: Some(brand), version: None, changes: BrandChanges { name: Some("Сорока".into()), ..Default::default() }
+            },
+        )
         .await
         .unwrap();
     let stop = CancellationToken::new();

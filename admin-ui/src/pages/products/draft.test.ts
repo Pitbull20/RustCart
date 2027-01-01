@@ -4,6 +4,7 @@ import { format } from "../../i18n/format";
 import uk from "../../i18n/uk";
 import { checkProduct } from "./check";
 import { changesOf, mergeProducts, type ProductDraft, readProduct } from "./draft";
+import { addTags } from "./tags";
 
 const meta: CatalogMeta = {
   languages: ["uk", "en"],
@@ -39,6 +40,8 @@ const product: Product = {
   attributes: { power: { kind: "number", value: "1.5" }, care: { kind: "text", value: { uk: "Прати" } } },
   options: ["size"],
   variants: [variant("a", "149.9", ["one"]), variant("b", "10.005")],
+  relations: { related: ["x"] },
+  tags: { uk: ["літо"], pl: ["lato"] },
   created_at: "",
   updated_at: "",
   version: 3,
@@ -129,4 +132,14 @@ test("variants of another set of options are not mixed", () => {
   const other = edit((x) => ({ options: ["size", "color"], variants: x.variants }));
   // Mine is the set, but variants that they have deleted have to be made anew.
   expect(mergeProducts(read(), other, theirs).variants.map((v) => v.id)).toEqual([null, null]);
+});
+test("only the reasons and languages that have been touched are sent", () => {
+  const d = read();
+  expect(d.relations).toEqual({ accessory: [], related: ["x"], upsell: [], cross_sell: [] });
+  const relations = { ...d.relations, accessory: ["y"] };
+  const tags = { ...d.tags, uk: addTags(["літо"], " Літо, на  дачу,, ") };
+  expect(changesOf({ relations, tags }, d, meta.languages)).toEqual({
+    relations: { accessory: ["y"] },
+    tags: { uk: ["літо", "на дачу"] },
+  });
 });

@@ -1,0 +1,13 @@
+id = "acme.faq"
+version = "0.1.0"
+api = "0.2"
+name = { en = "Questions and answers", uk = "Питання й відповіді" }
+description = { en = "A block with answers to what customers ask most often.", uk = "Блок із відповідями на те, що покупці питають найчастіше." }
+
+[provides]
+storefront-block = {}
+
+[[block]]
+code = "faq"
+title = { en = "Questions and answers", uk = "Питання й відповіді" }
+about = { en = "Every answer opens when its question is pressed.", uk = "Кожна відповідь відкривається, коли натиснути на питання." }

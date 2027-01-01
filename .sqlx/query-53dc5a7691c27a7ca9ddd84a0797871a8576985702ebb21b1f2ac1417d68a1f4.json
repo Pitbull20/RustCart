@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select now() as \"now!: Time\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "now!: Time",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "53dc5a7691c27a7ca9ddd84a0797871a8576985702ebb21b1f2ac1417d68a1f4"
+}

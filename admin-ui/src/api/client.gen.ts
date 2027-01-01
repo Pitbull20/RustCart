@@ -162,11 +162,35 @@ export type BlockContent = {
   ids?: string[];
   kind: "categories";
   title?: Record<string, string>;
+} | ModuleContent & {
+  kind: "module";
 };
 
+export interface Brand {
+  /** Of its page, in all languages. Empty for a moment after a store or a brand has come from an older version. */
+  address: string;
+  id: string;
+  media_id?: string | null;
+  name: string;
+  translations: Record<string, BrandText>;
+  /** Pass it back when saving. */
+  version: number;
+}
+
+/** Missing fields stay as they are. */
 export interface BrandChanges {
+  /** `null` makes a new one out of the name. The old one leads to the new one. */
+  address?: string | null;
   media_id?: string | null;
   name?: string | null;
+  /** What is not mentioned stays as it is; `null` removes the entry. */
+  translations?: Record<string, null | BrandText> | null;
+}
+
+export interface BrandText {
+  description_html?: string;
+  meta_description?: string;
+  meta_title?: string;
 }
 
 export interface BrandView {
@@ -312,6 +336,12 @@ export interface Created {
   id: string;
 }
 
+export interface EditFiles {
+  /** By path. `null` returns the file of the folder. Files that are not mentioned stay as they are. */
+  changes: Record<string, string | null>;
+  version?: number | null;
+}
+
 export interface EnableTotp {
   code: string;
   offer: string;
@@ -330,6 +360,30 @@ export interface Failed {
   /** Pass it to `retry`. */
   id: string;
   what: string;
+}
+
+export interface FileText {
+  /** The theme that `text` is of. */
+  from: string;
+  /** What is there without changes made in the admin panel: of the folder, or of the parent. */
+  original?: string | null;
+  /** As it is in the draft, or as everybody sees it. */
+  text: string;
+  /** Pass it back when saving. */
+  version: number;
+}
+
+export interface FilesOfTheme {
+  files: ThemeFile[];
+  has_draft: boolean;
+  live?: number | null;
+  /** The draft cannot be built, so it cannot be published. */
+  problem?: string | null;
+  revisions: ThemeRevision[];
+  /** Stores that will be seen in another way after publishing. */
+  stores: string[];
+  /** Pass it back when changing something. 0 if nobody has touched it yet. */
+  version: number;
 }
 
 /** How a title has been understood. */
@@ -531,6 +585,25 @@ export interface Menus {
   standard: MenuLine[];
 }
 
+/** A block that the owner may put on a page. */
+export interface ModuleBlock {
+  about: Record<string, string>;
+  block: string;
+  module: string;
+  module_name: Record<string, string>;
+  /** JSON Schema of its settings. `null` if it has none. */
+  settings_schema?: Record<string, unknown> | null;
+  title: Record<string, string>;
+}
+
+/** Made by a module. If the module is off, there is nothing on the page. */
+export interface ModuleContent {
+  block: string;
+  module: string;
+  /** By the schema of the block. */
+  settings?: Record<string, unknown>;
+}
+
 export interface ModuleState {
   id: string;
   last_error?: string | null;
@@ -682,6 +755,12 @@ export interface Password {
   password: string;
 }
 
+export interface PatchBrand {
+  changes: BrandChanges;
+  /** From the last read; protects from overwriting somebody else's changes. */
+  version?: number | null;
+}
+
 export interface PatchCategory {
   changes: CategoryChanges;
   /** From the last read; protects from overwriting somebody else's changes. */
@@ -777,10 +856,13 @@ export interface Product {
   /** Option types that variants differ in. */
   options: string[];
   qty_step: string;
+  /** Other products that this one leads to, by the reason. */
+  relations: Record<string, string[]>;
   /** `draft`, `active` or `archived`. */
   status: string;
   /** Where it is sold. */
   stores: string[];
+  tags: Record<string, string[]>;
   tax_class_id: string;
   translations: Record<string, ProductText>;
   updated_at: Time;
@@ -808,8 +890,12 @@ export interface ProductChanges {
   /** Changing the set of options needs `variants` too. */
   options?: string[] | null;
   qty_step?: string | null;
+  /** Reasons that are not mentioned stay as they are. */
+  relations?: Record<string, string[]> | null;
   status?: string | null;
   stores?: string[] | null;
+  /** Languages that are not mentioned stay as they are. */
+  tags?: Record<string, string[]> | null;
   tax_class_id?: string | null;
   /** What is not mentioned stays as it is; `null` removes the entry. */
   translations?: Record<string, null | ProductText> | null;
@@ -883,6 +969,10 @@ export interface Publish {
   version?: number | null;
 }
 
+export interface PublishFiles {
+  version: number;
+}
+
 export interface PutDraft {
   /** `null` throws the draft away. */
   slots?: Record<string, Block[]> | null;
@@ -894,6 +984,10 @@ export interface PutMenu {
   items?: MenuLine[] | null;
   /** From the last read; 0 if there was no menu. */
   version?: number | null;
+}
+
+export interface PutOn {
+  theme: string;
 }
 
 export interface PutSettings {
@@ -921,6 +1015,12 @@ export interface Resolve {
 
 export interface Revert {
   /** `null`: as the theme has it. */
+  revision?: number | null;
+  version?: number | null;
+}
+
+export interface RevertFiles {
+  /** `null`: files of the folder, without any changes. */
   revision?: number | null;
   version?: number | null;
 }
@@ -1003,6 +1103,23 @@ export interface StaffView {
   status: string;
 }
 
+export interface StoreTheme {
+  /** What the rest is about. */
+  code: string;
+  /** The theme cannot be built, and the last version that could is shown. */
+  problem?: string | null;
+  /** Fields of the form, as `theme.toml` describes them. */
+  settings: Record<string, unknown>[];
+  /** Goes to the address of the shop as `?theme=…` and lets anybody see it in this theme for a day. */
+  trial: string;
+  /** Only what differs from the defaults. */
+  values: Record<string, unknown>;
+  /** Pass it back when saving. */
+  version: number;
+  /** What the store wears. */
+  worn: string;
+}
+
 export interface StoreView {
   code: string;
   /** Where the store sells from. Its taxes are in the prices that strangers see. */
@@ -1067,6 +1184,38 @@ export interface Taxes {
   rates: TaxRate[];
 }
 
+export interface ThemeFile {
+  bytes: number;
+  /** Changed in the admin panel, and everybody sees it. */
+  changed: boolean;
+  /** Changed in the draft. */
+  drafted: boolean;
+  /** The theme whose file is in use: a parent if this one does not cover it. */
+  from: string;
+  path: string;
+  /** Pictures and fonts are changed only in the folder. */
+  text: boolean;
+}
+
+export interface ThemeLine {
+  code: string;
+  description: string;
+  /** Empty if the theme cannot be read. */
+  name: string;
+  /** Why it cannot be put on. */
+  problem?: string | null;
+  version: string;
+}
+
+export interface ThemeRevision {
+  /** Which files are not as in the folder. */
+  files: string[];
+  number: number;
+  published_at: Time;
+  /** `null` if this person is not here any more. */
+  published_by?: string | null;
+}
+
 /** RFC 3339, UTC */
 export type Time = string;
 
@@ -1077,6 +1226,12 @@ export interface TotpOffer {
   secret: string;
   /** For the QR code. */
   uri: string;
+}
+
+export interface Tune {
+  /** All that has to differ from the defaults. What is not mentioned is as the theme has it. */
+  values: Record<string, unknown>;
+  version?: number | null;
 }
 
 export interface UploadForm {
@@ -1132,6 +1287,8 @@ export interface VariantInput {
 
 export interface Word {
   key: string;
+  /** If it is a text of a module and not of the theme. */
+  module?: string | null;
   /** What the owner has written instead. */
   own?: string | null;
   /** The text of the theme. */
@@ -1209,10 +1366,13 @@ export const listBrands = (signal?: AbortSignal) =>
 export const createBrand = (a: { body: BrandChanges }, signal?: AbortSignal) =>
   send<Created>("POST", "/brands", { body: a.body, signal });
 
+export const getBrand = (a: { id: string }, signal?: AbortSignal) =>
+  send<Brand>("GET", `/brands/${encodeURIComponent(a.id)}`, { signal });
+
 export const deleteBrand = (a: { id: string }, signal?: AbortSignal) =>
   send<void>("DELETE", `/brands/${encodeURIComponent(a.id)}`, { signal });
 
-export const updateBrand = (a: { id: string; body: BrandChanges }, signal?: AbortSignal) =>
+export const updateBrand = (a: { id: string; body: PatchBrand }, signal?: AbortSignal) =>
   send<void>("PATCH", `/brands/${encodeURIComponent(a.id)}`, { body: a.body, signal });
 
 /** Languages, currencies and tax classes that forms of the catalogue are drawn from. */
@@ -1438,7 +1598,24 @@ export const listMenus = (a: { store: string }, signal?: AbortSignal) =>
 export const saveMenu = (a: { store: string; slot: string; body: PutMenu }, signal?: AbortSignal) =>
   send<void>("PUT", `/stores/${encodeURIComponent(a.store)}/menus/${encodeURIComponent(a.slot)}`, { body: a.body, signal });
 
-/** Every text of the theme together with what the owner has written instead. */
+/** Blocks that running modules offer. */
+export const moduleBlocks = (a: { store: string }, signal?: AbortSignal) =>
+  send<ModuleBlock[]>("GET", `/stores/${encodeURIComponent(a.store)}/module-blocks`, { signal });
+
+export const storeTheme = (a: { store: string; theme?: string | null }, signal?: AbortSignal) =>
+  send<StoreTheme>("GET", `/stores/${encodeURIComponent(a.store)}/theme`, { query: { theme: a.theme }, signal });
+
+/** All visitors see the store in it at once. */
+export const chooseTheme = (a: { store: string; body: PutOn }, signal?: AbortSignal) =>
+  send<void>("PUT", `/stores/${encodeURIComponent(a.store)}/theme`, { body: a.body, signal });
+
+export const tuneTheme = (a: { store: string; code: string; body: Tune }, signal?: AbortSignal) =>
+  send<void>("PUT", `/stores/${encodeURIComponent(a.store)}/theme/${encodeURIComponent(a.code)}/settings`, { body: a.body, signal });
+
+/**
+ * Every text of the theme together with what the owner has written instead. Texts of modules go after them, with the
+ * module in front of the key: `acme.faq/title`.
+ */
 export const getWords = (a: { store: string; locale: string }, signal?: AbortSignal) =>
   send<Word[]>("GET", `/stores/${encodeURIComponent(a.store)}/words/${encodeURIComponent(a.locale)}`, { signal });
 
@@ -1477,3 +1654,26 @@ export const updateRate = (a: { id: string; body: TaxRateInput }, signal?: Abort
 
 export const deleteRate = (a: { id: string }, signal?: AbortSignal) =>
   send<void>("DELETE", `/taxes/rates/${encodeURIComponent(a.id)}`, { signal });
+
+/** Folders of themes, the standard one first. */
+export const listThemes = (signal?: AbortSignal) =>
+  send<ThemeLine[]>("GET", "/themes", { signal });
+
+export const themeFile = (a: { code: string; path: string }, signal?: AbortSignal) =>
+  send<FileText>("GET", `/themes/${encodeURIComponent(a.code)}/file`, { query: { path: a.path }, signal });
+
+/** Files of the theme and of those that it is made of. */
+export const themeFiles = (a: { code: string }, signal?: AbortSignal) =>
+  send<FilesOfTheme>("GET", `/themes/${encodeURIComponent(a.code)}/files`, { signal });
+
+/** Goes to the draft. Asks for the password: files run in browsers of those who work here. */
+export const editTheme = (a: { code: string; body: EditFiles }, signal?: AbortSignal) =>
+  send<void>("PATCH", `/themes/${encodeURIComponent(a.code)}/files`, { body: a.body, signal });
+
+/** Shows the draft to everybody, if it can be built. */
+export const publishTheme = (a: { code: string; body: PublishFiles }, signal?: AbortSignal) =>
+  send<void>("POST", `/themes/${encodeURIComponent(a.code)}/publish`, { body: a.body, signal });
+
+/** Shows what has already been on show once. The draft is thrown away. */
+export const revertTheme = (a: { code: string; body: RevertFiles }, signal?: AbortSignal) =>
+  send<void>("POST", `/themes/${encodeURIComponent(a.code)}/revert`, { body: a.body, signal });

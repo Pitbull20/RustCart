@@ -1,6 +1,6 @@
 //! Starting and stopping the server and the worker.
 
-use crate::{Result, backup, modules, open, prepare};
+use crate::{Result, backup, metrics, modules, open, prepare};
 use rc_app::worker::{JobError, Worker};
 use rc_app::{App, AppError, Who, auth, staff, system};
 use rc_infra::Config;
@@ -40,6 +40,7 @@ pub async fn serve(config: Config, with_worker: bool) -> Result {
             "trusted_proxies is empty, so all visitors look like one address, and wrong passwords of one of them block everybody"
         );
     }
+    metrics::serve(&app, &config).await?;
     system::ensure_schedules(&app).await?;
     rc_app::catalog::ready::mend_later(&app).await?;
     // A big shop is read for a second or two, and it is better if the first visitor does not wait for that.
@@ -52,8 +53,8 @@ pub async fn serve(config: Config, with_worker: bool) -> Result {
     let web = Web {
         app: app.clone(),
         modules,
-        theme: rc_theme::Theme::load()?,
-        words: Default::default(),
+        themes: rc_theme::Themes::new(Some(config.data_dir.join("themes")))?,
+        wardrobe: Default::default(),
         config: Arc::new(Options {
             public_url: config.public_url.clone(),
             trusted_proxies: config.trusted_proxies.clone(),
@@ -83,6 +84,7 @@ pub async fn serve(config: Config, with_worker: bool) -> Result {
 
 pub async fn worker(config: Config) -> Result {
     let app = open(&config).await?;
+    metrics::serve(&app, &config).await?;
     let modules = modules(&app, &config).await?;
     tokio::spawn(modules.clone().follow());
     let stop = CancellationToken::new();

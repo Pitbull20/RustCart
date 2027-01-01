@@ -17,6 +17,7 @@ wasmtime::component::bindgen!({
         "rustcart:module/shipments.get": async | trappable,
         "rustcart:module/background.enqueue": async | trappable,
         "rustcart:module/background.publish": async | trappable,
+        "rustcart:module/background.invalidate": async | trappable,
         default: trappable,
     },
     exports: { default: async },

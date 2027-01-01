@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { changed, merge, mergeLists, same } from "./same";
+import { catchUp, changed, merge, mergeLists, same } from "./same";
 
 test("compares data, not references", () => {
   expect(same({ a: [1, { b: null }] }, { a: [1, { b: null }] })).toBe(true);
@@ -33,4 +33,22 @@ test("lists come together by their items", () => {
     // "d" is deleted by me, "e" is added by them.
     item("e", "5"),
   ]);
+});
+test("what is typed while it is being saved stays", () => {
+  const sent = { name: "Чай ", note: "", rows: [{ key: "new", id: null as string | null, price: "1" }] };
+  const saved = { name: "Чай", note: "", rows: [{ key: "7", id: "7" as string | null, price: "1.00" }] };
+  // Nothing has been typed: it is as the server has written it down.
+  expect(catchUp(sent, structuredClone(sent), saved)).toBe(saved);
+  expect(catchUp(sent, { ...sent, note: "Свіжий" }, saved)).toEqual({ ...saved, note: "Свіжий" });
+});
+test("an item that has just been saved is not made twice", () => {
+  const row = (key: string, price: string, id: string | null = null) => ({ key, id, price });
+  const lists = (base: { rows: ReturnType<typeof row>[] }, mine: typeof base, theirs: typeof base) => ({
+    rows: mergeLists(base.rows, mine.rows, theirs.rows),
+  });
+  const sent = { rows: [row("a", "1", "a"), row("new", "2")] };
+  const now = { rows: [row("a", "1", "a"), row("new", "25"), row("newer", "3")] };
+  const saved = { rows: [row("a", "1", "a"), row("b", "2", "b")] };
+  expect(catchUp(sent, now, saved, lists)).toEqual({ rows: [row("a", "1", "a"), row("b", "25", "b"), row("newer", "3")] });
+  expect(catchUp(sent, now, saved)).toEqual({ rows: [row("a", "1", "a"), row("b", "25", "b"), row("newer", "3")] });
 });

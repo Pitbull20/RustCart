@@ -1,3 +1,83 @@
 name = "Shelf"
-version = "1.0.0"
+version = "1.1.0"
 description = "The standard theme of RustCart: goods stand on a shelf, prices hang on its edge."
+styles = ["shop.css"]
+scripts = ["shop.js"]
+
+# What an owner may change without touching files. Values are `settings.ink` in templates and `var(--ink)` in styles.
+
+[[settings]]
+name = "logo"
+kind = "picture"
+label = { en = "Logo", uk = "Логотип" }
+hint = { en = "Instead of the name of the shop in the header.", uk = "Замість назви магазину в шапці." }
+
+[[settings]]
+name = "ink"
+kind = "color"
+default = "#15181b"
+on = ["paper", "wall", "accent"]
+label = { en = "Text, lines and buttons", uk = "Текст, лінії й кнопки" }
+
+[[settings]]
+name = "paper"
+kind = "color"
+default = "#ffffff"
+label = { en = "Background", uk = "Тло" }
+
+[[settings]]
+name = "wall"
+kind = "color"
+default = "#eff1ee"
+label = { en = "Behind the photos", uk = "За фото товарів" }
+
+[[settings]]
+name = "accent"
+kind = "color"
+default = "#ffd91a"
+label = { en = "Discounts and highlights", uk = "Знижки й виділення" }
+
+[[settings]]
+name = "letters"
+kind = "choice"
+default = "commissioner"
+label = { en = "Font of texts", uk = "Шрифт тексту" }
+choices = [
+  { value = "commissioner", label = { en = "Commissioner" }, css = 'Commissioner, "Segoe UI", "Noto Sans", sans-serif' },
+  { value = "system", label = { en = "As on the device", uk = "Як на пристрої" }, css = 'system-ui, "Segoe UI", "Noto Sans", sans-serif' },
+  { value = "serif", label = { en = "With serifs", uk = "Із зарубками" }, css = 'Georgia, "Noto Serif", serif' },
+]
+
+[[settings]]
+name = "headings"
+kind = "choice"
+default = "commissioner"
+label = { en = "Font of headings", uk = "Шрифт заголовків" }
+choices = [
+  { value = "commissioner", label = { en = "Commissioner" }, css = 'Commissioner, "Segoe UI", "Noto Sans", sans-serif' },
+  { value = "system", label = { en = "As on the device", uk = "Як на пристрої" }, css = 'system-ui, "Segoe UI", "Noto Sans", sans-serif' },
+  { value = "serif", label = { en = "With serifs", uk = "Із зарубками" }, css = 'Georgia, "Noto Serif", serif' },
+]
+
+[[settings]]
+name = "corner"
+kind = "number"
+default = 0
+min = 0
+max = 1.5
+unit = "rem"
+label = { en = "Round corners", uk = "Заокруглення кутів" }
+
+[[settings]]
+name = "blend"
+kind = "switch"
+default = true
+label = { en = "Photos on white melt into the background", uk = "Фото на білому зливаються з тлом" }
+hint = { en = "Switch it off if the background is dark.", uk = "Вимкніть, якщо тло темне." }
+
+[[settings]]
+name = "compare"
+kind = "switch"
+default = true
+label = { en = "Comparing products", uk = "Порівняння товарів" }
+hint = { en = "A link under every product that puts it next to others.", uk = "Посилання біля кожного товару, що ставить його поруч з іншими." }

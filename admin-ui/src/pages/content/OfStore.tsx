@@ -10,6 +10,7 @@ import { CatalogGate } from "../catalog/Catalog";
 
 /** The last one chosen, for all sections about the look: the menu on the left leads to them without a store. */
 let last: string | null = null;
+export const lastStore = () => last;
 
 interface Props {
   title: string;

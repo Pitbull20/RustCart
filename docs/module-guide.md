@@ -127,10 +127,57 @@ The same file can be uploaded in the admin UI, which first shows the owner what 
 | `event-handler = { events = ["store.updated"] }` | `event_handler` | `events::EventHandler` | after every such event, in order |
 | `scheduled-task` | `scheduled_task` | `tasks::ScheduledTask` | by `[[schedule]]` or `background::enqueue` |
 | `admin-source` | `admin_source` | `admin::AdminSource` | for `[[admin.page]]` |
+| `storefront-block` | `storefront_block` | `blocks::StorefrontBlock` | for `[[block]]`, see [below](#blocks-on-pages) |
 
 The full list, including payments, taxes and prices, is in [`wit/capabilities.wit`](../wit/capabilities.wit). The shop does not call the rest yet. Shipping is called from stage E3, when checkout appears; until then only `rustcart` itself and tests call it.
 
 Events of the core so far: `store.created`, `store.updated`, `setting.changed`, `module.installed`, `module.updated`, and `created`, `updated`, `deleted` for `product`, `category`, `brand`, `option` and `attribute`, for example `product.updated`. The payload of an update has `fields`: which parts have changed. An import of a hundred thousand products sends as many events.
+
+## Blocks on pages
+
+A block is something that the owner puts on a page of the shop next to banners and products. A complete example is [`modules/faq`](../modules/faq).
+
+```
+module.toml
+blocks/faq.schema.json      settings of the block, optional
+templates/faq.html          how it looks
+locales/en.ftl, uk.ftl      its texts
+src/lib.rs
+```
+
+```toml
+# module.toml
+[provides]
+storefront-block = {}
+
+[[block]]
+code = "faq"
+title = { en = "Questions and answers", uk = "Питання й відповіді" }
+about = { en = "Every answer opens when its question is pressed." }
+```
+
+The module gets the settings of the block and the page (`{"kind": "product", "entity_id": "…"}`; kinds are `home`, `category`, `product`, `page`, `search`), and returns data for a template:
+
+```text
+impl StorefrontBlock for Faq {
+    fn render(ctx: CallContext, block: String, settings: String, page: String) -> Result<BlockOutput> {
+        let s: Settings = serde_json::from_str(&settings)?;
+        show("faq.html", &s, 3600) // remember it for an hour
+    }
+}
+```
+
+**Time.** A page waits for a module for 0.2 seconds. The call itself may take 4: its answer is kept for the next visitors. What is older than `cache_seconds` is still shown while a fresh answer is being made. Every combination of settings, page, language and currency is kept apart, and nothing about the visitor is known. `background::invalidate("tag")` drops answers that had this tag in `cache_tags`, in all processes, within two seconds; saving settings of the module drops all of them. After thousands of tags in a row all blocks of the module are dropped at once: slower for a moment, but never old. 0 seconds means that the module is asked every time.
+
+**Templates** are a small part of Jinja: `{{ }}`, `if`, `for`, `include "…"`, comparisons, `and`, `or`, `not`, `-`, `%`, the function `t`, the filters `money`, `number`, `date`, `sign`, `length`, `first`, `last`, `default`, `upper`, `lower` and the tests `defined`, `undefined`, `none`, `odd`, `even`. There are no variables, macros, lists and putting texts together: do it in the module. A template sees `data`, `locale` and `direction`; a name that does not exist is a mistake.
+
+The result is cleaned: no scripts, `style`, `id`, `data-…`, forms and frames. Use classes of the theme (`prose`, `shelf`, `button`) and ordinary HTML such as `<details>`. A theme may have its own template for your block, so describe your data in the README. Names of texts are lowercase letters, digits and dashes: others work, but the owner cannot change them.
+
+**Limits:** 64 KB of data and of a template, 256 KB of HTML and 5000 tags in it, 0.5 seconds to show a block, 500 words and signs inside of one `{{ }}`, 1000 characters for an argument of `t`, 4 KB for one text, 256 KB for a language, 1 MB and 10,000 texts in all of them, 1 MB of templates, 64 KB of settings, 50 tags of up to 200 bytes.
+
+Mistakes do not break the page: the block is not there, and the reason is in the log of the module.
+
+Settings are described the same way as those of the module. `"x-multiline": true` makes a field of several lines. Secrets are not allowed here.
 
 ## Permissions
 

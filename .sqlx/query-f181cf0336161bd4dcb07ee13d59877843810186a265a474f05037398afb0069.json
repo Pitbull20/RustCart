@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select version from theme_change",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "version",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "theme_change",
+            "name": "version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f181cf0336161bd4dcb07ee13d59877843810186a265a474f05037398afb0069"
+}

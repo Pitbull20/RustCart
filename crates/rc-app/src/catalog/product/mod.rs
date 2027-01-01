@@ -1,10 +1,12 @@
 //! Products. The unit of selling is a variant; a simple product has exactly one, so nothing branches.
 
+mod around;
 mod bulk;
 mod list;
 mod variants;
 mod write;
 
+pub use around::{Relation, Relations, Tags};
 pub use bulk::{BulkAction, BulkEdit, BulkResult};
 pub(crate) use list::matching;
 pub use list::{ListProducts, PriceRange, ProductFilter, ProductIds, ProductPage, ProductRow, Sort};
@@ -99,6 +101,11 @@ pub struct Product {
     /// Option types that variants differ in.
     pub options: Vec<Uuid>,
     pub variants: Vec<Variant>,
+    /// Other products that this one leads to, by the reason.
+    #[schema(value_type = BTreeMap<String, Vec<Uuid>>)]
+    pub relations: Relations,
+    #[schema(value_type = BTreeMap<String, Vec<String>>)]
+    pub tags: Tags,
     pub created_at: Time,
     pub updated_at: Time,
     /// Pass it back when saving.
@@ -137,6 +144,8 @@ pub(crate) async fn load(db: &mut PgConnection, ids: &[Uuid]) -> Result<Vec<Prod
             attributes: BTreeMap::new(),
             options: vec![],
             variants: vec![],
+            relations: BTreeMap::new(),
+            tags: BTreeMap::new(),
         };
         (p.id, product)
     })
@@ -164,7 +173,7 @@ pub(crate) async fn load(db: &mut PgConnection, ids: &[Uuid]) -> Result<Vec<Prod
             p.addresses = addresses;
         }
     }
-    // Five plain lists at once: they differ only in what they point to.
+    // Several plain lists at once: they differ only in what they point to.
     let links = sqlx::query!(
         "select 'store' as \"kind!\", product_id as \"product_id!\", store_id as \"id!\", 0 as \"n!\" from product_store where product_id = any($1)
          union all
@@ -176,6 +185,8 @@ pub(crate) async fn load(db: &mut PgConnection, ids: &[Uuid]) -> Result<Vec<Prod
            where p.product_id = any($1)
          union all
          select 'option', product_id, option_type_id, position from product_option where product_id = any($1)
+         union all
+         select kind, product_id, related_id, position from product_relation where product_id = any($1)
          order by 1, 2, 4, 3",
         ids
     );
@@ -186,7 +197,20 @@ pub(crate) async fn load(db: &mut PgConnection, ids: &[Uuid]) -> Result<Vec<Prod
             "category" => p.categories.push(l.id),
             "media" => p.media.push(l.id),
             "video" => p.videos.push(l.id),
-            _ => p.options.push(l.id),
+            "option" => p.options.push(l.id),
+            other => {
+                p.relations.entry(Relation::parse(other).ok_or_else(|| AppError::internal("an unknown relation"))?).or_default().push(l.id)
+            }
+        }
+    }
+    let tags = sqlx::query!(
+        "select product_id, locale as \"locale: String\", array_agg(tag order by tag collate \"und-x-icu\", tag) as \"tags!\"
+         from product_tag where product_id = any($1) group by 1, 2",
+        ids
+    );
+    for t in tags.fetch_all(&mut *db).await? {
+        if let Some(p) = all.get_mut(&t.product_id) {
+            p.tags.insert(t.locale, t.tags);
         }
     }
     let attributes = sqlx::query!(
@@ -392,6 +416,8 @@ fn nothing(id: Uuid, tax_class_id: Uuid, now: Time) -> Product {
         attributes: BTreeMap::new(),
         options: vec![],
         variants: vec![],
+        relations: BTreeMap::new(),
+        tags: BTreeMap::new(),
         created_at: now,
         updated_at: now,
         version: 1,

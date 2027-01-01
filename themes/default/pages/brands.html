@@ -1,0 +1,32 @@
+{% extends "layouts/page.html" %}
+{% block title %}{{ t("brands") }} — {{ head.title }}{% endblock %}
+{% block main %}
+{% set trail = [] %}{% include "partials/crumbs.html" %}
+<header class="heading"><h1>{{ t("brands") }}</h1></header>
+{% if page.letters|length > 5 %}
+<nav class="inside" aria-label="{{ t("by-letter") }}">
+  <ul>
+    {% for l in page.letters %}<li><a href="#l-{{ loop.index }}">{{ l.letter }}</a></li>
+    {% endfor %}
+  </ul>
+</nav>
+{% endif %}
+{% for l in page.letters %}
+<section class="letter" aria-labelledby="l-{{ loop.index }}">
+  <h2 id="l-{{ loop.index }}">{{ l.letter }}</h2>
+  <ul class="brands">
+    {% for b in l.brands %}
+    <li>
+      <a href="{{ b.url }}">
+        {% if b.picture %}<img src="/files/{{ b.picture.id }}?w=480" alt="" loading="lazy" decoding="async">{% endif %}
+        <span>{{ b.name }}</span>
+        <small>{{ t("products-found", count=b.products) }}</small>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% else %}
+<p class="empty">{{ t("no-brands") }}</p>
+{% endfor %}
+{% endblock %}

@@ -3,18 +3,23 @@
 use super::{Answer, Created, DONE, Done};
 use crate::error::{Json, Path, Query};
 use crate::session::Me;
+use crate::shop::guests::Stage;
 use crate::{Problem, Web};
 use axum::extract::State;
 use rc_app::content::layout::{
-    GetLayout, LayoutLine, LayoutView, ListLayouts, PageKind, PublishLayout, SaveDraft, ShowRevision, Slots, Whereabouts, sign_preview,
+    BlockContent, GetLayout, LayoutLine, LayoutView, ListLayouts, PageKind, PublishLayout, SaveDraft, ShowRevision, Slots, Whereabouts,
+    sign_preview,
 };
 use rc_app::content::menu::{self, ListMenus, MenuLine, MenuView, SaveMenu};
 use rc_app::content::page::{ContentPage, CreatePage, DeletePage, GetPage, ListPages, PageChanges, PageLine, UpdatePage};
+use rc_app::content::theme::{self, GetTuned};
 use rc_app::content::words::{GetWords, SaveWords};
-use rc_app::{AppError, Permission, Scope};
-use rc_theme::BadText;
+use rc_app::{AppError, Permission, Scope, Who};
+use rc_modules::ModuleBlock;
+use rc_theme::{BadText, Theme};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use utoipa::{IntoParams, ToSchema};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -30,6 +35,7 @@ pub(super) fn router() -> OpenApiRouter<Web> {
         .routes(routes!(get_layout, save_draft))
         .routes(routes!(publish_layout))
         .routes(routes!(show_revision))
+        .routes(routes!(module_blocks))
         .routes(routes!(get_words, save_words))
 }
 
@@ -137,6 +143,26 @@ struct PutDraft {
     slots: Option<Slots>,
     version: Option<i32>,
 }
+/// Blocks that running modules offer.
+#[utoipa::path(get, path = "/stores/{store}/module-blocks", params(("store" = Uuid, Path)), responses((status = 200, body = Vec<ModuleBlock>)))]
+async fn module_blocks(State(web): State<Web>, Me(who): Me, Path(store): Path<Uuid>) -> Answer<Vec<ModuleBlock>> {
+    web.app.authorize(&who, Permission::ContentRead, Scope::Store(store), false).await?;
+    Ok(Json(web.modules.blocks()))
+}
+/// Settings of every block of a module by its own schema.
+fn check_modules(web: &Web, slots: &Slots) -> std::result::Result<(), AppError> {
+    for (slot, n, b) in slots.iter().flat_map(|(slot, all)| all.iter().enumerate().map(move |(n, b)| (slot, n, b))) {
+        let BlockContent::Module(m) = &b.content else { continue };
+        web.modules.check_block(&m.module, &m.block, &m.settings).map_err(|e| match e {
+            AppError::Invalid { code, field, detail } => {
+                let at = field.map(|f| format!(".{f}")).unwrap_or_default();
+                AppError::Invalid { code, field: Some(format!("slots.{slot}.{n}.settings{at}")), detail }
+            }
+            e => e,
+        })?;
+    }
+    Ok(())
+}
 /// Visitors see nothing of it until it is published.
 #[utoipa::path(put, path = "/stores/{store}/layouts/{kind}", request_body = PutDraft, params(("store" = Uuid, Path), ("kind" = PageKind, Path), Entity), responses((status = 204), (status = 409, body = Problem), (status = 422, body = Problem)))]
 async fn save_draft(
@@ -146,6 +172,10 @@ async fn save_draft(
     Query(q): Query<Entity>,
     Json(b): Json<PutDraft>,
 ) -> Done {
+    if let Some(slots) = &b.slots {
+        web.app.authorize(&who, Permission::ContentWrite, Scope::Store(store), false).await?;
+        check_modules(&web, slots)?;
+    }
     web.app.execute(&who, &SaveDraft { at: Whereabouts { store, kind, entity: q.entity }, slots: b.slots, version: b.version }).await?;
     DONE
 }
@@ -189,6 +219,12 @@ async fn show_revision(
 
 // ---------- Words ----------
 
+/// The theme that the store wears: it is what words belong to.
+async fn worn(web: &Web, who: &Who, store: Uuid) -> std::result::Result<Theme, Problem> {
+    let code = web.app.query(who, &GetTuned { store, theme: None }).await?.theme;
+    Ok(web.themes.get(&code, &*theme::in_force(&web.app).await?, false).0)
+}
+
 #[derive(Serialize, ToSchema)]
 struct Word {
     key: String,
@@ -198,19 +234,35 @@ struct Word {
     theme_locale: String,
     /// What the owner has written instead.
     own: Option<String>,
+    /// If it is a text of a module and not of the theme.
+    module: Option<String>,
 }
-/// Every text of the theme together with what the owner has written instead.
+/// Templates and texts of modules that have blocks.
+fn stages(web: &Web) -> BTreeMap<String, Arc<Stage>> {
+    let all = web.modules.blocks().into_iter().map(|b| b.module);
+    all.filter_map(|m| Some((m.clone(), web.wardrobe.stage(web, &m)?))).collect()
+}
+/// Every text of the theme together with what the owner has written instead. Texts of modules go after them, with the
+/// module in front of the key: `acme.faq/title`.
 #[utoipa::path(get, path = "/stores/{store}/words/{locale}", params(("store" = Uuid, Path), ("locale" = String, Path)), responses((status = 200, body = Vec<Word>)))]
 async fn get_words(State(web): State<Web>, Me(who): Me, Path((store, locale)): Path<(Uuid, String)>) -> Answer<Vec<Word>> {
     let mut own = web.app.query(&who, &GetWords { store, locale: locale.clone() }).await?;
-    let theme = web.theme.current();
+    let theme = worn(&web, &who, store).await?;
     let word = |(key, (text, really)): (&str, (&str, &str))| Word {
         key: key.into(),
         theme: text.into(),
         theme_locale: really.into(),
         own: own.remove(key),
+        module: None,
     };
-    Ok(Json(theme.texts(&locale).into_iter().map(word).collect()))
+    let mut all: Vec<Word> = theme.texts(&locale).into_iter().map(word).collect();
+    for (module, stage) in stages(&web) {
+        all.extend(stage.guest.texts(&locale).into_iter().map(|(key, (text, really))| {
+            let key = format!("{module}/{key}");
+            Word { theme: text.into(), theme_locale: really.into(), own: own.remove(&key), module: Some(module.clone()), key }
+        }));
+    }
+    Ok(Json(all))
 }
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
@@ -223,11 +275,15 @@ struct PatchWords {
 async fn save_words(State(web): State<Web>, Me(who): Me, Path((store, locale)): Path<(Uuid, String)>, Json(b): Json<PatchWords>) -> Done {
     // What the theme has is not for strangers either.
     web.app.authorize(&who, Permission::ContentWrite, Scope::Store(store), false).await?;
-    let theme = web.theme.current();
+    let (theme, stages) = (worn(&web, &who, store).await?, stages(&web));
     for (key, value) in b.words.iter().filter_map(|(k, v)| Some((k, v.as_deref()?.trim()))).filter(|w| !w.1.is_empty()) {
-        let (code, detail) = match theme.check_text(key, value) {
+        let checked = match key.split_once('/') {
+            Some((module, key)) => stages.get(module).map_or(Err(BadText::Unknown), |s| s.guest.check_text(key, value)),
+            None => theme.check_text(key, value),
+        };
+        let (code, detail) = match checked {
             Ok(()) => continue,
-            Err(BadText::Unknown) => ("unknown_text", format!("the theme has no text \"{key}\"")),
+            Err(BadText::Unknown) => ("unknown_text", format!("there is no text \"{key}\"")),
             Err(BadText::Broken) => ("broken_words", "braces do not close, or a choice has no usual form marked with *".into()),
             Err(BadText::Strange(what)) => ("strange_text", format!("{{ {what} }} is not given to this text")),
         };

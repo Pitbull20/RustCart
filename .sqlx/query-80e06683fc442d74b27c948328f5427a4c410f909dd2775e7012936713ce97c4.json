@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select module_id, tag, dropped_at from module_tag where dropped_at > $1::timestamptz - interval '10 seconds'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "module_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "module_tag",
+            "name": "module_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "tag",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "module_tag",
+            "name": "tag"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "dropped_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "module_tag",
+            "name": "dropped_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "80e06683fc442d74b27c948328f5427a4c410f909dd2775e7012936713ce97c4"
+}

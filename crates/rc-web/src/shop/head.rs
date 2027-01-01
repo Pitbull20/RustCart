@@ -1,6 +1,6 @@
 //! What search engines and social networks read: titles, the one right address, other languages, structured data.
 
-use rc_app::storefront::{CategoryPage, Look, Picture, Price, PriceTag, ProductPage, SortBy, TextPage, Visit};
+use rc_app::storefront::{BrandPage, BrandsPage, CategoryPage, Look, Picture, Price, PriceTag, ProductPage, SortBy, TextPage, Visit};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -100,20 +100,47 @@ pub fn home(v: &Visit, site: &Site) -> Head {
     }
 }
 
-/// A category with filters is a part of the same category, and there are millions of such parts.
-pub fn category(v: &Visit, site: &Site, p: &CategoryPage, look: &Look) -> Head {
+/// A page with a list of products. With filters it is a part of the same page, and there are millions of such parts.
+fn listing(v: &Visit, site: &Site, url: &str, languages: &BTreeMap<String, String>, look: &Look) -> Head {
     let filtered = !look.wanted.is_empty();
     let number = look.page;
     let page = if number > 1 && !filtered { format!("?page={number}") } else { String::new() };
     Head {
-        title: title(v, &p.meta_title, &p.name),
-        description: p.meta_description.clone(),
-        canonical: Some(site.full(canonical(v, &p.url, &p.languages)) + &page),
-        languages: if number > 1 || filtered { vec![] } else { translations(v, site, &p.languages) },
+        canonical: Some(site.full(canonical(v, url, languages)) + &page),
+        languages: if number > 1 || filtered { vec![] } else { translations(v, site, languages) },
         // The same products in another order are not another page.
         noindex: filtered || look.sort != SortBy::default(),
+        ..Default::default()
+    }
+}
+pub fn category(v: &Visit, site: &Site, p: &CategoryPage, look: &Look) -> Head {
+    Head {
+        title: title(v, &p.meta_title, &p.name),
+        description: p.meta_description.clone(),
         picture: p.picture.as_ref().map(|x| site.picture(x)),
         structured: graph(vec![crumbs(v, site, &p.tree.crumbs)]),
+        ..listing(v, site, &p.url, &p.languages, look)
+    }
+}
+pub fn brand(v: &Visit, site: &Site, p: &BrandPage, look: &Look) -> Head {
+    let head = listing(v, site, &p.url, &p.languages, look);
+    Head {
+        title: title(v, &p.meta_title, &p.name),
+        description: p.meta_description.clone(),
+        picture: p.picture.as_ref().map(|x| site.picture(x)),
+        // The address of a brand stays when there is nothing to sell, but nobody has to come to an empty shelf.
+        noindex: head.noindex || (p.shelf.paging.total == 0 && p.description_html.is_empty()),
+        ..head
+    }
+}
+/// The theme gives it a title.
+pub fn brands(v: &Visit, site: &Site, p: &BrandsPage) -> Head {
+    Head {
+        title: v.front.name.clone(),
+        canonical: Some(site.full(&p.url)),
+        languages: translations(v, site, &p.languages),
+        noindex: p.total == 0,
+        ..Default::default()
     }
 }
 
@@ -153,7 +180,7 @@ fn thing(site: &Site, p: &ProductPage, url: &str) -> Value {
         }
     };
     set("description", Some(or(&p.meta_description, &p.summary)).filter(|d| !d.is_empty()).map(Into::into));
-    set("brand", p.brand.as_ref().map(|b| json!({ "@type": "Brand", "name": b })));
+    set("brand", p.brand.as_ref().map(|b| json!({ "@type": "Brand", "name": b.name })));
     set("image", Some(p.pictures.iter().take(10).map(|x| site.picture(x)).collect::<Vec<_>>()).filter(|a| !a.is_empty()).map(Into::into));
     if let Some(c) = &p.chosen {
         set("sku", Some(c.sku.clone().into()));

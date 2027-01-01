@@ -1,14 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLink, History, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
+import { ExternalLink, History, Plus, Puzzle, RotateCcw, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 import * as api from "../../api/client.gen";
-import { categoryQuery, layoutQuery, pageQuery, productQuery } from "../../api/queries";
+import { categoryQuery, layoutQuery, moduleBlocksQuery, pageQuery, productQuery } from "../../api/queries";
 import { useCan } from "../../app/access";
 import type { PageProps } from "../../app/sections";
 import { useI18n } from "../../i18n";
 import { useAction } from "../../lib/action";
 import { named } from "../../lib/describe";
 import { Link, useLocation } from "../../lib/router";
+import { uuid } from "../../lib/uuid";
 import { Badge } from "../../ui/Bits";
 import { Button, OutButton } from "../../ui/Button";
 import { Callout, Problem } from "../../ui/Callout";
@@ -24,9 +25,10 @@ import { StaleNotice, useVersionedForm } from "../../ui/versioned";
 import { useCatalog, useTextLanguage } from "../catalog/Catalog";
 import { useStores } from "../catalog/StoresField";
 import { canOpen, storeLink } from "../catalog/storeLink";
-import { BlockCard } from "./BlockCard";
+import { BlockCard, useBlockName } from "./BlockCard";
 import { checkSlots, KINDS, languageOf, newBlock, readSlots, type Slots, wrongLanguage } from "./blocks";
 import css from "./content.module.css";
+import { checkModules, startOf } from "./moduleBlocks";
 import { OfStore } from "./OfStore";
 import { useTargetName } from "./targets";
 import { Unread } from "./Unread";
@@ -51,19 +53,21 @@ function Editor({ store, at }: { store: api.StoreView; at: At }) {
 }
 
 function EditorForm({ store, at, layout }: { store: api.StoreView; at: At; layout: api.Layout }) {
-  const { t } = useI18n();
+  const { t, f } = useI18n();
   const b = t.content.blocks;
   const editable = useCan()("content.write");
   const { languages, main_language: main } = useCatalog();
   const [lang, setLang] = useTextLanguage();
   const [history, setHistory] = useState(false);
+  const offered = useQuery(moduleBlocksQuery(store.id)).data ?? [];
+  const nameOf = useBlockName(offered);
   const { queryKey } = layoutQuery(at);
   const { form, base, stale } = useVersionedForm({
     view: layout,
     query: { queryKey, queryFn: ({ signal }) => api.getLayout(at, signal) },
     read: (l) => ({ slots: readSlots(l.slots, l.draft ?? l.published ?? l.standard) }),
     saved: b.draftSaved,
-    check: (v) => checkSlots(v.slots, t.codes.errors.required),
+    check: (v) => ({ ...checkSlots(v.slots, t.codes.errors.required), ...checkModules(v.slots, offered, t, f.number) }),
     failed: (fields) => setLang(wrongLanguage(fields, lang)),
     save: (_, version, all) => api.saveDraft({ ...at, body: { slots: all.slots, version } }),
   });
@@ -137,13 +141,13 @@ function EditorForm({ store, at, layout }: { store: api.StoreView; at: At; layou
                   label={named(b.places, slot)}
                   items={slots[slot]}
                   keyOf={(x) => x.id}
-                  nameOf={(x) => b.names[x.content.kind]}
+                  nameOf={(x) => nameOf(x.content)}
                   onChange={(items) => setSlot(slot, () => items)}
                   className={css.blocks}
                   disabled={!editable}
                   row={({ item, index, handle }) => (
                     <BlockCard
-                      {...{ handle, lang }}
+                      {...{ handle, lang, offered }}
                       block={item}
                       locales={store.locales}
                       errors={form.errors}
@@ -166,6 +170,18 @@ function EditorForm({ store, at, layout }: { store: api.StoreView; at: At; layou
                       {b.names[kind]}
                     </Button>
                   ))}
+                  {offered.map((o) => {
+                    const content = { kind: "module" as const, module: o.module, block: o.block, settings: startOf(o) };
+                    return (
+                      <Button
+                        key={`${o.module}/${o.block}`}
+                        icon={Puzzle}
+                        onClick={() => setSlot(slot, (all) => [...all, { id: uuid(), content }])}
+                      >
+                        {nameOf(content)}
+                      </Button>
+                    );
+                  })}
                 </fieldset>
               )}
             </div>

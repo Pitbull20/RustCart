@@ -2,6 +2,7 @@
 
 mod backup;
 mod crypt;
+mod metrics;
 mod owner;
 mod serve;
 mod upgrade;
@@ -64,6 +65,9 @@ enum Do {
     /// Modules.
     #[command(subcommand)]
     Module(Module),
+    /// Themes.
+    #[command(subcommand)]
+    Theme(Theme),
     /// Change the master key and re-encrypt all secrets.
     RotateKey,
     /// Print the description of the Admin API.
@@ -90,6 +94,13 @@ enum Backup {
         file: PathBuf,
     },
     List,
+}
+#[derive(Subcommand)]
+enum Theme {
+    /// Write the files of the standard theme into a new folder, to look at them and to copy parts of them.
+    Unpack { out: PathBuf },
+    /// Say what is wrong with a theme. Its parents have to lie next to it.
+    Check { dir: PathBuf },
 }
 #[derive(Subcommand)]
 enum Module {
@@ -153,13 +164,16 @@ async fn run(cli: Cli) -> Result {
         }
         Do::Module(Module::Pack { dir, wasm, key, out }) => return pack(dir, wasm.as_deref(), key.as_deref(), out),
         Do::Module(Module::Keygen { out }) => return keygen(out),
+        Do::Theme(Theme::Unpack { out }) => return unpack_theme(out),
+        Do::Theme(Theme::Check { dir }) => return check_theme(dir),
         _ => {}
     }
     let config = Config::load(&cli.config)?;
     if !matches!(cli.command, Do::Upgrade(_)) {
         owner::become_owner(&config)?;
     }
-    rc_infra::telemetry::init(config.log);
+    // Lives until the end: the last traces are sent when it goes.
+    let _telemetry = rc_infra::telemetry::init(config.log, &config.telemetry).map_err(|e| e.to_string())?;
     match cli.command {
         Do::Serve { no_worker } => serve::serve(config, !no_worker).await,
         Do::Worker => serve::worker(config).await,
@@ -212,6 +226,7 @@ async fn run(cli: Cli) -> Result {
             let app = open(&config).await?;
             let modules = modules(&app, &config).await?;
             let bytes: bytes::Bytes = std::fs::read(&file)?.into();
+            rc_web::check_package(&bytes)?;
             let asks = modules.inspect(&Who::system(), &bytes).await?.asks;
             let accept = asks.into_iter().map(|a| a.key).collect();
             let m = modules.install(&Who::system(), bytes, InstallOptions { accept, allow_unsigned }).await?;
@@ -226,7 +241,7 @@ async fn run(cli: Cli) -> Result {
             Ok(())
         }
         Do::RotateKey => rotate_key(&config).await,
-        Do::Openapi | Do::VersionJson | Do::ModuleCompile { .. } => unreachable!("handled above"),
+        Do::Openapi | Do::VersionJson | Do::Theme(_) | Do::ModuleCompile { .. } => unreachable!("handled above"),
     }
 }
 
@@ -333,7 +348,7 @@ fn pack(dir: &Path, wasm: Option<&Path>, key: Option<&Path>, out: &Path) -> Resu
     if let Some(w) = wasm {
         files.insert("module.wasm".into(), std::fs::read(w)?);
     }
-    for sub in ["migrations", "locales", "templates", "assets"] {
+    for sub in ["migrations", "locales", "templates", "blocks", "assets"] {
         add_folder(&mut files, &dir.join(sub), sub)?;
     }
     let key = key
@@ -342,9 +357,35 @@ fn pack(dir: &Path, wasm: Option<&Path>, key: Option<&Path>, out: &Path) -> Resu
         })
         .transpose()?;
     let bytes = rc_modules::pack(&files, key.as_ref())?;
+    rc_web::check_package(&bytes)?;
     std::fs::write(out, &bytes)?;
     println!("{}: {} KB, {} files{}", out.display(), bytes.len() / 1024, files.len(), if key.is_some() { ", signed" } else { "" });
     Ok(())
+}
+fn unpack_theme(out: &Path) -> Result {
+    if out.exists() {
+        return Err(format!("{} is already there", out.display()).into());
+    }
+    let files = rc_theme::files::standard();
+    for (path, data) in &files {
+        let path = out.join(path);
+        std::fs::create_dir_all(path.parent().unwrap_or(out))?;
+        std::fs::write(path, data)?;
+    }
+    println!("{}: {} files", out.display(), files.len());
+    Ok(())
+}
+fn check_theme(dir: &Path) -> Result {
+    let dir = std::fs::canonicalize(dir)?;
+    let code = dir.file_name().and_then(|n| n.to_str()).ok_or("the folder has no name")?;
+    let themes = rc_theme::Themes::new(dir.parent().map(Into::into))?;
+    match themes.get(code, &Default::default(), false).1 {
+        Some(problem) => Err(problem.into()),
+        None => {
+            println!("{code} can be put on. What depends on a page is seen only on that page.");
+            Ok(())
+        }
+    }
 }
 fn add_folder(files: &mut BTreeMap<String, Vec<u8>>, dir: &Path, prefix: &str) -> Result {
     let Ok(list) = std::fs::read_dir(dir) else { return Ok(()) };

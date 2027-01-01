@@ -1,6 +1,7 @@
 //! The only way to change data.
 
 use crate::access::{Actor, Mfa, Permission, Scope, Who};
+use crate::content::theme::InForce;
 use crate::error::{AppError, Result};
 use crate::queue::{self, NewJob};
 use crate::settings;
@@ -17,6 +18,7 @@ use std::future::Future;
 use std::ops::Deref;
 use std::sync::Arc;
 use tokio::sync::Semaphore;
+use tracing::Instrument;
 use uuid::Uuid;
 
 /// How long an entered password lets dangerous commands through.
@@ -174,6 +176,7 @@ pub struct Services {
     pub files: Files,
     pub(crate) stock: Stock,
     pub(crate) looks: Looks,
+    pub(crate) theme_edits: InForce,
     /// How many people may search at once: fewer than there are connections to the database.
     pub(crate) searches: Semaphore,
 }
@@ -186,7 +189,16 @@ impl Deref for App {
 
 impl App {
     pub fn new(db: PgPool, clock: Arc<dyn Clock>, keys: Keyring, files: Files) -> Self {
-        App(Arc::new(Services { db, clock, keys, files, stock: Stock::default(), looks: Looks::default(), searches: Semaphore::new(4) }))
+        App(Arc::new(Services {
+            db,
+            clock,
+            keys,
+            files,
+            stock: Stock::default(),
+            looks: Looks::default(),
+            theme_edits: InForce::default(),
+            searches: Semaphore::new(4),
+        }))
     }
     pub fn now(&self) -> Time {
         self.clock.now().into()
@@ -203,6 +215,14 @@ impl App {
     }
 
     async fn run<C: Command>(&self, who: &Who, command: &C, lease: Option<&Lease>) -> Result<C::Output> {
+        let began = std::time::Instant::now();
+        let done = self.try_hard(who, command, lease).instrument(tracing::info_span!("command", name = C::NAME)).await;
+        let result = done.as_ref().map_or_else(AppError::code, |_| "ok");
+        metrics::counter!("rustcart_commands_total", "command" => C::NAME, "result" => result).increment(1);
+        metrics::histogram!("rustcart_command_seconds", "command" => C::NAME).record(began.elapsed());
+        done
+    }
+    async fn try_hard<C: Command>(&self, who: &Who, command: &C, lease: Option<&Lease>) -> Result<C::Output> {
         self.authorize(who, C::PERMISSION, command.scope(), C::CONFIRM).await?;
         let mut attempt = 1;
         loop {
