@@ -18,7 +18,7 @@ export const moduleName = (m: Pick<ModuleView, "id" | "manifest">, lang: Lang) =
 /** The same keys as in `Inspection.asks`, for a module that is already installed. */
 export function permissionsOf(m: Manifest): string[] {
   return Object.entries(m.permissions ?? {}).flatMap(([name, v]) => {
-    if (name === "net") return (v as string[]).map((domain) => `net:${domain}`);
+    if (name === "net" || name === "send_to") return (v as string[]).map((domain) => `${name}:${domain}`);
     if (name === "customers.pii") return v ? [name] : [];
     if (typeof v === "string") return [`${name}:${v}`];
     return v ? [name] : [];
@@ -27,11 +27,13 @@ export function permissionsOf(m: Manifest): string[] {
 /** In plain words what a permission lets the module do. */
 export function permissionText(key: string, t: Messages): string {
   if (key.startsWith("net:")) return t.modules.asks.net(key.slice(4));
+  if (key.startsWith("send_to:")) return t.modules.asks.sendTo(key.slice(8));
   const text = (t.modules.asks as Record<string, unknown>)[key];
   return typeof text === "string" ? text : t.modules.asks.unknown(key);
 }
-/** Personal data together with the network is the one combination that isolation cannot make safe. */
-export const mayLeak = (keys: string[]) => keys.includes("customers.pii") && keys.some((k) => k.startsWith("net:"));
+/** Personal data together with a way out is the one combination that isolation cannot make safe: an address that somebody is
+ * sent to may say a lot too. */
+export const mayLeak = (keys: string[]) => keys.includes("customers.pii") && keys.some((k) => /^(net|send_to):/.test(k));
 
 /** Why the package cannot be installed. A reason that this version does not know is shown as the server puts it. */
 export function problemText(problem: Obstacle, installed: string | null | undefined, t: Messages): string {

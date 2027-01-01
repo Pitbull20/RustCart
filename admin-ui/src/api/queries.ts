@@ -90,8 +90,17 @@ export const orderQuery = (id: string) =>
     // A letter goes a moment after the step that it is about, and the history says whether it has gone.
     refetchInterval({ state: { data } }) {
       const last = data?.events[0]?.at;
-      return last && Date.now() - Date.parse(last) < 15_000 ? 2_000 : 60_000;
+      if (last && Date.now() - Date.parse(last) < 15_000) return 2_000;
+      return data && isWaiting(data) ? 10_000 : 60_000;
     },
+  });
+/** The customer or a payment system is busy with the money, and the answer comes by itself. */
+export const isWaiting = (o: Pick<api.OrderView, "state" | "awaits_money" | "payments">): boolean =>
+  (o.awaits_money && o.state === "open") || o.payments.some((p) => p.operations.some((x) => x.state === "pending"));
+export const paymentProvidersQuery = (store: string) =>
+  queryOptions({
+    queryKey: ["payment-providers", store],
+    queryFn: ({ signal }) => api.listPaymentProviders({ id: store }, signal),
   });
 export const sellingQuery = (store: string) =>
   queryOptions({ queryKey: ["selling", store], queryFn: ({ signal }) => api.getSelling({ id: store }, signal) });

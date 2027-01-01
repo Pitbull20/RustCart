@@ -1,0 +1,108 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select t.kind, t.amount_minor, t.provider_ref, t.occurred_at as \"at: Time\", t.origin = 'core' as \"ours!\", p.id, p.module_id, p.currency as \"currency: String\"\n             from payment_transaction t join payment p on p.id = t.payment_id\n             where t.id = $2 and p.order_id = $1 and t.state = 'pending' and (t.kind = 'refund' or (t.kind = 'capture' and t.origin = 'core'))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "payment_transaction",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "amount_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "payment_transaction",
+            "name": "amount_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "provider_ref",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "payment_transaction",
+            "name": "provider_ref"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "at: Time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "payment_transaction",
+            "name": "occurred_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "ours!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "module_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "module_id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "currency: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "currency"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      null,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a06357c1f8c67a87c267641fb1bbe7220c60babe861bc48949b6e2156248c12a"
+}

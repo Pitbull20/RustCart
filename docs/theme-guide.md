@@ -272,6 +272,8 @@ On every page except `closed` and `suggest`:
 | `cart.html` | `lines`, `codes`, sums, `ready`, `open`, `checkout` (an address), `note`, see below |
 | `checkout.html` | `lines`, `codes`, sums, `form`, `asks`, `countries`, `shippings`, `payments`, `delivery`, `terms`, `problems`, `seen`, `url`, `note`, see below |
 | `order.html` | an order that has been made, see below |
+| `pay.html` | the page between the shop and the provider that takes the money: `number`, `sum`, and `go` (an address) or `form` (`to` and `fields`) |
+| `trial.html` | where the trial payment pretends to be a bank: `number`, `sum`, `url` |
 | `page.html` | a page of the owner: `name`, `body_html`, `draft` |
 | `missing.html` | nothing |
 | `gone.html` | a product that is not sold any more; `instead` is a category with something similar, or `none` |
@@ -323,6 +325,10 @@ With `data-order` on the form the script of the standard theme asks for new sums
 
 **An order**: `number`, `placed_on`, `state` (`open`, `completed`, `cancelled`), `payment_status`, `fulfillment_status`, `lines` (`name`, `sku`, `options`, `qty`, `price`, `full`, `total`, `picture`), `full`, `discounts`, `charges` and `taxes` (`name`, `amount`), `total`, `tax_included`, `shipping`, `shipping_note`, `payment`, `instructions`, `due` (what is left to pay) and `due_on`, `person` (`email`, `phone`, `address`, `comment`; `none` two months after the order), `shipments` (`carrier`, `tracking_no`, `tracking_url`, `sent_on`), `steps` (`kind`, `on`, `message`, `amount`, `late`). Names in it are in the language in which it was made: `locale`. The page opens only by a link that nobody can guess, and everybody who has the link sees it.
 
+If it is paid by card, `to_pay` says that the customer still has to do it (until `due_at`), and then the page needs a form that is sent to `page.url` with `do` = `pay`. `waiting` says that they can still go back to the cart: `do` = `change`. While `payment_status` is `pending`, a bank is thinking, and nobody has to pay again. `refunded` is what has gone back, `to_return` what will go back after the order has been cancelled, `test` that no real money was taken. `note` is what has come of the last form, and its words are texts that begin with `pay-`. The script of the standard theme looks at the page again for two minutes while there is something with `data-money`.
+
+**On the way to pay** `pay.html` leads further by itself: with `go` through the block `meta` (`<meta http-equiv="refresh">`), with `form` through a script that sends a form with `data-leave`. Keep the link and the button: they are for those who have no scripts.
+
 **Menus.** A line has `text`, `url` (`none` for a heading), `kind` (`home`, `categories`, `heading`, `link`), `here`, `lang`, `children` and `more`. `text` is empty if the owner has not named the line: then it is the theme that has words for `home` and `categories`.
 
 **Blocks.** The owner fills places on pages, and `partials/blocks.html` shows one place: `{% set slot = "bottom" %}{% include "partials/blocks.html" %}`. The places are `main` on the first page, `top` and `bottom` in a category, `bottom` on a product, a page and the search. Keep all of them, or the owner's work disappears. Every block has `id` and `kind`:
@@ -341,7 +347,7 @@ Keep the class `guest` on the element around `html`. Modules may use any classes
 
 ### Letters
 
-A letter is a template in `mail/`: `placed`, `paid`, `shipped`, `cancelled` and `note` go to the customer, `new-order` to the owner, `test` checks the mail. Each has the blocks `subject` and `main` and extends `mail/layout.html`. A letter knows `locale`, `direction`, `store`, `settings`, `order` (the same as on the page of an order), `url` (that page), `step` (what the letter is about, with `message`), `shipment` and `origin`: put it before `/files/…`, because a letter is read far from the shop.
+A letter is a template in `mail/`: `placed`, `paid`, `shipped`, `cancelled`, `refunded` and `note` go to the customer, `new-order` and `attention` to the owner, `test` checks the mail. `attention` is about money that a person has to decide about; `step.kind` says what: `money_left`, `overpaid`, `chargeback`, `hold_lost`, `refund_failed`, `refund_unclear`, `capture_failed`, `capture_unclear` or `payment_unclear`. Each has the blocks `subject` and `main` and extends `mail/layout.html`. A letter knows `locale`, `direction`, `store`, `settings`, `order` (the same as on the page of an order), `url` (that page), `step` (what the letter is about, with `message`), `shipment` and `origin`: put it before `/files/…`, because a letter is read far from the shop.
 
 Mail programs know little of CSS: write styles into `style="…"` and use tables for columns. The plain version, for those who see no HTML, is made of the same letter, so there is nothing else to write. To see a letter, press **Send a test letter** in **System → Mail**, or order something in your own shop. A letter with a mistake is sent as the standard theme writes it, and the mistake is on the page with themes.
 

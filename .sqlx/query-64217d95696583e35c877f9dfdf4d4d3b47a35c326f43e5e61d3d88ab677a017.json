@@ -1,0 +1,114 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select p.state, p.closed, p.currency as \"currency: String\", p.authorized_minor as authorized, p.captured_minor as captured,\n                    p.check_at as \"check_at: Time\", p.checks,\n                    exists (select from payment_transaction t where t.payment_id = p.id and t.state = 'pending') as \"pending!\",\n                    exists (select from payment_transaction t where t.payment_id = p.id and t.state = 'pending' and t.kind in ('authorize', 'capture')) as \"paying!\"\n             from payment p where p.id = $1 for update of p",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "state",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "closed",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "closed"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "currency: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "authorized",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "authorized_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "captured",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "captured_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "check_at: Time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "check_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "checks",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "checks"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "pending!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "paying!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "64217d95696583e35c877f9dfdf4d4d3b47a35c326f43e5e61d3d88ab677a017"
+}

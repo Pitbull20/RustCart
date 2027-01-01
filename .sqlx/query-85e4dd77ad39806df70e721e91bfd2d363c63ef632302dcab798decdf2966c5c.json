@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select order_id from payment where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "order_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "order_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "85e4dd77ad39806df70e721e91bfd2d363c63ef632302dcab798decdf2966c5c"
+}

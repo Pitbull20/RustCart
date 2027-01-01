@@ -20,7 +20,10 @@ impl http_client::Host for State {
             #[cfg(feature = "testing")]
             Upstream::Canned(reply) => return Ok(Ok(Response { status: 200, headers: vec![], body: reply(url.path(), &body) })),
             #[cfg(feature = "testing")]
-            Upstream::Mock { client, base } => (client.clone(), format!("{base}/{}{}", url.host_str().unwrap_or(""), url.path())),
+            Upstream::Mock { client, base } => {
+                let query = url.query().map(|q| format!("?{q}")).unwrap_or_default();
+                (client.clone(), format!("{base}/{}{}{query}", url.host_str().unwrap_or(""), url.path()))
+            }
         };
         let Ok(method) = req.method.parse::<reqwest::Method>() else {
             return Ok(Err(HttpError::Denied("unknown method".into())));

@@ -1,4 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import type { PaymentKind } from "../../api/client.gen";
+import { paymentProvidersQuery } from "../../api/queries";
 import { useI18n } from "../../i18n";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
@@ -6,17 +8,18 @@ import { SelectField, TextField } from "../../ui/Field";
 import { Form } from "../../ui/Page";
 import { checkPayment, onlyKnown, type PaymentDraft, paymentOf, readPayment } from "./draft";
 import { TextFields } from "./Fields";
+import { ProviderFields } from "./ProviderFields";
 import { useShop } from "./shop";
 import { type EntryProps, useEntry } from "./useEntry";
 import { type Named, WhenFields } from "./WhenFields";
 
-const KINDS: PaymentKind[] = ["cod", "invoice"];
+const KINDS: PaymentKind[] = ["cod", "invoice", "module"];
 
 export function PaymentDialog({ shippings, ...p }: EntryProps<PaymentDraft> & { shippings: Named[] }) {
   const { t, f } = useI18n();
   const s = t.selling;
   const x = s.payments;
-  const { rules, currencies, nameOf } = useShop();
+  const { store, rules, currencies, nameOf } = useShop();
   const { form, lang, setLang, close } = useEntry({
     ...p,
     check: (v) => checkPayment(v, rules),
@@ -25,7 +28,10 @@ export function PaymentDialog({ shippings, ...p }: EntryProps<PaymentDraft> & { 
   const v = form.values;
   const name = nameOf(p.value.label);
   const invoice = v.kind === "invoice";
-  const told = Object.values(v.instructions).some((text) => text.trim());
+  const online = v.kind === "module";
+  const providers = useQuery({ ...paymentProvidersQuery(store.id), enabled: online });
+  // Who takes the money online says it all on a page of their own.
+  const told = !online && Object.values(v.instructions).some((text) => text.trim());
   return (
     <Dialog title={name ? x.edit(name) : x.add} onClose={close} wide>
       <Form form={form} action={t.common.done} always extra={<Button onClick={close}>{t.common.cancel}</Button>}>
@@ -77,6 +83,28 @@ export function PaymentDialog({ shippings, ...p }: EntryProps<PaymentDraft> & { 
               : []),
           ]}
         />
+        {online && (
+          <ProviderFields
+            providers={providers}
+            provider={v.provider}
+            method={v.method}
+            onChange={(provider, method) => {
+              form.update("provider", () => provider);
+              form.set("method", method);
+            }}
+            error={form.error("provider")}
+          />
+        )}
+        {online && (
+          <TextField
+            label={x.wait}
+            hint={x.waitHint}
+            optional
+            inputMode="numeric"
+            autoComplete="off"
+            {...form.field("hold_minutes")}
+          />
+        )}
         {invoice && (
           <TextField
             label={x.hold}

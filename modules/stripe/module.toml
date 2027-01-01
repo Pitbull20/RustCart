@@ -1,0 +1,21 @@
+id = "rustcart.stripe"
+version = "0.1.0"
+api = "0.2"
+name = { en = "Stripe", uk = "Stripe" }
+
+[description]
+en = "Cards, Apple Pay, Google Pay and other ways to pay that are switched on in Stripe. The customer pays on its page."
+uk = "Картки, Apple Pay, Google Pay та інші способи оплати, увімкнені у Stripe. Покупець платить на його сторінці."
+
+[provides]
+payment-checkout = {}
+payment-operations = {}
+payment-webhooks = {}
+
+[[payment]]
+code = "card"
+title = { en = "Card, Apple Pay, Google Pay", uk = "Картка, Apple Pay, Google Pay" }
+
+[permissions]
+net = ["api.stripe.com"]
+send_to = ["checkout.stripe.com"]

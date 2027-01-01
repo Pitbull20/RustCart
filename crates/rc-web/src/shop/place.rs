@@ -28,6 +28,10 @@ pub struct Query {
     pub currency: Option<String>,
     /// What has come of a form, see `act`.
     pub note: Option<&'static str>,
+    /// The customer is on the way to a provider.
+    pub pay: bool,
+    /// And this is the provider that only pretends.
+    pub trial: bool,
     /// Somebody has tried to order, and the page has to say what is missing.
     pub check: bool,
     /// Permission to try a theme on. Empty takes it off.
@@ -74,8 +78,10 @@ impl Query {
                 // Some of them may not be sold any more, so there may be a few more than fit.
                 "p" => q.compare.extend(v.parse().ok().filter(|id| !q.compare.contains(id) && q.compare.len() < 2 * MOST_COMPARED)),
                 "theme" => q.theme = Some(v.into_owned()),
-                "note" => q.note = super::act::NOTES.iter().find(|n| **n == v).copied(),
+                "note" => q.note = super::act::NOTES.iter().chain(super::pay::NOTES).find(|n| **n == v).copied(),
                 "check" => q.check = true,
+                "pay" => q.pay = true,
+                "trial" => q.trial = true,
                 "draft" => q.draft = Some(v.into_owned()),
                 "currency" => q.currency = Some(v.to_uppercase()),
                 // A form sends a number as the person has typed it.

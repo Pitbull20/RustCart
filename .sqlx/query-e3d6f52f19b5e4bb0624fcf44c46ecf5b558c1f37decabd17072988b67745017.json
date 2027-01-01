@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update payment set asked_at = null where order_id = $1 and module_id not in ('core.cod', 'core.invoice') returning id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e3d6f52f19b5e4bb0624fcf44c46ecf5b558c1f37decabd17072988b67745017"
+}

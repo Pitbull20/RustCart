@@ -1,0 +1,23 @@
+id = "rustcart.liqpay"
+version = "0.1.0"
+api = "0.2"
+name = { en = "LiqPay", uk = "LiqPay" }
+
+[description]
+en = "Cards, Apple Pay, Google Pay and Privat24 through LiqPay of PrivatBank. The customer pays on its page."
+uk = "Картки, Apple Pay, Google Pay і Приват24 через LiqPay від ПриватБанку. Покупець платить на його сторінці."
+
+[provides]
+payment-checkout = {}
+payment-operations = {}
+payment-webhooks = {}
+
+[[payment]]
+code = "card"
+title = { en = "Card, Apple Pay, Google Pay, Privat24", uk = "Картка, Apple Pay, Google Pay, Приват24" }
+
+[permissions]
+net = ["www.liqpay.ua"]
+send_to = ["www.liqpay.ua"]
+# LiqPay does not remember which refunds have been asked for, so the module does.
+kv = true

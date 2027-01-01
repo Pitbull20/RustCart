@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update sales_order set awaits_money = false where id = $1 and awaits_money",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0b443954be59b358238b2733fcc73532d7849cdac22f140c115648b74f09cd64"
+}

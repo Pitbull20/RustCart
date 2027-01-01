@@ -1,0 +1,95 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select e.id, e.kind, e.message, e.data, to_char(e.at at time zone s.timezone, 'YYYY-MM-DD') as \"on!\", c.code as \"money!: String\", c.exponent\n         from order_event e join sales_order o on o.id = e.order_id join store s on s.id = o.store_id join currency c on c.code = o.currency where e.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "order_event",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "order_event",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "message",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "order_event",
+            "name": "message"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "data",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "order_event",
+            "name": "data"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "on!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "money!: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "currency",
+            "name": "code"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "exponent",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "currency",
+            "name": "exponent"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "d408c703ce1bb278293abb0bb4a1103aa09879921a59bfafc9af9ea3efaa13cb"
+}

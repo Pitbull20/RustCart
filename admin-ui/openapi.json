@@ -2050,7 +2050,8 @@
                 "to_ship",
                 "unpaid",
                 "completed",
-                "cancelled"
+                "cancelled",
+                "money_left"
               ]
             }
           },
@@ -2179,6 +2180,83 @@
         }
       }
     },
+    "/api/admin/v1/orders/{id}/capture": {
+      "post": {
+        "summary": "Takes the money that is held at the bank of the customer.",
+        "operationId": "capture_order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/orders/{id}/check-payment": {
+      "post": {
+        "summary": "Asks the provider now what has become of the payments of this order.",
+        "operationId": "check_payment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/v1/orders/{id}/notes": {
       "post": {
         "operationId": "add_order_note",
@@ -2272,6 +2350,111 @@
             }
           },
           "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/orders/{id}/refund": {
+      "post": {
+        "summary": "Gives money back: through the provider that has taken it, or by hand if that was cash or a bank account. A provider is\nasked in the background, and the operation stays `pending` until it has answered.",
+        "operationId": "refund_order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/orders/{id}/settle-operation": {
+      "post": {
+        "summary": "For what a provider has not said anything clear about, a refund or taking the money: somebody has looked there and knows.",
+        "operationId": "settle_operation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettleOperation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
             "content": {
               "application/json": {
                 "schema": {
@@ -3803,6 +3986,46 @@
         "responses": {
           "204": {},
           "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/stores/{id}/payment-providers": {
+      "get": {
+        "summary": "Who can take money in this store, and what keeps the others from it.",
+        "operationId": "list_payment_providers",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Choice"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -6375,6 +6598,26 @@
             "description": "The customer sees it.",
             "default": ""
           },
+          "refund": {
+            "type": "boolean",
+            "description": "Give back everything that has been paid.",
+            "default": false
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": null
+          }
+        },
+        "additionalProperties": false
+      },
+      "CaptureOrder": {
+        "type": "object",
+        "description": "Takes the money that is held at the bank of the customer: all of it. Whoever wants less gives the rest back, and everybody\nsees why.",
+        "properties": {
           "version": {
             "type": [
               "integer",
@@ -6656,6 +6899,32 @@
           "low_order",
           "payment",
           "other"
+        ]
+      },
+      "Choice": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Provider"
+          },
+          {
+            "type": "object",
+            "required": [
+              "hook"
+            ],
+            "properties": {
+              "hook": {
+                "type": "string",
+                "description": "Where it sends messages about this store."
+              },
+              "trouble": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Why nobody can pay with it in this store yet."
+              }
+            }
+          }
         ]
       },
       "Code": {
@@ -8548,9 +8817,14 @@
         "description": "How much work there is, whatever is being looked for.",
         "required": [
           "to_ship",
-          "unpaid"
+          "unpaid",
+          "money_left"
         ],
         "properties": {
+          "money_left": {
+            "type": "integer",
+            "format": "int64"
+          },
           "to_ship": {
             "type": "integer",
             "format": "int64"
@@ -8614,7 +8888,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "`placed`, `paid`, `shipped`, `cancelled`, `note`, `letter` or `no_letter`."
+            "description": "`placed`, `paid`, `authorized`, `processing`, `payment_failed`, `refund_asked`, `refunded`, `refund_failed`, `refund_unclear`, `chargeback`,\n`chargeback_won`, `let_go`, `money_left`, `revived`, `shipped`, `cancelled`, `note`, `letter` or `no_letter`."
           },
           "message": {
             "type": "string"
@@ -8710,6 +8984,59 @@
           }
         }
       },
+      "OrderOperation": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "amount_minor",
+          "reason",
+          "can_settle",
+          "at"
+        ],
+        "properties": {
+          "amount_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "can_settle": {
+            "type": "boolean",
+            "description": "Nobody knows how it has ended, and whoever has looked into the account of the provider may say it."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it has failed, or why nobody knows yet."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`authorize`, `capture`, `refund`, `void`, `chargeback` or `chargeback_reversal`."
+          },
+          "reason": {
+            "type": "string"
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "description": "`pending`, `succeeded` or `failed`."
+          }
+        }
+      },
       "OrderPage": {
         "type": "object",
         "required": [
@@ -8741,15 +9068,28 @@
           "name",
           "state",
           "amount_minor",
+          "authorized_minor",
           "captured_minor",
-          "refunded_minor"
+          "refunded_minor",
+          "charged_back_minor",
+          "test",
+          "operations"
         ],
         "properties": {
           "amount_minor": {
             "type": "integer",
             "format": "int64"
           },
+          "authorized_minor": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Held at the bank of the customer, and not taken yet."
+          },
           "captured_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "charged_back_minor": {
             "type": "integer",
             "format": "int64"
           },
@@ -8759,17 +9099,37 @@
           },
           "module": {
             "type": "string",
-            "description": "`core.cod` or `core.invoice`."
+            "description": "`core.cod`, `core.invoice`, `core.trial` or a module."
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "Empty if the money has come in another way than the customer has chosen."
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderOperation"
+            },
+            "description": "The first goes first."
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the provider calls it."
           },
           "refunded_minor": {
             "type": "integer",
             "format": "int64"
           },
           "state": {
-            "type": "string"
+            "type": "string",
+            "description": "`created`, `action_required`, `pending`, `authorized`, `captured`, `failed` or `cancelled`."
+          },
+          "test": {
+            "type": "boolean",
+            "description": "No real money."
           }
         }
       },
@@ -8787,11 +9147,17 @@
           "exponent",
           "state",
           "payment_status",
+          "awaits_money",
+          "test",
           "fulfillment_status",
           "place",
           "lines"
         ],
         "properties": {
+          "awaits_money": {
+            "type": "boolean",
+            "description": "The customer has gone to pay and has not paid yet. Most of those who leave there never come back."
+          },
           "currency": {
             "type": "string"
           },
@@ -8830,7 +9196,7 @@
           },
           "payment_status": {
             "type": "string",
-            "description": "`unpaid`, `partially_paid`, `paid`, `overpaid`, `partially_refunded` or `refunded`."
+            "description": "`unpaid`, `pending`, `authorized`, `partially_paid`, `paid`, `overpaid`, `partially_refunded` or `refunded`."
           },
           "place": {
             "type": "string",
@@ -8852,6 +9218,10 @@
           "store": {
             "type": "string",
             "format": "uuid"
+          },
+          "test": {
+            "type": "boolean",
+            "description": "No real money has been paid."
           },
           "total_minor": {
             "type": "integer",
@@ -8946,6 +9316,7 @@
           "state",
           "payment_status",
           "fulfillment_status",
+          "awaits_money",
           "email",
           "phone",
           "locale",
@@ -8970,6 +9341,10 @@
         "properties": {
           "address": {
             "$ref": "#/components/schemas/Address"
+          },
+          "awaits_money": {
+            "type": "boolean",
+            "description": "The customer has gone to pay and has not paid yet. Nobody has written to them."
           },
           "charges": {
             "type": "array",
@@ -9513,7 +9888,8 @@
         "type": "string",
         "enum": [
           "cod",
-          "invoice"
+          "invoice",
+          "module"
         ]
       },
       "PaymentMethod": {
@@ -9535,6 +9911,14 @@
             ],
             "format": "int32",
             "description": "An order that has not been paid by then is cancelled, and its goods can be sold to others."
+          },
+          "hold_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The same as `hold_days` for those who pay at once: how long the goods wait for them, in minutes."
           },
           "id": {
             "type": "string",
@@ -9562,6 +9946,10 @@
               "type": "string"
             }
           },
+          "method": {
+            "type": "string",
+            "description": "One of the methods that the provider has."
+          },
           "note": {
             "type": "object",
             "description": "Next to it in the checkout.",
@@ -9571,6 +9959,13 @@
             "propertyNames": {
               "type": "string"
             }
+          },
+          "provider": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who takes the money: a module, or `core.trial` that only pretends. Only of the kind `module`."
           },
           "when": {
             "$ref": "#/components/schemas/When"
@@ -10562,6 +10957,49 @@
           }
         }
       },
+      "Provider": {
+        "type": "object",
+        "description": "Somebody who takes money, as the owner chooses them.",
+        "required": [
+          "id",
+          "name",
+          "methods",
+          "listens"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "listens": {
+            "type": "boolean",
+            "description": "It wants to be told where to send its messages."
+          },
+          "methods": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "name": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "Publish": {
         "type": "object",
         "properties": {
@@ -10762,6 +11200,47 @@
             "description": "Shown once."
           }
         }
+      },
+      "RefundOrder": {
+        "type": "object",
+        "description": "Gives money back: through the one who has taken it, or by hand if that was cash or a bank account.",
+        "properties": {
+          "amount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "All that is left, if it is not written.",
+            "default": null
+          },
+          "notify": {
+            "type": "boolean",
+            "default": false
+          },
+          "payment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Which one, if there have been several. Otherwise the latest that has money.",
+            "default": null
+          },
+          "reason": {
+            "type": "string",
+            "description": "The customer sees it.",
+            "default": ""
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": null
+          }
+        },
+        "additionalProperties": false
       },
       "ResetAccess": {
         "type": "object",
@@ -11107,6 +11586,25 @@
             "description": "Pass it back when saving, so that two people do not overwrite each other."
           }
         }
+      },
+      "SettleOperation": {
+        "type": "object",
+        "description": "A provider has not said clearly whether money has gone back or has been taken. Somebody has looked there and knows.",
+        "required": [
+          "transaction",
+          "done"
+        ],
+        "properties": {
+          "done": {
+            "type": "boolean",
+            "description": "It has been done, or will be. Otherwise it can be tried again."
+          },
+          "transaction": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
       },
       "ShipLine": {
         "type": "object",

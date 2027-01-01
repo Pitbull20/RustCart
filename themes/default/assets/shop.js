@@ -462,9 +462,9 @@ document.addEventListener('submit', async (e) => {
   }
   // Something is being counted right now. If it comes to another sum, the customer has to see it first.
   e.preventDefault();
-  const seen = form.elements.seen.value;
+  const sum = one('[data-total]').textContent;
   await counting;
-  if (order().elements.seen.value === seen) order().requestSubmit(one('.place', order()));
+  if (one('[data-total]').textContent === sum) order().requestSubmit(one('.place', order()));
   else one('.said').textContent = one('[data-total]').textContent.trim();
 });
 // What has been corrected is not complained about any more. The shop looks at it again with the order.
@@ -481,3 +481,21 @@ addEventListener('pageshow', () => {
   ordering = false;
 });
 if (one('.wrong')) one('.wrong a')?.focus();
+
+/** The page between the shop and the bank sends its form by itself, but not when somebody has come back to it. */
+const leaving = one('form[data-leave]');
+if (leaving && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') leaving.submit();
+
+/** The customer may be back before the money. For a minute or two the page asks whether it has come. */
+async function watchMoney(times) {
+  const now = one('[data-money]')?.dataset.money;
+  if (!now || !times) return;
+  await new Promise((later) => setTimeout(later, 11_000));
+  if (document.hidden) return watchMoney(times);
+  const answer = await fetch(location.pathname, { headers: { accept: 'text/html' } });
+  if (!answer.ok) return;
+  const page = new DOMParser().parseFromString(await answer.text(), 'text/html');
+  if (one('[data-money]', page)?.dataset.money !== now) return location.replace(location.pathname);
+  return watchMoney(times - 1);
+}
+watchMoney(10).catch(() => {});

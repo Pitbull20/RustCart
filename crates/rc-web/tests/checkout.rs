@@ -20,6 +20,7 @@ const POST: &str = "00000000-0000-0000-0000-000000000001";
 const COME: &str = "00000000-0000-0000-0000-000000000002";
 const CASH: &str = "00000000-0000-0000-0000-000000000011";
 const BANK: &str = "00000000-0000-0000-0000-000000000012";
+const TRY: &str = "00000000-0000-0000-0000-000000000013";
 
 struct Shop {
     s: Site,
@@ -53,6 +54,7 @@ impl Shop {
             "payments": [
                 { "id": CASH, "kind": "cod", "label": { "uk": "Готівкою" }, "enabled": true },
                 { "id": BANK, "kind": "invoice", "label": { "uk": "На рахунок" }, "instructions": { "uk": "UA12 <3456>\nПризначення: чашка" }, "hold_days": 3, "enabled": true },
+                { "id": TRY, "kind": "module", "provider": "core.trial", "method": "card", "label": { "uk": "Карткою" }, "enabled": true },
             ],
         });
         let r = shop.s.call(&shop.me, "PUT", &format!("/stores/{}/selling", shop.store), json!({ "selling": selling })).await;
@@ -271,6 +273,164 @@ async fn an_order_is_made_by_plain_forms() {
     let other = shop.s.call(&shop.me, "POST", "/stores", other).await.id();
     shop.s.call(&shop.me, "PATCH", &format!("/stores/{other}"), json!({ "status": "live", "domains": ["other.example"] })).await;
     assert_eq!(shop.s.get("other.example", &page, "").await.status, 404);
+}
+
+/// The way to a provider and back, without a single script.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_card_is_paid_with_by_plain_forms() {
+    let shop = Shop::new().await;
+    let mine = shop.cup().await;
+    let way = [("shipping", POST), ("payment", TRY)];
+    shop.send(&mine, &olena(&[&way[..], &[("do", "count")]].concat())).await;
+    let stamp = seen(&shop.get("/checkout", &mine).await.text());
+    let form = olena(&[&way[..], &[("do", "place"), ("seen", &stamp)]].concat());
+    let press = async |path: &str, cookies: &str, what: &str| shop.s.post(ORIGIN, path, cookies, &format!("do={what}")).await;
+
+    let r = shop.send(&mine, &form).await;
+    let on_the_way = r.location().to_string();
+    let page = on_the_way.strip_suffix("?pay").unwrap().to_string();
+    assert!(r.headers.get(header::SET_COOKIE).is_none(), "the cart is still there, if they come back");
+    let r = shop.get(&on_the_way, &mine).await;
+    let html = r.text();
+    assert_eq!(r.headers[header::CACHE_CONTROL].to_str().unwrap(), "no-store");
+    let there = between(&html, "http-equiv=\"refresh\" content=\"0;url=", "\"").replace("&#x2f;", "/");
+    assert!(there.starts_with(&format!("{ORIGIN}/checkout/")) && there.ends_with("?trial"), "{there}");
+    assert!(!there.contains(&page[10..]), "the provider does not get the link of the customer");
+
+    // Going back in the browser leads to the order, and not to an empty cart.
+    assert_eq!(shop.get("/checkout", &mine).await.location(), page);
+    assert_eq!(shop.get("/cart", &mine).await.location(), page);
+    let html = shop.get(&page, &mine).await.text();
+    assert!(html.contains("Лишилось оплатити") && html.contains("value=\"pay\"") && html.contains("value=\"change\""), "{html}");
+    assert!(!shop.get(&page, "").await.text().contains("value=\"change\""), "another browser has no cart to go back to");
+
+    // The bank says no, and the customer tries again.
+    let trial = there.strip_prefix(ORIGIN).unwrap();
+    let back = trial.strip_suffix("?trial").unwrap();
+    let html = shop.get(trial, &mine).await.text();
+    assert!(html.contains("Пробна оплата") && html.contains("229,90"), "{html}");
+    assert_eq!(press(back, &mine, "trial-decline").await.location(), back);
+    assert_eq!(shop.get(back, &mine).await.location(), page, "this browser has made the order");
+    assert!(shop.get(&page, &mine).await.text().contains("value=\"pay\""));
+    assert_eq!(press(&page, &mine, "pay").await.location(), on_the_way);
+    assert_eq!(press(back, &mine, "trial-pay").await.location(), back);
+    // Some providers send people back with a form of their own.
+    let from_bank = axum::http::Request::builder().method("POST").uri(back).header(header::HOST, "shop.example.com");
+    let r = shop.s.send(from_bank.header(header::ORIGIN, "https://bank.example").body(axum::body::Body::from("status=ok")).unwrap()).await;
+    assert_eq!((r.status.as_u16(), r.location()), (303, back));
+
+    // A stranger with that link learns nothing about the customer.
+    let html = shop.get(back, "").await.text();
+    assert!(html.contains("UA-1001") && html.contains("пробна оплата") && !html.contains("Олена") && !html.contains("Садова"), "{html}");
+    let r = shop.get(&page, &mine).await;
+    assert!(r.text().contains("Дякуємо, замовлення прийнято") && r.text().contains("Олена"), "{}", r.text());
+    let cookies: Vec<&str> = r.headers.get_all(header::SET_COOKIE).iter().map(|c| c.to_str().unwrap()).collect();
+    assert!(cookies.iter().any(|c| c.starts_with("__Host-cart=;")), "now the cart is not needed any more: {cookies:?}");
+    // There is nowhere to go any more.
+    for old in [&on_the_way, trial] {
+        assert_eq!(shop.get(old, "").await.location(), old.split('?').next().unwrap());
+    }
+    assert_eq!(press(&page, "", "pay").await.location(), page);
+    let o = shop.order(0).await;
+    assert_eq!((&o["payment_status"], &o["payments"][1]["test"], &o["awaits_money"]), (&json!("paid"), &json!(true), &json!(false)));
+
+    // A newer version may have written something that this one has no words for.
+    let id: uuid::Uuid = o["id"].as_str().unwrap().parse().unwrap();
+    let strange = "insert into order_event (id, order_id, kind, customer_visible, actor) values ($1, $2, 'teleported', true, 'system')";
+    sqlx::query(strange).bind(uuid::Uuid::now_v7()).bind(id).execute(&shop.s.t.db.pool).await.unwrap();
+    assert_eq!(shop.get(&page, "").await.status, 200);
+
+    // Another one goes back to the cart, and everything that they have typed is still there.
+    let mine = shop.cup().await;
+    shop.send(&mine, &olena(&[&way[..], &[("do", "count")]].concat())).await;
+    let stamp = seen(&shop.get("/checkout", &mine).await.text());
+    let r = shop.send(&mine, &olena(&[&way[..], &[("do", "place"), ("seen", &stamp)]].concat())).await;
+    let page = r.location().strip_suffix("?pay").unwrap().to_string();
+    assert_eq!(press(&page, "", "change").await.location(), page, "nobody else can do it");
+    assert_eq!(press(&page, &mine, "change").await.location(), "/checkout");
+    let html = shop.get("/checkout", &mine).await.text();
+    assert!(html.contains("value=\"Олена &lt;b&gt;\"") && html.contains("value=\"Садова, 1\""), "{html}");
+    assert!(shop.get(&page, &mine).await.text().contains("Замовлення скасовано"));
+}
+#[tokio::test(flavor = "multi_thread")]
+async fn letters_about_money() {
+    let shop = Shop::new().await;
+    let (port, kept) = mail_server().await;
+    let mail = json!({ "mail": { "host": "127.0.0.1", "port": port, "security": "none", "from": "shop@example.com", "notify": "owner@example.com" } });
+    assert_eq!(shop.s.call(&shop.me, "PUT", "/mail", mail).await.status, 204);
+    let mine = shop.cup().await;
+    let way = [("shipping", POST), ("payment", TRY)];
+    shop.send(&mine, &olena(&[&way[..], &[("do", "count")]].concat())).await;
+    let stamp = seen(&shop.get("/checkout", &mine).await.text());
+    let r = shop.send(&mine, &olena(&[&way[..], &[("do", "place"), ("seen", &stamp)]].concat())).await;
+    let page = r.location().strip_suffix("?pay").unwrap().to_string();
+    shop.letters().await;
+    assert!(kept.lock().unwrap().is_empty(), "nobody has paid yet, so nobody hears of it");
+    shop.s.post(ORIGIN, &page, &mine, "do=trial-pay").await;
+    let take = async || {
+        shop.letters().await;
+        let all: Vec<String> = std::mem::take(&mut *kept.lock().unwrap());
+        all.into_iter().partition::<Vec<_>, _>(|l| l.contains("RCPT TO:<olena@example.com>"))
+    };
+    let (customer, owner) = take().await;
+    assert_eq!((customer.len(), owner.len()), (1, 1), "one letter says everything");
+    let text = words(&customer[0]);
+    assert!(text.contains("Дякуємо, замовлення прийнято") && !text.contains("До сплати"), "{text}");
+
+    let id: uuid::Uuid = shop.order(0).await["id"].as_str().unwrap().parse().unwrap();
+    for (kind, told) in [
+        ("money_left", "вже було скасовано"),
+        ("chargeback", "оскаржив платіж"),
+        ("refund_failed", "Платіжна система відмовила"),
+        ("refund_unclear", "Не повертайте вдруге"),
+        ("overpaid", "Поверніть зайве"),
+        ("hold_lost", "Банк відпустив їх"),
+        ("capture_failed", "Банк відмовив"),
+        ("capture_unclear", "не відповіла"),
+        ("payment_unclear", "Минуло багато днів"),
+        ("refunded", "Повернули 50"),
+    ] {
+        let event = uuid::Uuid::now_v7();
+        let happened = "insert into order_event (id, order_id, kind, message, data, actor) values ($1, $2, $3, 'Чому <так>', '{\"amount_minor\": 5000}', 'system')";
+        sqlx::query(happened).bind(event).bind(id).bind(kind).execute(&shop.s.t.db.pool).await.unwrap();
+        let letter = if kind == "refunded" { "refunded" } else { "attention" };
+        let job = "insert into job (id, kind, payload, run_at) values (gen_random_uuid(), 'core.letter', $1, now())";
+        let task = json!({ "order": id, "letter": letter, "event": event });
+        sqlx::query(job).bind(task).execute(&shop.s.t.db.pool).await.unwrap();
+        let (customer, owner) = take().await;
+        let (one, none, to) =
+            if kind == "refunded" { (customer, owner, page.clone()) } else { (owner, customer, format!("/admin/orders/{id}")) };
+        assert!(one.len() == 1 && none.is_empty(), "{kind}");
+        let text = words(&one[0]);
+        assert!(text.contains(told) && text.contains("50\u{a0}₴") && text.contains("Чому <так>") && text.contains(&to), "{kind}: {text}");
+        assert!(text.contains("UA-1001") || one[0].contains("Subject"), "{kind}");
+    }
+    // Two owners get a letter each, and both of them learn what it is about.
+    let two = json!({ "mail": { "host": "127.0.0.1", "port": port, "security": "none", "from": "shop@example.com", "notify": "owner@example.com, second@example.com" } });
+    assert_eq!(shop.s.call(&shop.me, "PUT", "/mail", two).await.status, 204);
+    let event = sqlx::query_scalar::<_, uuid::Uuid>("select id from order_event where kind = 'chargeback'")
+        .fetch_one(&shop.s.t.db.pool)
+        .await
+        .unwrap();
+    let job = "insert into job (id, kind, payload, run_at) values (gen_random_uuid(), 'core.letter', $1, now())";
+    sqlx::query(job).bind(json!({ "order": id, "letter": "attention", "event": event })).execute(&shop.s.t.db.pool).await.unwrap();
+    let (_, owners) = take().await;
+    assert!(owners.len() == 2 && owners.iter().all(|l| words(l).contains("оскаржив платіж")), "{}", owners.len());
+}
+#[tokio::test(flavor = "multi_thread")]
+async fn messages_of_providers_need_no_browser() {
+    let shop = Shop::new().await;
+    let send = async |path: String, body: Vec<u8>| {
+        // Some of them say who they are in a way that is not ours.
+        let r = axum::http::Request::builder().method("POST").uri(path).header(header::AUTHORIZATION, "Bearer theirs");
+        let r = r.header(header::HOST, "shop.example.com");
+        shop.s.send(r.body(axum::body::Body::from(body)).unwrap()).await.status.as_u16()
+    };
+    let at = |provider: &str| format!("/hooks/{provider}/{}", shop.store);
+    assert_eq!(send(at("nobody.here"), vec![]).await, 404);
+    assert_eq!(send(at("core.trial"), b"do=pay".to_vec()).await, 404);
+    assert_eq!(send(at("nobody.here"), vec![0; 300 << 10]).await, 413);
+    assert_eq!(shop.get(&at("nobody.here"), "").await.status, 405);
 }
 
 #[tokio::test(flavor = "multi_thread")]

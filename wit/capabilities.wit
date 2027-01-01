@@ -70,99 +70,109 @@ interface shipping-tracking {
 }
 
 // ---------- Payment ----------
+//
+// The customer pays on a page of the provider, and the store never sees the card. Saved cards come with subscriptions and
+// payments split between vendors with the marketplace: both will be interfaces of their own.
 
 interface payment-types {
-  use types.{money, id, json, timestamp};
+  use types.{money, id, timestamp};
 
   enum operation-kind { authorize, capture, refund, void, chargeback, chargeback-reversal }
   enum operation-state { pending, succeeded, failed }
   /// One operation at the provider. Totals are calculated by the core, so an outdated message
-  /// cannot erase a newer one.
+  /// cannot erase a newer one, and the same operation told twice is counted once.
   record operation {
     kind: operation-kind,
     state: operation-state,
     amount: money,
-    /// Id of this very operation at the provider.
+    /// Id of this very operation at the provider. Two operations of one kind never have the same.
     provider-ref: string,
-    /// Our key, if the core has started the operation.
+    /// Our key, if the core has asked for the operation. Always put it here, whoever asks and however late: an operation
+    /// without it is somebody else's, and is counted as one more. There are two exceptions. A hold is taken only once, so a
+    /// capture without a key is the one that the core has asked for; and if a person has already said how an operation has
+    /// ended, the same one without a key is taken for it.
     idempotency-key: option<string>,
-    occurred-at: timestamp,
+    /// none: now.
+    occurred-at: option<timestamp>,
+    /// Why it has failed. The owner reads it.
     note: string,
   }
+  /// What has become of a payment. It may be told as often as needed.
   record report {
     payment-id: id,
+    /// Id of the payment at the provider. It comes back in every later call.
     provider-ref: option<string>,
     operations: list<operation>,
-    /// Token and description of the card, if it was saved.
-    saved-method: option<tuple<string, json>>,
+    /// The customer cannot pay it any more: it is over, declined for good or cancelled.
+    closed: bool,
+    /// No real money: the owner is trying things out.
+    test: bool,
   }
 }
 
 interface payment-checkout {
-  use types.{call-context, money, id, json, module-error};
+  use types.{call-context, money, id, timestamp, module-error};
   use payment-types.{report};
 
-  flags features { redirect, embedded, manual-capture, partial-refund, saved-methods, split }
-  record method { code: string, title: string, icon: option<string>, features: features }
-
-  enum intent {
-    /// An ordinary payment.
-    charge,
-    /// Pay and save the card (first payment of a subscription).
-    charge-and-save,
-    /// Only save the card, the amount is zero (trial period).
-    save,
-    /// Charge a saved card without the customer.
-    off-session,
-  }
-  /// The vendor's share, if the provider can split payments.
-  record recipient { vendor-id: id, account: string, amount: money }
+  /// A method from the manifest that can be used now, in the currency of the context.
+  record offer { method: string, min: option<money>, max: option<money> }
   record start-request {
     payment-id: id,
-    order-id: id,
     method: string,
     amount: money,
-    intent: intent,
-    saved-token: option<string>,
-    recipients: list<recipient>,
+    /// What the customer reads there: "Order UA-1001, My shop".
+    title: string,
+    /// After that nobody waits for the money, so the provider should not take it.
+    expires-at: timestamp,
+    /// The customer comes back here, whether they have paid or not. It proves nothing.
     return-url: string,
+    /// Where `payment-webhooks` listens for this store.
     webhook-url: string,
+    /// The same request may come twice: a customer presses twice, a server does not answer in time.
+    /// The second one must lead to the same payment.
     idempotency-key: string,
   }
+  /// Where the customer goes. Only to domains from permissions.send_to of the manifest.
   variant next-step {
-    /// Nothing is needed from the customer. Whether the money has come is told by operations.
+    /// Nowhere. Whether the money has come is told by operations.
     none,
     redirect(string),
     /// A form the browser sends to the provider: address and fields.
     post-form(tuple<string, list<tuple<string, string>>>),
-    /// The provider's widget: key of a script allowed in the manifest and public parameters.
-    widget(tuple<string, json>),
-    /// Instructions for the customer (bank details).
-    instructions(string),
   }
   record started { step: next-step, report: report }
 
-  methods: func(ctx: call-context, total: money, country: string) -> result<list<method>, module-error>;
+  /// Asked every time somebody opens the checkout, so it must not go to the network.
+  /// not-configured tells the owner what is missing.
+  offers: func(ctx: call-context) -> result<list<offer>, module-error>;
   start: func(ctx: call-context, req: start-request) -> result<started, module-error>;
-  /// All operations of the payment at the provider. Called when the webhook has not come.
+  /// What has become of the payment, straight from the provider. Called when the customer comes back
+  /// and when there has been no news for too long.
   fetch: func(ctx: call-context, payment-id: id, provider-ref: option<string>) -> result<report, module-error>;
 }
 
+/// If the answer is not clear, for example nobody has answered in time, return `temporary`: the host calls again with
+/// the same key and `again` = true. The same happens if the host itself has died meanwhile. A provider that recognizes
+/// the key may simply be asked once more. If asking once more could move the money twice, do not: look what has become of
+/// it, and if that is not clear, return an operation in the state `pending`, and the owner will look into it.
 interface payment-operations {
   use types.{call-context, money, id, module-error};
   use payment-types.{report};
-  capture: func(ctx: call-context, payment-id: id, provider-ref: string, amount: money, idempotency-key: string) -> result<report, module-error>;
-  refund: func(ctx: call-context, payment-id: id, provider-ref: string, amount: money, idempotency-key: string) -> result<report, module-error>;
-  void: func(ctx: call-context, payment-id: id, provider-ref: string, idempotency-key: string) -> result<report, module-error>;
+  /// Takes money that has been held. If it is not all of it, the rest is let go.
+  capture: func(ctx: call-context, payment-id: id, provider-ref: string, amount: money, idempotency-key: string, again: bool) -> result<report, module-error>;
+  refund: func(ctx: call-context, payment-id: id, provider-ref: string, amount: money, idempotency-key: string, again: bool) -> result<report, module-error>;
+  /// Makes sure that nobody pays any more. Money that is held is let go only if `release` is set: otherwise somebody has paid
+  /// while this call was on its way, so leave it and tell it. Money that has been taken is always left.
+  void: func(ctx: call-context, payment-id: id, provider-ref: option<string>, idempotency-key: string, release: bool) -> result<report, module-error>;
 }
 
 interface payment-webhooks {
   use types.{call-context, module-error};
   use payment-types.{report};
   record webhook { headers: list<tuple<string, string>>, query: string, body: list<u8> }
-  /// Checks the signature and extracts the id of the event. No side effects.
-  verify: func(ctx: call-context, hook: webhook) -> result<string, module-error>;
-  handle: func(ctx: call-context, hook: webhook) -> result<list<report>, module-error>;
+  /// Checks the signature and tells what has happened. `rejected` if the signature is wrong.
+  /// Providers send the same thing twice and in any order.
+  receive: func(ctx: call-context, hook: webhook) -> result<list<report>, module-error>;
 }
 
 // ---------- Prices and checkout ----------

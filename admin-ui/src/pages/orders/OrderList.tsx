@@ -5,6 +5,7 @@ import type { OrderRow, StoreView } from "../../api/client.gen";
 import { ordersQuery, sellingQuery } from "../../api/queries";
 import { useI18n } from "../../i18n";
 import { Link, navigate, useLocation } from "../../lib/router";
+import { Badge } from "../../ui/Bits";
 import { Button, LinkButton } from "../../ui/Button";
 import { SelectField } from "../../ui/Field";
 import { Card, Empty, Loaded, PageHeader } from "../../ui/Page";
@@ -39,7 +40,9 @@ export default function OrderList() {
       <Card bare>
         <nav className={css.tabs} aria-label={o.which}>
           {ONLY.map((only) => {
-            const count = only === "to_ship" ? counts?.to_ship : only === "unpaid" ? counts?.unpaid : undefined;
+            const count = only === "to_ship" || only === "unpaid" || only === "money_left" ? counts?.[only] : undefined;
+            // There is nearly never anything in it, and then it would only be in the way.
+            if (only === "money_left" && !count && filter.only !== only) return null;
             return (
               <Link
                 key={only}
@@ -114,6 +117,11 @@ function Rows({ items, stores }: { items: OrderRow[]; stores: StoreView[] }) {
           <Link className="strong" to={`/orders/${r.id}`}>
             {r.number}
           </Link>
+          {r.test && (
+            <div>
+              <Badge tone="info">{o.testOrder}</Badge>
+            </div>
+          )}
           {storeOf(r.store) && <div className="small soft">{storeOf(r.store)}</div>}
         </>
       ),

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update payment set check_at = case\n                when created_at < $2::timestamptz - interval '130 days' then null\n                when created_at < $2::timestamptz - interval '1 day' then $2::timestamptz + interval '6 hours'\n                when created_at < $2::timestamptz - interval '1 hour' then $2::timestamptz + interval '1 hour'\n                else $2::timestamptz + interval '5 minutes' end\n             where id = $1 and check_at <= $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c55497c61501082253acdecf7cfa8ea7dde1f084a05d4447340f435aabd30013"
+}

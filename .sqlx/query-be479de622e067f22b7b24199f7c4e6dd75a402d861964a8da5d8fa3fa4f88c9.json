@@ -1,0 +1,110 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select ask_phone, terms_page, order_prefix, tax_abroad, price_abroad, selling_version,\n                (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'kind', kind, 'label', label, 'note', note, 'tax_class', tax_class_id, 'tariff', tariff,\n                            'when', conditions, 'enabled', enabled) order by position, id), '[]')\n                 from shipping_method m where m.store_id = s.id and (m.enabled or not $2)) as \"shippings!\",\n                (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'kind', kind, 'label', label, 'note', note, 'instructions', instructions,\n                            'when', conditions, 'hold_days', hold_days, 'provider', provider, 'method', method,\n                            'hold_minutes', hold_minutes, 'enabled', enabled) order by position, id), '[]')\n                 from payment_method m where m.store_id = s.id and (m.enabled or not $2)) as \"payments!\",\n                (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'label', label, 'tax_class', tax_class_id, 'rule', rule, 'enabled', enabled) order by position, id), '[]')\n                 from charge_rule m where m.store_id = s.id and (m.enabled or not $2)) as \"extras!\"\n         from store s where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "ask_phone",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "ask_phone"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "terms_page",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "terms_page"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "order_prefix",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "order_prefix"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "tax_abroad",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "tax_abroad"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "price_abroad",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "price_abroad"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "selling_version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "selling_version"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "shippings!",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "payments!",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "extras!",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "be479de622e067f22b7b24199f7c4e6dd75a402d861964a8da5d8fa3fa4f88c9"
+}

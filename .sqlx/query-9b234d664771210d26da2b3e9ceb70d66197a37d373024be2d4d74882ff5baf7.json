@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select locale as \"l!: String\" from sales_order where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "l!: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "locale"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9b234d664771210d26da2b3e9ceb70d66197a37d373024be2d4d74882ff5baf7"
+}

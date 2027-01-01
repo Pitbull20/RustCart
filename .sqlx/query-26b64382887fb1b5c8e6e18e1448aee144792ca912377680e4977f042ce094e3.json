@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with money as (select coalesce(sum(captured_minor - charged_back_minor), 0) as got, coalesce(sum(refunded_minor), 0) as back,\n                               coalesce(sum(counts_minor), 0) as counts,\n                               -- What has been taken is not held any more, even if a bank takes it back later.\n                               coalesce(sum(authorized_minor) filter (where captured_minor = 0), 0) as held,\n                               exists (select from payment p join payment_transaction t on t.payment_id = p.id\n                                       where p.order_id = $1 and t.state = 'pending' and t.kind in ('authorize', 'capture')) as paying\n                        from payment where order_id = $1),\n              goods as (select coalesce(sum(l.qty), 0) as wanted, coalesce(sum(s.qty), 0) as sent from order_line l\n                        left join lateral (select sum(x.qty) as qty from shipment_line x join shipment p on p.id = x.shipment_id\n                                           where x.order_line_id = l.id and p.state not in ('cancelled', 'failed', 'returned')) s on true\n                        where l.order_id = $1 and l.product_kind = 'physical'),\n              now as (select case when o.total_minor = 0 and m.got = 0 then 'paid'\n                                  -- All of it is there, whether a part has come in cash or has gone back.\n                                  when m.held > 0 and m.counts < o.total_minor and m.counts + m.held >= o.total_minor then 'authorized'\n                                  when m.back > 0 and m.back >= m.got then 'refunded'\n                                  -- Somebody has paid twice, and the second sum has gone back: that is simply paid.\n                                  when m.back > 0 and m.got - m.back > o.total_minor then 'overpaid'\n                                  when m.back > 0 and m.got - m.back = o.total_minor then 'paid'\n                                  when m.back > 0 then 'partially_refunded'\n                                  when m.got > o.total_minor then 'overpaid'\n                                  when m.got = o.total_minor then 'paid'\n                                  when m.got > 0 then 'partially_paid'\n                                  when m.paying then 'pending'\n                                  else 'unpaid' end as payment,\n                             case when g.wanted = 0 then 'not_required' when g.sent >= g.wanted then 'fulfilled' when g.sent > 0 then 'partial'\n                                  else 'unfulfilled' end as fulfillment\n                      from sales_order o, money m, goods g where o.id = $1)\n         update sales_order o set payment_status = now.payment, fulfillment_status = now.fulfillment, version = version + 1, updated_at = $2,\n                payment_due_at = case when now.payment = 'unpaid' then payment_due_at end,\n                state = case when o.state not in ('open', 'completed') then o.state\n                             when now.payment in ('paid', 'overpaid') and now.fulfillment in ('fulfilled', 'not_required') then 'completed'\n                             when o.state = 'completed' and now.payment in ('partially_refunded', 'refunded') then 'completed' else 'open' end\n         from now where o.id = $1 returning o.payment_status",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "payment_status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "payment_status"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "26b64382887fb1b5c8e6e18e1448aee144792ca912377680e4977f042ce094e3"
+}

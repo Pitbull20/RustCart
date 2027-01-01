@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update provider_event set state = $2, error = left($3, 1000), processed_at = $4, body = case when $2 = 'rejected' then '' else body end\n             where id = $1 and state = 'received'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "af2bfadc551cbd9ed0083f9a8d118b11f17a3f09d4c44a329185c40458df0cdb"
+}

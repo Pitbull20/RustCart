@@ -2,11 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { CreditCard, Truck } from "lucide-react";
 import { useState } from "react";
 import * as api from "../../api/client.gen";
-import { sellingQuery } from "../../api/queries";
+import { paymentProvidersQuery, sellingQuery } from "../../api/queries";
 import { useCanIn } from "../../app/access";
 import { useI18n } from "../../i18n";
 import { named } from "../../lib/describe";
 import type { FieldErrors } from "../../lib/form";
+import { Badge } from "../../ui/Bits";
 import { ask } from "../../ui/Dialog";
 import { FieldError } from "../../ui/Field";
 import { Form, Loaded } from "../../ui/Page";
@@ -38,7 +39,7 @@ import { Methods } from "./Methods";
 import { PaymentDialog } from "./PaymentDialog";
 import { ShippingDialog } from "./ShippingDialog";
 import { ShopGate, useShop } from "./shop";
-import { extraSummary, tariffSummary, whenSummary } from "./summary";
+import { extraSummary, providerOf, tariffSummary, whenSummary } from "./summary";
 
 export default function SellingPage() {
   const { t } = useI18n();
@@ -63,7 +64,7 @@ type Open = {
 }[ListName];
 
 function SellingForm({ selling }: { selling: api.Selling }) {
-  const { t, f } = useI18n();
+  const { t, f, lang } = useI18n();
   const s = t.selling;
   const { store, currencies, classes, nameOf, rules, around } = useShop();
   const { id } = store;
@@ -86,6 +87,7 @@ function SellingForm({ selling }: { selling: api.Selling }) {
   });
   for (const list of LISTS) form.zone(list);
   const v = form.values;
+  const providers = useQuery({ ...paymentProvidersQuery(id), enabled: v.payments.some((m) => m.kind === "module") }).data;
   if (found) {
     const value = v[found.list][found.index];
     if (value) setOpen({ list: found.list, value, mistakes: found.inside } as Open);
@@ -141,8 +143,17 @@ function SellingForm({ selling }: { selling: api.Selling }) {
     const hold = hold_days && s.payments.holdShort(hold_days);
     const kind = s.payments.kinds[m.kind];
     // Most people call it just what it is.
-    return [kind === nameOf(m.label) ? "" : kind, hold, ...whenSummary(when, nameOfWay, around)].filter(Boolean).join(", ");
+    const how = m.kind === "module" ? providerOf(m, providers, lang).name : kind === nameOf(m.label) ? "" : kind;
+    return [how, hold, ...whenSummary(when, nameOfWay, around)].filter(Boolean).join(", ");
   };
+  const markPayment = (m: PaymentDraft) =>
+    m.kind === "module" &&
+    providerOf(m, providers, lang).broken && (
+      <>
+        {" "}
+        <Badge tone="warn">{s.payments.broken}</Badge>
+      </>
+    );
   const aboutExtra = (m: ExtraDraft) => extraSummary(extraOf(m, currencies), nameOfWay, around);
 
   const dialog = () => {
@@ -179,6 +190,7 @@ function SellingForm({ selling }: { selling: api.Selling }) {
           empty={s.payments.empty}
           icon={CreditCard}
           summary={aboutPayment}
+          mark={markPayment}
           onAdd={() => setOpen({ list: "payments", value: newPayment() })}
         />
         <Methods

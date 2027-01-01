@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from provider_event where received_at < $1 or (received_at < $2 and state = 'rejected')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ddea6144de2dbe89164c24ac6cc56aab46629df9a860bc3c0e0ace6be2ba89b9"
+}

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select awaits_money and state = 'open' as \"w!\" from sales_order where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "w!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ddcb817abd29be7c56becb47bcc267e96e484d8ab004d4ef85530e870760157e"
+}

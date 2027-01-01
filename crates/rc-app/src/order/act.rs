@@ -1,6 +1,6 @@
 //! What people who work in the shop do with an order.
 
-use super::{Letter, Locked, Step, lock, lock_goods, record, release, settle, tell, write_letter};
+use super::{Letter, Locked, Step, lock, lock_goods, payment, record, release, settle, tell, write_letter};
 use crate::access::{Permission, Scope};
 use crate::catalog::{invalid, number, optional_text, text};
 use crate::error::{AppError, Result};
@@ -38,19 +38,12 @@ impl Command for PayOrder {
         let o = lock(ctx, self.id, Self::PERMISSION, self.version).await?;
         o.still_open()?;
         let note = optional_text("note", &self.note, 500)?;
-        let p = sqlx::query!(
-            "select id, amount_minor - captured_minor as \"left!\" from payment where order_id = $1 order by created_at, id limit 1 for update",
-            o.id
-        )
-        .fetch_optional(&mut *ctx.db)
-        .await?
-        .filter(|p| p.left > 0)
-        .ok_or_else(|| AppError::conflict("already_paid", "there is nothing left to pay"))?;
+        let (p, left) = by_hand(ctx, o.id).await?;
         let amount = match &self.amount {
             Some(a) => minor("amount", a, &o)?,
-            None => p.left,
+            None => left,
         };
-        if amount > p.left {
+        if amount > left {
             return Err(invalid("too_much", "amount", "it is more than is left to pay"));
         }
         let (kind, id) = ctx.who.actor.audit();
@@ -58,29 +51,66 @@ impl Command for PayOrder {
             "insert into payment_transaction (id, payment_id, origin, kind, state, amount_minor, idempotency_key, actor, occurred_at)
              values ($1, $2, 'core', 'capture', 'succeeded', $3, $1::uuid::text, $4, $5)",
             Uuid::now_v7(),
-            p.id,
+            p,
             amount,
             id.map_or(kind.to_string(), |id| format!("{kind}:{id}")),
             ctx.now as _
         )
         .execute(&mut *ctx.db)
         .await?;
-        if amount == p.left {
-            sqlx::query!("update payment set state = 'captured' where id = $1", p.id).execute(&mut *ctx.db).await?;
-        }
+        sqlx::query!("update payment set state = 'captured' where id = $1 and captured_minor >= amount_minor", p)
+            .execute(&mut *ctx.db)
+            .await?;
+        // Somebody may still have the page of the bank open, and would pay all of it once more.
+        payment::close_all(ctx, &o, None).await?;
         let step = Step { kind: "paid", customer_visible: true, message: "", data: json!({ "amount_minor": amount }) };
         let event = record(ctx, o.id, step).await?;
         if !note.is_empty() {
             record(ctx, o.id, Step { kind: "note", customer_visible: false, message: &note, data: json!({}) }).await?;
         }
         settle(ctx, o.id).await?;
-        if self.notify {
+        // An order that was waiting for a card becomes real, and that letter says everything.
+        if !payment::confirm(ctx, &o).await? && self.notify {
             write_letter(ctx, o.id, Letter::Paid, Some(event)).await?;
         }
         tell(ctx, &o, Self::NAME, "order.paid", json!({ "amount_minor": amount })).await
     }
 }
-fn minor(field: &str, text: &str, o: &Locked) -> Result<i64> {
+/// Cash or a bank account of this order, and how much of the whole sum is left. If it was to be paid by card, there is none
+/// of them yet.
+async fn by_hand(ctx: &mut Ctx<'_>, order: Uuid) -> Result<(Uuid, i64)> {
+    let left = sqlx::query_scalar!(
+        "select (o.total_minor - coalesce((select sum(p.counts_minor) from payment p where p.order_id = o.id), 0))::bigint as \"left!\"
+         from sales_order o where o.id = $1",
+        order
+    );
+    let left = left.fetch_one(&mut *ctx.db).await?;
+    if left <= 0 {
+        return Err(AppError::conflict("already_paid", "there is nothing left to pay"));
+    }
+    let there = sqlx::query_scalar!(
+        "select id from payment where order_id = $1 and module_id in ('core.cod', 'core.invoice') and amount_minor - captured_minor >= $2
+         order by created_at, id limit 1 for update",
+        order,
+        left
+    );
+    if let Some(p) = there.fetch_optional(&mut *ctx.db).await? {
+        return Ok((p, left));
+    }
+    let id = Uuid::now_v7();
+    sqlx::query!(
+        "insert into payment (id, order_id, module_id, name, currency, amount_minor, state, created_at)
+         select $2, id, 'core.invoice', '', currency, $3, 'pending', $4 from sales_order where id = $1",
+        order,
+        id,
+        left,
+        ctx.now as _
+    )
+    .execute(&mut *ctx.db)
+    .await?;
+    Ok((id, left))
+}
+pub(super) fn minor(field: &str, text: &str, o: &Locked) -> Result<i64> {
     let n = number(field, text, o.exponent.into(), 1_000_000_000_000)?;
     let shift = Decimal::from(10_i64.pow(o.exponent.into()));
     let minor = n.checked_mul(shift).and_then(|m| m.to_i64()).filter(|m| *m > 0);
@@ -282,6 +312,8 @@ pub struct CancelOrder {
     /// The customer sees it.
     pub reason: String,
     pub notify: bool,
+    /// Give back everything that has been paid.
+    pub refund: bool,
 }
 impl Command for CancelOrder {
     type Output = ();
@@ -293,7 +325,17 @@ impl Command for CancelOrder {
     async fn run(&self, ctx: &mut Ctx<'_>) -> Result<()> {
         let o = lock(ctx, self.id, Self::PERMISSION, self.version).await?;
         let reason = optional_text("reason", &self.reason, 500)?;
-        cancel(ctx, &o, &reason, json!({}), self.notify).await?;
+        if self.refund && !ctx.who.actor.may(Permission::PaymentWrite, Scope::Store(o.store)) {
+            return Err(AppError::Denied(Permission::PaymentWrite));
+        }
+        cancel(ctx, &o, &reason, if self.refund { json!({ "refund": true }) } else { json!({}) }, self.notify).await?;
+        if self.refund {
+            payment::give_all_back(ctx, &o, &reason, self.notify).await?;
+        }
+        if o.awaits_money {
+            // Nobody has heard of it.
+            return ctx.audit(Self::NAME, Some(("order", o.id.to_string())), Some(json!({ "number": o.number }))).await;
+        }
         tell(ctx, &o, Self::NAME, "order.cancelled", json!({})).await
     }
 }
@@ -309,15 +351,16 @@ pub(super) async fn cancel(ctx: &mut Ctx<'_>, o: &Locked, reason: &str, data: se
     }
     release(&mut *ctx.db, o.id).await?;
     sqlx::query!(
-        "update payment set state = 'cancelled', version = version + 1 where order_id = $1 and captured_minor = 0 and state in ('created', 'action_required', 'pending')",
+        "update payment set state = 'cancelled', version = version + 1 where order_id = $1 and captured_minor = 0 and authorized_minor = 0 and state in ('created', 'action_required', 'pending')",
         o.id
     )
     .execute(&mut *ctx.db)
     .await?;
     sqlx::query!("update sales_order set state = 'cancelled', payment_due_at = null where id = $1", o.id).execute(&mut *ctx.db).await?;
+    payment::close_all(ctx, o, None).await?;
     let event = record(ctx, o.id, Step { kind: "cancelled", customer_visible: true, message: reason, data }).await?;
     settle(ctx, o.id).await?;
-    if notify {
+    if notify && !o.awaits_money {
         write_letter(ctx, o.id, Letter::Cancelled, Some(event)).await?;
     }
     Ok(())

@@ -1,4 +1,5 @@
-import type { ExtraCharge, Step, Tariff, When } from "../../api/client.gen";
+import type { Choice, ExtraCharge, Step, Tariff, When } from "../../api/client.gen";
+import { type Lang, localized } from "../../i18n";
 import type { Format } from "../../i18n/format";
 import { compare, isZero } from "../../lib/decimal";
 
@@ -94,6 +95,19 @@ export function whenSummary(w: When | undefined, nameOf: (id: string) => string 
     ships.length && words.onlyWith(named(ships, a)),
     pays.length && words.onlyWith(named(pays, a)),
   ].filter((x): x is string => !!x);
+}
+
+/** Who takes the money of a way to pay, as the owner calls them, and whether nobody can pay that way now. */
+export function providerOf({ provider, method }: { provider: string; method: string }, all: Choice[] | undefined, lang: Lang) {
+  const choice = all?.find((c) => c.id === provider);
+  const words = choice?.methods[method];
+  const names = choice ? [localized(choice.name, lang) ?? provider, localized(words, lang) ?? method] : [provider];
+  return {
+    choice,
+    name: names.filter(Boolean).join(" — "),
+    // Until the list has come nobody knows.
+    broken: !!all && (!words || !!choice?.trouble),
+  };
 }
 
 export function extraSummary({ rule }: Pick<ExtraCharge, "rule">, nameOf: (id: string) => string | undefined, a: Around): string {

@@ -1,0 +1,203 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select o.id, o.number, o.store_id as store, o.placed_at as \"placed_at: Time\", coalesce(o.address->>'name', '') as \"name!\", o.email, o.total_minor,\n                    o.currency as \"currency: String\", (select exponent from currency c where c.code = o.currency) as \"exponent!\", coalesce(o.address->>'kind', '') as \"place!\", o.state, o.payment_status, o.fulfillment_status, o.awaits_money,\n                    exists (select from payment p where p.order_id = o.id and p.test and p.captured_minor + p.authorized_minor > 0) as \"test!\",\n                    (select name from payment p where p.order_id = o.id order by p.created_at, p.id limit 1) as payment,\n                    (select name from order_charge c where c.order_id = o.id and c.kind = 'shipping' limit 1) as shipping,\n                    (select count(*) from order_line l where l.order_id = o.id) as \"lines!\"\n             from sales_order o\n             where ($1::uuid[] is null or o.store_id = any($1)) and ($2::uuid is null or o.store_id = $2) and ($7::text is null or o.search_text ilike $7) and o.search_text ilike all($3)\n               and case $4 when 'open' then o.state = 'open'\n                           when 'to_ship' then o.state = 'open' and o.fulfillment_status in ('unfulfilled', 'partial') and (o.payment_status not in ('unpaid', 'pending', 'partially_paid', 'refunded')\n                                or exists (select from payment p where p.order_id = o.id and p.module_id = 'core.cod'))\n                           when 'unpaid' then o.state = 'open' and o.payment_status in ('unpaid', 'pending', 'partially_paid') and (o.fulfillment_status not in ('unfulfilled', 'partial')\n                                or not exists (select from payment p where p.order_id = o.id and p.module_id = 'core.cod'))\n                           when 'completed' then o.state = 'completed' when 'cancelled' then o.state = 'cancelled'\n                           when 'money_left' then (o.payment_status = 'overpaid' or (o.state = 'cancelled' and o.payment_status in ('authorized', 'partially_paid', 'paid', 'partially_refunded'))) else true end\n             order by o.placed_at desc, o.id desc limit $5 offset $6",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "number",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "store",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "store_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "placed_at: Time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "placed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "total_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "total_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "currency: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "exponent!",
+        "type_info": "Int2",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "place!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "state",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "payment_status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "payment_status"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "fulfillment_status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "fulfillment_status"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "awaits_money",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "awaits_money"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "test!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 15,
+        "name": "payment",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 16,
+        "name": "shipping",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 17,
+        "name": "lines!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Uuid",
+        "TextArray",
+        "Text",
+        "Int8",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      false,
+      false,
+      false,
+      null,
+      null,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "804798f3340df002f8fb0dcdf0db8fa9497e2ddcc6543b53f6c1a97216d856be"
+}

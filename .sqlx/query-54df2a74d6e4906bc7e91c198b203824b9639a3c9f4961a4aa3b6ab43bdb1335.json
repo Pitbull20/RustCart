@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update payment set state = 'cancelled', version = version + 1 where order_id = $1 and captured_minor = 0 and authorized_minor = 0 and state in ('created', 'action_required', 'pending')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "54df2a74d6e4906bc7e91c198b203824b9639a3c9f4961a4aa3b6ab43bdb1335"
+}

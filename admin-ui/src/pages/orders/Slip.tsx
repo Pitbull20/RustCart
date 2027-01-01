@@ -4,7 +4,7 @@ import { isZero } from "../../lib/decimal";
 import { useStores } from "../catalog/StoresField";
 import { Sums } from "./Goods";
 import css from "./Order.module.css";
-import { addressLines, COD, fullOf, isPickup, owedOf, sumsOf } from "./state";
+import { addressLines, COD, fullOf, heldOf, isPickup, owedOf, sumsOf } from "./state";
 
 /** What is put into the box. It is never seen on the screen: a sheet of paper needs neither buttons nor history. */
 export function Slip({ order }: { order: OrderView }) {
@@ -42,6 +42,8 @@ export function Slip({ order }: { order: OrderView }) {
           <p>
             {owed === 0 ? (
               o.slip.paid
+            ) : heldOf(order) >= owed ? (
+              o.slip.held
             ) : payment?.module === COD ? (
               <>
                 {o.slip.toPay}: <strong>{f.minor(owed, order.currency)}</strong>

@@ -57,6 +57,14 @@ pub(crate) async fn orders(db: &mut PgConnection, who: &Who, email: &str, now: T
     of_network(db, who, "orders", 30, 600, now).await?;
     window(db, format!("orders-of:{email}"), 20, 3600, now).await
 }
+/// Every press of «Pay» may be a question to a bank.
+pub(crate) async fn payments(db: &mut PgConnection, order: uuid::Uuid, now: Time) -> Result<()> {
+    window(db, format!("payments:{order}"), 20, 600, now).await
+}
+/// Messages of providers. A forged one costs nothing to make, and each is kept until somebody has looked at it.
+pub(crate) async fn hooks(db: &mut PgConnection, who: &Who, now: Time) -> Result<()> {
+    of_network(db, who, "hooks", 6_000, 600, now).await
+}
 async fn of_network(db: &mut PgConnection, who: &Who, what: &str, most: i32, seconds: i64, now: Time) -> Result<()> {
     if who.ip.is_none_or(neighbour) {
         return Ok(());

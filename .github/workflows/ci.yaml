@@ -37,6 +37,8 @@ jobs:
         env: { SQLX_OFFLINE: "true" }
       - run: sudo apt-get install -y postgresql-client-18 || (sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y && sudo apt-get install -y postgresql-client-18)
       - run: sh crates/rc-modules/tests/build.sh "$RUNNER_TEMP/wasm"
+      - name: Modules pass their own tests
+        run: for m in modules/*/; do (cd "$m" && cargo test --locked --target-dir "$RUNNER_TEMP/modules") || exit 1; done
       - run: sh tools/check-guide.sh
         env: { SQLX_OFFLINE: "true" }
       - run: cargo test --workspace --no-fail-fast

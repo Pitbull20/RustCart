@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update payment set state = 'captured' where id = $1 and captured_minor >= amount_minor",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a3f6874d2b09592d5651a9bb81350e6a12507a815fdc35ec78c1576b607a9322"
+}

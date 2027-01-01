@@ -6,7 +6,7 @@ use std::time::Duration;
 use wasmtime::Result;
 
 const KV_VALUE: usize = 256 << 10;
-const KV_KEYS: i64 = 10_000;
+const KV_KEYS: i64 = 100_000;
 const KV_TOTAL: i64 = 16 << 20;
 const DB_LIMIT: Duration = Duration::from_secs(2);
 

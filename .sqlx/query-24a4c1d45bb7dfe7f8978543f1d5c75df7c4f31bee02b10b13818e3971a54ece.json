@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update payment_transaction set provider_ref = $3, state = $2, error = nullif($5, ''), said = $8,\n                    amount_minor = case when state = $2 and not $7 then amount_minor else $4 end,\n                    occurred_at = case when state = $2 then occurred_at else $6 end\n             where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Int8",
+        "Text",
+        "Timestamptz",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "24a4c1d45bb7dfe7f8978543f1d5c75df7c4f31bee02b10b13818e3971a54ece"
+}

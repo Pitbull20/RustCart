@@ -15,6 +15,7 @@ use crate::compile::{Cache, default_memory};
 use crate::guest_db::GuestDb;
 use crate::host::{Commerce, Env, MemoryPool, load_locales};
 use crate::journal::Journal;
+use crate::money::OfferMemory;
 use crate::net::Upstream;
 use crate::package::Package;
 use crate::runtime::{Module, Runtime};
@@ -57,6 +58,7 @@ struct Inner {
     journal: Journal,
     kept: Kept,
     tags: Mutex<Tags>,
+    offers: OfferMemory,
 }
 /// Which news about blocks this process has heard.
 struct Tags {
@@ -105,6 +107,7 @@ impl Modules {
             journal,
             kept: Kept::default(),
             tags: Mutex::new(Tags { since, known: HashMap::new() }),
+            offers: OfferMemory::default(),
         }));
         me.refresh().await?;
         Ok(me)
@@ -120,6 +123,9 @@ impl Modules {
     }
     pub(crate) fn kept(&self) -> &Kept {
         &self.0.kept
+    }
+    pub(crate) fn offer_memory(&self) -> &OfferMemory {
+        &self.0.offers
     }
 
     async fn load(&self, p: &Package, db: Option<GuestDb>) -> Result<Module> {

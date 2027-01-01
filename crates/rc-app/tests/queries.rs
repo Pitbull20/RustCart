@@ -82,7 +82,9 @@ async fn the_number_of_queries_does_not_depend_on_the_number_of_products() {
         count.store(0, Ordering::Relaxed);
         let front = storefront::find(&app, "shop.example", true).await.unwrap().unwrap();
         let v = Visit::new(&app, front, "uk", None).unwrap();
-        let Checkout::Page(p) = storefront::checkout(&app, &v, Some(token_of(lines)), true).await.unwrap() else { panic!("{path}") };
+        let Checkout::Page(p) = storefront::checkout(&app, &v, Some(token_of(lines)), true, &Default::default()).await.unwrap() else {
+            panic!("{path}")
+        };
         assert_eq!((p.lines.len(), p.shippings.len(), p.payments.len(), p.terms.is_some()), (lines as usize, 1, 1, true));
         counted.push((path, count.load(Ordering::Relaxed)));
     }

@@ -14,6 +14,7 @@ import {
   newShipping,
   newStep,
   onlyKnown,
+  paymentOf,
   placeOf,
   type Rules,
   readSelling,
@@ -41,6 +42,7 @@ const rules: Rules = {
     nowhere: "nowhere",
     sameStep: "same step",
     prefix: "prefix",
+    minutes: "minutes",
   },
 };
 const when = { from: {}, below: {}, countries: [], shippings: [], payments: [] };
@@ -152,6 +154,42 @@ describe("mistakes in a tariff", () => {
   });
 });
 
+describe("a way to pay online", () => {
+  const online = { ...newPayment(), kind: "module" as const, label: { uk: "Картка" } };
+  const chosen = { ...online, provider: "core.trial", method: "card" };
+  it("has to say who takes the money and how", () => {
+    expect(checkPayment(online, rules)).toEqual({ provider: "required" });
+    expect(checkPayment({ ...online, provider: "core.trial" }, rules)).toEqual({ provider: "required" });
+    expect(checkPayment(chosen, rules)).toEqual({});
+  });
+  it("waits from half an hour to a day, an hour if nothing is said", () => {
+    expect(online.hold_minutes).toBe("60");
+    for (const good of ["", "30", "1440", " 90 "]) expect(checkPayment({ ...chosen, hold_minutes: good }, rules)).toEqual({});
+    for (const bad of ["29", "1441", "1,5", "x"])
+      expect([bad, checkPayment({ ...chosen, hold_minutes: bad }, rules)]).toEqual([bad, { hold_minutes: "minutes" }]);
+    expect(paymentOf({ ...chosen, hold_minutes: "" }, currencies).hold_minutes).toBeNull();
+  });
+  it("sends only what belongs to its kind", () => {
+    const typed = { ...chosen, instructions: { uk: "IBAN" }, hold_days: "3", hold_minutes: "45" };
+    expect(paymentOf(typed, currencies)).toMatchObject({
+      instructions: {},
+      hold_days: null,
+      hold_minutes: 45,
+      provider: "core.trial",
+      method: "card",
+    });
+    // What is hidden is not checked either.
+    expect(checkPayment({ ...typed, hold_days: "x" }, rules)).toEqual({});
+    expect(paymentOf({ ...typed, kind: "invoice" }, currencies)).toMatchObject({
+      instructions: { uk: "IBAN" },
+      hold_days: 3,
+      hold_minutes: null,
+      provider: null,
+      method: "",
+    });
+  });
+});
+
 describe("the whole document", () => {
   const method: ShippingMethod = {
     id: "s1",
@@ -171,7 +209,19 @@ describe("the whole document", () => {
     price_abroad: "price",
     shippings: [method],
     payments: [
-      { id: "p1", kind: "cod", label: { uk: "Готівка" }, note: {}, instructions: {}, when, hold_days: null, enabled: true },
+      {
+        id: "p1",
+        kind: "cod",
+        label: { uk: "Готівка" },
+        note: {},
+        instructions: {},
+        when,
+        hold_days: null,
+        hold_minutes: null,
+        provider: null,
+        method: "",
+        enabled: true,
+      },
       {
         id: "p2",
         kind: "invoice",
@@ -180,7 +230,23 @@ describe("the whole document", () => {
         instructions: { uk: "IBAN" },
         when,
         hold_days: 3,
+        hold_minutes: null,
+        provider: null,
+        method: "",
         enabled: false,
+      },
+      {
+        id: "p4",
+        kind: "module",
+        label: { uk: "Картка" },
+        note: {},
+        instructions: {},
+        when,
+        hold_days: null,
+        hold_minutes: 90,
+        provider: "rustcart.stripe",
+        method: "card",
+        enabled: true,
       },
     ],
     extras: [

@@ -3,10 +3,11 @@
 
 use crate::bindings::Everything;
 use crate::bindings::exported::{
-    admin_source, event_handler, lifecycle, scheduled_task, shipping_labels, shipping_rates, shipping_suggest, shipping_tracking,
-    storefront_block,
+    admin_source, event_handler, lifecycle, payment_checkout, payment_operations, payment_webhooks, scheduled_task, shipping_labels,
+    shipping_rates, shipping_suggest, shipping_tracking, storefront_block,
 };
-use crate::bindings::host::types::{CallContext, ModuleError};
+use crate::bindings::host::payment_types::Report;
+use crate::bindings::host::types::{CallContext, ModuleError, Money};
 use crate::compile::threads_per_module;
 use crate::host::{Budget, Env, HANDLES, State};
 use crate::journal::{Line, trim};
@@ -26,6 +27,8 @@ use wasmtime::{Config, Engine, InstanceAllocationStrategy, PoolingAllocationConf
 use wasmtime_wasi::WasiCtxBuilder;
 use wasmtime_wasi::p2::pipe::MemoryOutputPipe;
 
+use payment_checkout::{Offer, StartRequest, Started};
+use payment_webhooks::Webhook;
 use storefront_block::BlockOutput;
 
 pub use shipping_labels::Label;
@@ -50,6 +53,8 @@ pub struct Limits {
 }
 impl Limits {
     pub const CHECKOUT: Limits = Limits { wall: Duration::from_secs(4), cpu: Duration::from_millis(100) };
+    /// Somebody has pressed «Pay» and looks at the screen, but the other side may be slow.
+    pub const PAY: Limits = Limits { wall: Duration::from_secs(15), cpu: Duration::from_millis(200) };
     /// A page does not wait for so long, see [`crate::blocks`].
     pub const BLOCK: Limits = Limits { wall: Duration::from_secs(4), cpu: Duration::from_millis(100) };
     pub const PAGE: Limits = Limits { wall: Duration::from_secs(10), cpu: Duration::from_millis(500) };
@@ -113,6 +118,18 @@ pub struct Stats {
     pub peak_memory: usize,
     pub host_calls: u32,
     pub log_dropped: usize,
+}
+
+/// What is asked of a module that has taken money.
+#[derive(Clone, Debug)]
+pub struct Request {
+    pub payment: String,
+    /// What the provider calls the payment.
+    pub known: String,
+    pub amount: Money,
+    pub key: String,
+    /// The same may have been asked already.
+    pub again: bool,
 }
 
 /// One per process: the compiler and the server must have the same settings.
@@ -190,6 +207,9 @@ impl Runtime {
             events: optional!("event-handler", event_handler),
             tasks: optional!("scheduled-task", scheduled_task),
             admin: optional!("admin-source", admin_source),
+            pay: optional!("payment-checkout", payment_checkout),
+            money: optional!("payment-operations", payment_operations),
+            hooks: optional!("payment-webhooks", payment_webhooks),
             blocks: optional!("storefront-block", storefront_block),
             engine: self.engine,
             pre,
@@ -260,6 +280,9 @@ pub struct Module {
     events: Option<event_handler::GuestIndices>,
     tasks: Option<scheduled_task::GuestIndices>,
     admin: Option<admin_source::GuestIndices>,
+    pay: Option<payment_checkout::GuestIndices>,
+    money: Option<payment_operations::GuestIndices>,
+    hooks: Option<payment_webhooks::GuestIndices>,
     blocks: Option<storefront_block::GuestIndices>,
 }
 
@@ -461,6 +484,42 @@ impl Module {
         };
         self.handle_event(who, ctx, e).await
     }
+    pub async fn fetch_payment(&self, who: &Who, ctx: CallContext, payment: String, known: Option<String>) -> Outcome<Report> {
+        let Some(i) = self.pay.clone() else { return (Err(CallError::Missing("payment-checkout")), Stats::default()) };
+        self.call(who, "payment-checkout", Limits::PAGE, move |s, x| {
+            Box::pin(async move { i.load(&mut *s, x)?.call_fetch(&mut *s, &ctx, &payment, known.as_deref()).await })
+        })
+        .await
+    }
+    pub async fn capture(&self, who: &Who, ctx: CallContext, r: Request) -> Outcome<Report> {
+        let Some(i) = self.money.clone() else { return (Err(CallError::Missing("payment-operations")), Stats::default()) };
+        self.call(who, "payment-operations", Limits::EVENT, move |s, x| {
+            Box::pin(async move { i.load(&mut *s, x)?.call_capture(&mut *s, &ctx, &r.payment, &r.known, &r.amount, &r.key, r.again).await })
+        })
+        .await
+    }
+    pub async fn refund(&self, who: &Who, ctx: CallContext, r: Request) -> Outcome<Report> {
+        let Some(i) = self.money.clone() else { return (Err(CallError::Missing("payment-operations")), Stats::default()) };
+        self.call(who, "payment-operations", Limits::EVENT, move |s, x| {
+            Box::pin(async move { i.load(&mut *s, x)?.call_refund(&mut *s, &ctx, &r.payment, &r.known, &r.amount, &r.key, r.again).await })
+        })
+        .await
+    }
+    pub async fn void(
+        &self,
+        who: &Who,
+        ctx: CallContext,
+        payment: String,
+        known: Option<String>,
+        key: String,
+        release: bool,
+    ) -> Outcome<Report> {
+        let Some(i) = self.money.clone() else { return (Err(CallError::Missing("payment-operations")), Stats::default()) };
+        self.call(who, "payment-operations", Limits::EVENT, move |s, x| {
+            Box::pin(async move { i.load(&mut *s, x)?.call_void(&mut *s, &ctx, &payment, known.as_deref(), &key, release).await })
+        })
+        .await
+    }
 }
 
 macro_rules! capability_calls {
@@ -480,6 +539,9 @@ capability_calls! {
     create_label(labels "shipping-labels" EVENT; ctx: CallContext, shipment: String, key: String) -> Label = call_create;
     cancel_label(labels "shipping-labels" EVENT; ctx: CallContext, no: String) -> () = call_cancel;
     track(tracking "shipping-tracking" EVENT; ctx: CallContext, no: String) -> Vec<Tracking> = call_track;
+    offers(pay "payment-checkout" CHECKOUT; ctx: CallContext) -> Vec<Offer> = call_offers;
+    start_payment(pay "payment-checkout" PAY; ctx: CallContext, req: StartRequest) -> Started = call_start;
+    receive(hooks "payment-webhooks" PAGE; ctx: CallContext, hook: Webhook) -> Vec<Report> = call_receive;
     handle_event(events "event-handler" EVENT; ctx: CallContext, event: event_handler::Event) -> () = call_handle;
     task(tasks "scheduled-task" TASK; task: String, payload: String) -> () = call_run;
     admin_fetch(admin "admin-source" PAGE; ctx: CallContext, source: String, query: String) -> String = call_fetch;

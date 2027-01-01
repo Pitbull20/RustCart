@@ -12,9 +12,10 @@ use axum::Router;
 use axum::extract::{ConnectInfo, DefaultBodyLimit};
 use axum::http::{HeaderName, HeaderValue, header};
 use axum::response::IntoResponse;
-use axum::routing::get;
+use axum::routing::{get, post};
 use ipnetwork::IpNetwork;
 use rc_app::App;
+use rc_app::order::payment::Till;
 use rc_modules::Modules;
 use rc_theme::Themes;
 use std::net::SocketAddr;
@@ -37,6 +38,7 @@ pub struct Web {
     pub config: Arc<Options>,
     pub themes: Themes,
     pub wardrobe: Wardrobe,
+    pub till: Till,
 }
 pub struct Options {
     /// Where people open the admin UI. Requests that change something must come from here.
@@ -71,6 +73,7 @@ pub fn router(web: Web) -> Router {
         .route("/health/live", get(|| async { "ok" }))
         .route("/health/ready", get(ready))
         .route("/theme/{name}", get(shop::asset))
+        .route("/hooks/{provider}/{store}", post(shop::pay::hook))
         .route("/admin", get(|| async { axum::response::Redirect::permanent("/admin/") }))
         .route("/admin/{*path}", get(assets::serve))
         .route("/admin/", get(assets::serve))

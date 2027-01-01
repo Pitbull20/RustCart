@@ -193,6 +193,7 @@ impl Command for Cleanup {
         sqlx::query!("delete from audit_log where at < $1", now - SignedDuration::from_hours(24 * keep)).execute(&mut *ctx.db).await?;
         crate::cart::forget_old(ctx).await?;
         crate::storefront::checkout::forget_old(ctx).await?;
+        crate::order::payment::forget_old(ctx).await?;
         // Where an order came from matters only while somebody may ask whether it is a fraud.
         sqlx::query!(
             "update sales_order set customer_ip = null where customer_ip is not null and placed_at < $1",
@@ -215,7 +216,8 @@ impl Command for Cleanup {
 pub async fn ensure_schedules(app: &App) -> Result<()> {
     let mut db = app.db.acquire().await?;
     crate::worker::schedule(&mut db, "core.cleanup", None, "17 4 * * *", "UTC").await?;
-    crate::worker::schedule(&mut db, crate::order::EXPIRE, None, "*/10 * * * *", "UTC").await?;
+    crate::worker::schedule(&mut db, crate::order::EXPIRE, None, "*/5 * * * *", "UTC").await?;
+    crate::worker::schedule(&mut db, crate::order::payment::CHECKS, None, "* * * * *", "UTC").await?;
     crate::settings::schedule_backup(&mut db).await
 }
 
@@ -223,15 +225,6 @@ pub async fn ensure_schedules(app: &App) -> Result<()> {
 pub fn register(w: crate::worker::Worker) -> crate::worker::Worker {
     w.job("core.cleanup", |app, _, lease| {
         Box::pin(async move { Ok(app.execute_leased(&crate::worker::who(lease), &Cleanup, lease).await?) })
-    })
-    .job(crate::order::EXPIRE, |app, _, lease| {
-        Box::pin(async move {
-            let cancelled = crate::order::expire(app, &crate::worker::who(lease)).await?;
-            if cancelled > 0 {
-                tracing::info!(cancelled, "orders that nobody has paid in time");
-            }
-            Ok(())
-        })
     })
     .job(catalog::product::REFRESH, |app, job, lease| {
         Box::pin(async move {

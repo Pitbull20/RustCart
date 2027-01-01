@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select o.id, o.payment_due_at as \"due!: Time\",\n                    array(select p.id from payment p where p.order_id = o.id and p.module_id not in ('core.cod', 'core.invoice') and not p.closed and p.state <> 'created') as \"open!\"\n             from sales_order o where state = 'open' and payment_status = 'unpaid' and payment_due_at <= $1\n               and not exists (select from sub_order p join shipment s on s.sub_order_id = p.id where p.order_id = o.id)\n             order by payment_due_at limit 500",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "due!: Time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "payment_due_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "open!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "aac4c95586c534781d73e9c91c577aad413983137dc73a0a37bee7628c92a550"
+}

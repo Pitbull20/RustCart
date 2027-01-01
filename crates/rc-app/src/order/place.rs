@@ -3,13 +3,14 @@
 //! Everything is counted again inside of the transaction, with the goods locked: if what comes out is not what the
 //! customer has seen, they are shown the new sum instead of paying it.
 
+use super::payment::Offers;
 use super::{Address, Letter, Step, emit, record, settle, write_letter};
 use crate::access::{Permission, Scope};
 use crate::auth::{throttle, token_hash};
 use crate::error::{AppError, Result, violated};
 use crate::exec::{Command, Ctx};
 use crate::promotion::{customer_key, lookup};
-use crate::selling::{self, ShippingKind};
+use crate::selling::{self, PaymentKind, PaymentMethod, ShippingKind};
 use crate::storefront::Visit;
 use crate::storefront::checkout::{Counted, Form, count, mailbox};
 use rc_domain::picking::{Shelf, pick};
@@ -26,12 +27,16 @@ pub struct PlaceOrder {
     pub form: Form,
     /// From the page where the button has been pressed.
     pub seen: String,
+    /// What can be paid with now, see [`super::payment::Till::offers`].
+    pub offers: Offers,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Placed {
     pub order: Uuid,
     /// The button has been pressed twice, and this is the order of the first time.
     pub again: bool,
+    /// It has to be paid right now.
+    pub to_pay: bool,
 }
 impl Command for PlaceOrder {
     type Output = Placed;
@@ -53,7 +58,8 @@ impl Command for PlaceOrder {
         .await?
         .ok_or_else(changed)?;
         if let Some(order) = cart.order_id {
-            return Ok(Placed { order, again: true });
+            let to_pay = sqlx::query_scalar!("select awaits_money and state = 'open' as \"w!\" from sales_order where id = $1", order);
+            return Ok(Placed { order, again: true, to_pay: to_pay.fetch_one(&mut *ctx.db).await? });
         }
         // There may be hundreds of areas in it, and others need not wait while they are read.
         let selling = selling::load(&mut *ctx.db, store, true).await?;
@@ -66,7 +72,7 @@ impl Command for PlaceOrder {
         .fetch_all(&mut *ctx.db)
         .await?;
         let v = self.v.at(ctx.now);
-        let c = count(&mut *ctx.db, &v, selling, cart.id, &cart.codes, self.form.clone().tidy()).await?;
+        let c = count(&mut *ctx.db, &v, selling, cart.id, &cart.codes, self.form.clone().tidy(), &self.offers).await?;
         if !c.basket.ready() {
             return Err(changed());
         }
@@ -85,10 +91,15 @@ impl Command for PlaceOrder {
         sqlx::query!("update cart set order_id = $2, updated_at = $3 where id = $1", cart.id, order, ctx.now as _)
             .execute(&mut *ctx.db)
             .await?;
-        sqlx::query!("delete from checkout where cart_id = $1", cart.id).execute(&mut *ctx.db).await?;
+        // Whoever goes to a bank may come back and want something else. Until they have paid, nobody hears of the order, and
+        // what has been typed is kept.
+        let to_pay = c.pays().is_some_and(|p| p.kind == PaymentKind::Module);
         record(ctx, order, Step { kind: "placed", customer_visible: true, message: "", data: json!({}) }).await?;
-        write_letter(ctx, order, Letter::Placed, None).await?;
-        write_letter(ctx, order, Letter::NewOrder, None).await?;
+        if !to_pay {
+            sqlx::query!("delete from checkout where cart_id = $1", cart.id).execute(&mut *ctx.db).await?;
+            write_letter(ctx, order, Letter::Placed, None).await?;
+            write_letter(ctx, order, Letter::NewOrder, None).await?;
+        }
         if c.quote.gross.is_zero() {
             // There is nothing to pay, and maybe nothing to bring: then it is over already.
             settle(ctx, order).await?;
@@ -100,8 +111,10 @@ impl Command for PlaceOrder {
         sqlx::query!("update sales_order set number = $2, search_text = lower($3 || search_text) where id = $1", order, number, found_by)
             .execute(&mut *ctx.db)
             .await?;
-        emit(ctx, order, &number, store, "order.placed").await?;
-        Ok(Placed { order, again: false })
+        if !to_pay {
+            emit(ctx, order, &number, store, "order.placed").await?;
+        }
+        Ok(Placed { order, again: false, to_pay })
     }
 }
 fn another_sum() -> AppError {
@@ -177,16 +190,17 @@ struct Taxes {
 
 async fn write(ctx: &mut Ctx<'_>, v: &Visit, order: Uuid, email: &str, c: &Counted) -> Result<()> {
     let (q, f) = (&c.quote, &c.form);
-    let paid = c.payment().filter(|_| !q.gross.is_zero());
+    let paid = c.pays();
     let phone = if c.selling.input.ask_phone == "no" { "" } else { &f.phone };
     sqlx::query!(
         "insert into sales_order (id, number, store_id, source, email, phone, locale, currency, payment_status, fulfillment_status, address, comment,
             shipping_method_id, payment_method_id, prices_include_tax, net_minor, tax_minor, total_minor, customer_ip, search_text, payment_due_at, placed_at, updated_at,
-            shipping_note)
+            shipping_note, awaits_money)
          select $1, $1::uuid::text, $2, 'web', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
             -- Until the end of that day where the store is: a page that says «pay by the fourth» means all of the fourth.
-            (date_trunc('day', $20::timestamptz at time zone s.timezone) + ($19::int + 1) * interval '1 day' - interval '1 second') at time zone s.timezone,
-            $20, $20, $21
+            case when $22 then $20::timestamptz + $23::int * interval '1 minute'
+                 else (date_trunc('day', $20::timestamptz at time zone s.timezone) + ($19::int + 1) * interval '1 day' - interval '1 second') at time zone s.timezone end,
+            $20, $20, $21, $22
          from store s where s.id = $2",
         order,
         v.front.id,
@@ -209,7 +223,9 @@ async fn write(ctx: &mut Ctx<'_>, v: &Visit, order: Uuid, email: &str, c: &Count
         [&f.name, &f.company, email, &phone.chars().filter(char::is_ascii_digit).collect::<String>()].map(String::from).join(" "),
         paid.and_then(|p| p.hold_days),
         ctx.now as _,
-        serde_json::to_value(c.shipping().filter(|m| m.kind == ShippingKind::Pickup).map(|m| &m.note).unwrap_or(&Default::default()))?
+        serde_json::to_value(c.shipping().filter(|m| m.kind == ShippingKind::Pickup).map(|m| &m.note).unwrap_or(&Default::default()))?,
+        paid.is_some_and(|p| p.kind == PaymentKind::Module),
+        paid.and_then(|p| p.hold_minutes)
     )
     .execute(&mut *ctx.db)
     .await?;
@@ -237,20 +253,26 @@ async fn write(ctx: &mut Ctx<'_>, v: &Visit, order: Uuid, email: &str, c: &Count
     .await?;
     if let Some(p) = paid {
         sqlx::query!(
-            "insert into payment (id, order_id, module_id, name, currency, amount_minor, state, created_at, instructions) values ($1, $2, $3, $4, $5, $6, 'pending', $7, $8)",
+            "insert into payment (id, order_id, module_id, name, currency, amount_minor, state, created_at, instructions, method)
+             values ($1, $2, $3, $4, $5, $6, $9, $7, $8, $10)",
             Uuid::now_v7(),
             order,
-            format!("core.{}", p.kind.key()),
+            taken_by(p),
             v.said(&p.label).text,
             v.currency.code() as _,
             q.gross.minor(),
             ctx.now as _,
-            serde_json::to_value(&p.instructions)?
+            serde_json::to_value(&p.instructions)?,
+            if p.kind == PaymentKind::Module { "created" } else { "pending" },
+            p.method
         )
         .execute(&mut *ctx.db)
         .await?;
     }
     Ok(())
+}
+fn taken_by(p: &PaymentMethod) -> String {
+    p.provider.clone().unwrap_or_else(|| format!("core.{}", p.kind.key()))
 }
 async fn lines(ctx: &mut Ctx<'_>, order: Uuid, part: Uuid, c: &Counted, v: &Visit, taxes: &mut Taxes) -> Result<()> {
     for (n, r) in c.basket.rows.iter().enumerate() {
@@ -335,7 +357,7 @@ impl Taxes {
 }
 
 /// Goods that are counted are promised to this order. The variants are locked already.
-async fn reserve(ctx: &mut Ctx<'_>, order: Uuid) -> Result<()> {
+pub(super) async fn reserve(ctx: &mut Ctx<'_>, order: Uuid) -> Result<()> {
     let wanted = sqlx::query!(
         "select l.id, l.variant_id, l.qty from order_line l join variant v on v.id = l.variant_id and v.track_stock
          where l.order_id = $1 and l.product_kind = 'physical' order by l.variant_id, l.id",

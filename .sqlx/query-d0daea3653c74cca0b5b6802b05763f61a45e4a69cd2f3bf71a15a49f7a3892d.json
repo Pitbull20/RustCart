@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update payment_transaction set asked_at = coalesce(asked_at, $2) where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d0daea3653c74cca0b5b6802b05763f61a45e4a69cd2f3bf71a15a49f7a3892d"
+}

@@ -2,17 +2,18 @@
 
 use super::act::cancel;
 use super::{emit, lock};
-use crate::access::{Permission, Scope, Who};
+use crate::access::{Permission, Scope};
 use crate::error::Result;
-use crate::exec::{App, Command, Ctx};
+use crate::exec::{Command, Ctx};
 use serde_json::json;
 use uuid::Uuid;
 
 /// The job that looks for them.
 pub const EXPIRE: &str = "core.expire_orders";
 
-struct ExpireOrder {
-    id: Uuid,
+/// See [`super::payment::Till::expire`].
+pub(super) struct ExpireOrder {
+    pub id: Uuid,
 }
 impl Command for ExpireOrder {
     type Output = bool;
@@ -35,26 +36,10 @@ impl Command for ExpireOrder {
             return Ok(false);
         }
         cancel(ctx, &o, "", json!({ "late": true }), true).await?;
-        emit(ctx, o.id, &o.number, o.store, "order.cancelled").await?;
+        // Nobody has heard of an order that was never paid.
+        if !o.awaits_money {
+            emit(ctx, o.id, &o.number, o.store, "order.cancelled").await?;
+        }
         Ok(true)
     }
-}
-/// How many have been cancelled. One that cannot be does not keep the others.
-pub async fn expire(app: &App, who: &Who) -> Result<usize> {
-    let late = sqlx::query_scalar!(
-        "select o.id from sales_order o where state = 'open' and payment_status = 'unpaid' and payment_due_at <= $1
-           and not exists (select from sub_order p join shipment s on s.sub_order_id = p.id where p.order_id = o.id)
-         order by payment_due_at limit 500",
-        app.now() as _
-    )
-    .fetch_all(&app.db)
-    .await?;
-    let mut done = 0;
-    for id in late {
-        match app.execute(who, &ExpireOrder { id }).await {
-            Ok(cancelled) => done += usize::from(cancelled),
-            Err(e) => tracing::error!(order = %id, error = %e, "an order that is not paid cannot be cancelled"),
-        }
-    }
-    Ok(done)
 }

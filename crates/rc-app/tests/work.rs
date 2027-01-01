@@ -357,7 +357,7 @@ async fn schedule_fires_once_for_all_missed_runs() {
     system::ensure_schedules(&t.app).await.unwrap();
     system::ensure_schedules(&t.app).await.unwrap();
     let kinds: Vec<String> = sqlx::query_scalar("select kind from schedule order by kind").fetch_all(&t.db.pool).await.unwrap();
-    assert_eq!(kinds, ["core.backup", "core.cleanup", "core.expire_orders"]);
+    assert_eq!(kinds, ["core.backup", "core.check_payments", "core.cleanup", "core.expire_orders"]);
     sqlx::query("update schedule set next_run_at = now() - interval '9 days' where kind = 'core.cleanup'")
         .execute(&t.db.pool)
         .await
@@ -374,7 +374,8 @@ async fn schedule_fires_once_for_all_missed_runs() {
     })
     .await;
     tokio::time::sleep(Duration::from_millis(1200)).await;
-    let n: i64 = sqlx::query_scalar("select count(*) from job").fetch_one(&t.db.pool).await.unwrap();
+    // Another schedule may have its minute just now.
+    let n: i64 = sqlx::query_scalar("select count(*) from job where kind = 'core.cleanup'").fetch_one(&t.db.pool).await.unwrap();
     assert_eq!(n, 1);
     stop.cancel();
     for r in runs {

@@ -96,6 +96,7 @@ export default {
   },
   asks: {
     net: (domain: string) => `Will send and receive data: ${domain}`,
+    sendTo: (domain: string) => `Will send customers to pay at ${domain}`,
     kv: "Will keep small notes of its own in the database of the shop",
     db: "Will have its own tables in the database. The tables of the shop cannot be seen from there",
     events: "Will tell other modules about its events and start its own background tasks",

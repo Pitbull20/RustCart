@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update payment set state = $2, closed = $3, provider_ref = coalesce(provider_ref, $4), step = coalesce($5, step), test = test or $6,\n                    check_at = $7, checks = $8, asked_at = case when $9 then $10 when $5::jsonb is null then asked_at end where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bool",
+        "Text",
+        "Jsonb",
+        "Bool",
+        "Timestamptz",
+        "Int4",
+        "Bool",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b42761675d969263965c1af2f3a19c76050b6abe8cf414586820854d312a7584"
+}

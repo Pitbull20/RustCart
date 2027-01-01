@@ -11,6 +11,7 @@ use crate::access::{Permission, Scope};
 use crate::auth::{normalize_email, token_hash};
 use crate::error::{AppError, Result};
 use crate::exec::{App, Command, Ctx};
+use crate::order::payment::Offers;
 use crate::promotion::customer_key;
 use crate::selling::{self, PaymentMethod, Selling, ShippingKind, ShippingMethod};
 use jiff::SignedDuration;
@@ -161,6 +162,10 @@ impl Counted {
     pub fn payment(&self) -> Option<&PaymentMethod> {
         self.selling.input.payments.iter().find(|m| Some(m.id) == self.form.payment)
     }
+    /// How it is paid, if there is anything to pay.
+    pub fn pays(&self) -> Option<&PaymentMethod> {
+        self.payment().filter(|_| !self.quote.gross.is_zero())
+    }
     /// Where a courier goes, if anybody goes.
     pub fn place(&self) -> Option<ShippingKind> {
         self.shipping().map(|m| m.kind).filter(|k| *k != ShippingKind::Pickup)
@@ -256,6 +261,7 @@ pub(crate) async fn count(
     cart: Uuid,
     codes: &[String],
     mut form: Form,
+    offers: &Offers,
 ) -> Result<Counted> {
     let customer = mailbox(&form.email).map(|e| customer_key(&e));
     let basket = Basket::read(db, v, cart, codes, customer.as_deref()).await?;
@@ -309,14 +315,15 @@ pub(crate) async fn count(
         let charge = Charge { id: *id, kind: ChargeKind::Shipping, amount: *amount, taxes: rates.parts(m.tax_class) };
         goods = quote::add_charges(goods, vec![charge]).map_err(AppError::internal)?;
     }
+    let brought = goods.charges.iter().map(|c| c.left);
+    let base = Money::sum(v.currency, brought.chain([total])).map_err(AppError::internal)?;
     let mut payments: Vec<Uuid> = Vec::new();
     for m in &selling.input.payments {
-        if m.when.fits(total, to, Chosen { shipping: form.shipping, payment: None }).map_err(AppError::internal)? {
+        let fits = m.when.fits(total, to, Chosen { shipping: form.shipping, payment: None }).map_err(AppError::internal)?;
+        if fits && offers.take(m, base) {
             payments.push(m.id);
         }
     }
-    let brought = goods.charges.iter().map(|c| c.left);
-    let base = Money::sum(v.currency, brought.chain([total])).map_err(AppError::internal)?;
     let extras = |payment: Option<Uuid>, names: &mut BTreeMap<Uuid, Said>| -> Result<Vec<Charge>> {
         let mut out = Vec::new();
         for e in &selling.input.extras {
@@ -394,7 +401,7 @@ pub enum Checkout {
     NotReady,
 }
 /// `check`: somebody has tried to order, so the page has to say what is wrong.
-pub async fn checkout(app: &App, v: &Visit, token: Option<&str>, check: bool) -> Result<Checkout> {
+pub async fn checkout(app: &App, v: &Visit, token: Option<&str>, check: bool, offers: &Offers) -> Result<Checkout> {
     let mut db = app.db.acquire().await?;
     let Some(token) = token else { return Ok(Checkout::NotReady) };
     let found = sqlx::query!(
@@ -413,7 +420,7 @@ pub async fn checkout(app: &App, v: &Visit, token: Option<&str>, check: bool) ->
     // What another version has written may not fit, and then the customer types it again.
     let form = cart.form.and_then(|f| serde_json::from_value(f).ok()).unwrap_or_default();
     let selling = selling::load(&mut db, v.front.id, true).await?;
-    let c = count(&mut db, v, selling, cart.id, &cart.codes, form).await?;
+    let c = count(&mut db, v, selling, cart.id, &cart.codes, form, offers).await?;
     if !c.basket.ready() {
         return Ok(Checkout::NotReady);
     }

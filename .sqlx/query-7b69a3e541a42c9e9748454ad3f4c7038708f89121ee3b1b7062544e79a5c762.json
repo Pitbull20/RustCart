@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update sales_order set payment_due_at = $2 where id = $1 and payment_due_at is null and state = 'open'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7b69a3e541a42c9e9748454ad3f4c7038708f89121ee3b1b7062544e79a5c762"
+}

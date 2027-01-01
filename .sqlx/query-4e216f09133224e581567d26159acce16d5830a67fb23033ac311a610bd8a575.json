@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into payment (id, order_id, module_id, method, name, instructions, currency, amount_minor, created_at)\n                     select $2, order_id, module_id, method, name, instructions, currency, amount_minor, $3 from payment where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4e216f09133224e581567d26159acce16d5830a67fb23033ac311a610bd8a575"
+}

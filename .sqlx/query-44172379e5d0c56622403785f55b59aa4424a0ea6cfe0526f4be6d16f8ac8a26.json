@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select count(*) as \"n!\" from sales_order o where (o.payment_status = 'overpaid' or (o.state = 'cancelled' and o.payment_status in ('authorized', 'partially_paid', 'paid', 'partially_refunded')))\n               and ($1::uuid[] is null or o.store_id = any($1)) and ($2::uuid is null or o.store_id = $2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "44172379e5d0c56622403785f55b59aa4424a0ea6cfe0526f4be6d16f8ac8a26"
+}

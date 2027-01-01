@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update payment set expires_at = $2, check_at = $3, checks = 1, asked_at = $4, begun_at = case when $5 then begun_at else $4 end\n             where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        "Timestamptz",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7f5c12a493c6f319bbc8156daca95ef0dfd9ce911c60f5c52de2756a661997bc"
+}

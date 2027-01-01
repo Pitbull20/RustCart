@@ -14,6 +14,7 @@ world host {
   import orders;
   import shipments;
   import background;
+  import payment-types;
 }
 
 /// The basis of every module: all abilities of the host and the life cycle.

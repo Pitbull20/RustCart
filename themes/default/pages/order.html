@@ -3,12 +3,30 @@
 {% block main %}
 {% set trail = [] %}{% include "partials/crumbs.html" %}
 <header class="heading">
-  <h1>{% if page.state == "cancelled" %}{{ t("order-cancelled") }}{% elif page.state == "completed" %}{{ t("order-completed") }}{% elif page.fulfillment_status in ["fulfilled", "partial"] %}{{ t("order-on-its-way") }}{% else %}{{ t("order-thanks") }}{% endif %}</h1>
+  <h1>{% if page.state == "cancelled" %}{{ t("order-cancelled") }}{% elif page.state == "completed" %}{{ t("order-completed") }}{% elif page.to_pay %}{{ t("order-unpaid") }}{% elif page.fulfillment_status in ["fulfilled", "partial"] %}{{ t("order-on-its-way") }}{% else %}{{ t("order-thanks") }}{% endif %}</h1>
   <p class="number">{{ t("order-number", number=page.number) }}, {{ page.placed_on|date }}</p>
 </header>
+{% if page.note %}<p class="notice" role="alert">{{ t("pay-" ~ page.note|replace("_", "-")) }}</p>{% endif %}
+{% if page.test and not page.to_pay %}<p class="notice">{{ t("trial-order") }}</p>{% endif %}
 <div class="till">
   <div class="desk">
-    {% if page.due %}
+    {% if page.to_pay %}
+    <section class="pay" aria-labelledby="pay" data-money="{{ page.payment_status }}">
+      <h2 id="pay">{{ t("order-due", sum=page.due|money) }}</h2>
+      <p>{{ page.payment }}{% if page.due_at %}. {{ t("order-due-at", time=page.due_at) }}{% endif %}</p>
+      <form method="post" action="{{ page.url }}" class="doors">
+        <button class="button" name="do" value="pay">{{ t("pay-now") }}</button>
+        {% if page.waiting %}<button class="quiet" name="do" value="change">{{ t("change-order") }}</button>{% endif %}
+      </form>
+    </section>
+    {% elif page.payment_status == "pending" %}
+    <section class="pay" aria-labelledby="pay" data-money="pending">
+      <h2 id="pay">{{ t("order-processing") }}</h2>
+      <p>{{ t("order-processing-cancelled" if page.state == "cancelled" else "order-processing-long") }}</p>
+    </section>
+    {% elif page.to_return %}
+    <section class="pay" aria-labelledby="pay"><h2 id="pay">{{ t("order-to-return", sum=page.to_return|money) }}</h2></section>
+    {% elif page.due %}
     <section class="pay" aria-labelledby="pay">
       <h2 id="pay">{{ t("order-due", sum=page.due|money) }}</h2>
       <p>{{ page.payment }}{% if page.due_on %}. {{ t("order-due-on", date=page.due_on|date) }}{% endif %}</p>
@@ -31,10 +49,10 @@
       <h2 id="steps">{{ t("order-steps") }}</h2>
       <ol class="steps">
         {% for s in page.steps %}
-        <li><time datetime="{{ s.on }}">{{ s.on|date }}</time> <div>{% if s.kind == "paid" and s.amount %}{{ t("step-paid", sum=s.amount|money) }}{% elif s.kind == "cancelled" and s.late %}{{ t("step-late") }}{% elif s.kind == "note" %}<p class="typed">{{ s.message }}</p>{% else %}{{ t("step-" ~ s.kind) }}{% endif %}{% if s.message and s.kind != "note" %}<p class="typed">{{ s.message }}</p>{% endif %}</div></li>
+        <li><time datetime="{{ s.on }}">{{ s.on|date }}</time> <div>{% if s.kind == "paid" and s.amount %}{{ t("step-paid", sum=s.amount|money) }}{% elif s.kind == "refunded" and s.amount %}{{ t("step-refunded", sum=s.amount|money) }}{% elif s.kind == "cancelled" and s.late %}{{ t("step-late") }}{% elif s.kind == "note" %}<p class="typed">{{ s.message }}</p>{% else %}{{ t("step-" ~ s.kind) }}{% endif %}{% if s.message and s.kind != "note" %}<p class="typed">{{ s.message }}</p>{% endif %}</div></li>
         {% endfor %}
       </ol>
-      {% if page.person %}<p class="later">{{ t("order-mail", email=page.person.email) }}</p>{% endif %}
+      {% if page.person and not page.to_pay %}<p class="later">{{ t("order-mail", email=page.person.email) }}</p>{% endif %}
     </section>
   </div>
   {% block slip %}

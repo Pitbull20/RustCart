@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id, left_minor as \"left!\" from (\n                select p.id, p.created_at, p.captured_minor - p.charged_back_minor - coalesce((select sum(t.amount_minor) from payment_transaction t\n                       where t.payment_id = p.id and t.kind = 'refund' and t.state <> 'failed'), 0)::bigint as left_minor\n                from payment p where p.order_id = $1 and ($2::uuid is null or p.id = $2)) x\n             where left_minor > 0 order by created_at desc, id desc limit 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "left!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "053e5928f6fd964c1ccca85e6292c5570e31904bfb6de0c73a9856325f63d40c"
+}

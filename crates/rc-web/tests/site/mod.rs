@@ -7,6 +7,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use http_body_util::BodyExt;
 use rc_app::auth;
+use rc_app::order::payment::Till;
 use rc_app::testing::{PASSWORD, TestApp};
 use rc_modules::testing::plain;
 use rc_web::{Options, Web};
@@ -49,8 +50,10 @@ impl Site {
         let t = TestApp::new().await;
         let modules = plain(&t).await;
         let config = Arc::new(Options { public_url: format!("{ORIGIN}/").parse().unwrap(), trusted_proxies: vec![], version: "0" });
+        let till = Till::new(t.app.clone(), Arc::new(modules.clone()), &config.public_url);
         let router = rc_web::router(Web {
             app: t.app.clone(),
+            till,
             modules: modules.clone(),
             config,
             themes: rc_theme::Themes::new(Some(t.dir().join("themes"))).unwrap(),
