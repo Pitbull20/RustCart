@@ -231,14 +231,14 @@ impl PaymentOperations for LiqPay {
 
     /// LiqPay cannot close a page that nobody has paid on: it closes by itself at the time that was given to it. So that is not
     /// said to be closed, and money that comes until then is told as usual.
-    fn void(ctx: CallContext, payment_id: String, provider_ref: Option<String>, _idempotency_key: String) -> Result<Report> {
+    fn void(ctx: CallContext, payment_id: String, provider_ref: Option<String>, _idempotency_key: String, release: bool) -> Result<Report> {
         let api = Api::of(&ctx.store_id)?;
         api.same_account(provider_ref.as_deref())?;
         let Some(mut p) = api.ask(&payment_id)? else { return Ok(nobody_has_paid(&api, &payment_id)) };
         let (store, now) = (&ctx.store_id, clock());
         let (_, turn) = journal::change(store, &payment_id, |j| {
             p.teach(j, api.test());
-            if !p.held(j) {
+            if !release || !p.held(j) {
                 return Turn::Over;
             }
             if j.being_taken(now) {

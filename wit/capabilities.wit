@@ -88,7 +88,9 @@ interface payment-types {
     /// Id of this very operation at the provider. Two operations of one kind never have the same.
     provider-ref: string,
     /// Our key, if the core has asked for the operation. Always put it here, whoever asks and however late: an operation
-    /// without it is somebody else's, and is counted as one more.
+    /// without it is somebody else's, and is counted as one more. There are two exceptions. A hold is taken only once, so a
+    /// capture without a key is the one that the core has asked for; and if a person has already said how an operation has
+    /// ended, the same one without a key is taken for it.
     idempotency-key: option<string>,
     /// none: now.
     occurred-at: option<timestamp>,
@@ -159,8 +161,9 @@ interface payment-operations {
   /// Takes money that has been held. If it is not all of it, the rest is let go.
   capture: func(ctx: call-context, payment-id: id, provider-ref: string, amount: money, idempotency-key: string, again: bool) -> result<report, module-error>;
   refund: func(ctx: call-context, payment-id: id, provider-ref: string, amount: money, idempotency-key: string, again: bool) -> result<report, module-error>;
-  /// Lets held money go, or makes sure that nobody pays any more. If it has been paid meanwhile, tells so.
-  void: func(ctx: call-context, payment-id: id, provider-ref: option<string>, idempotency-key: string) -> result<report, module-error>;
+  /// Makes sure that nobody pays any more. Money that is held is let go only if `release` is set: otherwise somebody has paid
+  /// while this call was on its way, so leave it and tell it. Money that has been taken is always left.
+  void: func(ctx: call-context, payment-id: id, provider-ref: option<string>, idempotency-key: string, release: bool) -> result<report, module-error>;
 }
 
 interface payment-webhooks {

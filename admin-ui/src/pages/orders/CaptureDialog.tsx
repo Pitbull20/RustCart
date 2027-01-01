@@ -4,14 +4,16 @@ import { Button } from "../../ui/Button";
 import { Callout } from "../../ui/Callout";
 import { Dialog } from "../../ui/Dialog";
 import { Form } from "../../ui/Page";
-import { capturableOf } from "./state";
+import { capturableOf, owedOf } from "./state";
 import { type ActProps, useOrderForm } from "./useOrderForm";
 
-/** Takes the money that is only held on the card of the customer, all of it. */
+/** Takes the money that is only held on the card of the customer: as much as is left to pay. */
 export function CaptureDialog({ order, ...rest }: ActProps) {
   const { t, f } = useI18n();
   const o = t.orders;
   const payment = capturableOf(order);
+  const held = payment?.authorized_minor ?? 0;
+  const [sum, all] = [Math.min(held, owedOf(order)), held].map((n) => f.minor(n, order.currency)) as [string, string];
   const form = useOrderForm({
     ...rest,
     order,
@@ -24,7 +26,7 @@ export function CaptureDialog({ order, ...rest }: ActProps) {
     <Dialog title={o.captureTitle(order.number)} onClose={rest.onClose}>
       <Form form={form} action={o.capture} always extra={<Button onClick={rest.onClose}>{t.common.cancel}</Button>}>
         {payment?.test && <Callout tone="info">{o.testMoney}</Callout>}
-        <p>{o.captureText(f.minor(payment?.authorized_minor ?? 0, order.currency))}</p>
+        <p>{sum === all ? o.captureText(all) : o.captureRest(sum, all)}</p>
       </Form>
     </Dialog>
   );

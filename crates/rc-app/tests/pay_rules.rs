@@ -278,15 +278,19 @@ async fn a_capture_that_the_bank_has_not_heard_of_goes_away_with_the_order() {
     // The money is held still: letting it go is the business of that closing.
     assert_eq!((capture.state.as_str(), s.states(id).await), ("failed", is("cancelled", "authorized")));
 
-    // One that it may have heard of is asked again: only the bank knows whether it has taken the money.
-    let (id, payment) = s.held(v).await;
-    s.t.app.execute(&s.owner, &CaptureOrder { id, version: None }).await.unwrap();
-    s.bank.next(&[Fault::Before]);
-    asks_once(&s).await;
-    s.cancel(id).await.unwrap();
-    not_closed_yet().await;
-    asks_once(&s).await;
-    assert_eq!(s.account(payment).got, 18_000);
-    s.settle().await;
-    assert_eq!((s.states(id).await, s.account(payment).left()), (is("cancelled", "refunded"), 0));
+    // One that it may have heard of: only the bank knows whether it has taken the money. If so, it goes back, and if not, it is
+    // let go instead of being taken.
+    for (fault, got, money) in [(Fault::Before, 0, "unpaid"), (Fault::After, 18_000, "refunded")] {
+        let (id, payment) = s.held(v).await;
+        s.t.app.execute(&s.owner, &CaptureOrder { id, version: None }).await.unwrap();
+        s.bank.next(&[fault]);
+        asks_once(&s).await;
+        s.cancel(id).await.unwrap();
+        not_closed_yet().await;
+        asks_once(&s).await;
+        s.settle().await;
+        let bank = s.account(payment);
+        assert_eq!((bank.got, bank.left(), bank.let_go), (got, 0, 18_000 - got), "{fault:?}");
+        assert_eq!(s.states(id).await, is("cancelled", money), "{fault:?}");
+    }
 }

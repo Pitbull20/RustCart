@@ -193,6 +193,8 @@ async fn settle(ctx: &mut Ctx<'_>, id: Uuid) -> Result<String> {
                                   when m.back > 0 then 'partially_refunded'
                                   when m.got > o.total_minor then 'overpaid'
                                   when m.got = o.total_minor then 'paid'
+                                  -- A part in cash, and the rest is held: all of it is there.
+                                  when m.got > 0 and m.held > 0 and m.got + m.held >= o.total_minor then 'authorized'
                                   when m.got > 0 then 'partially_paid'
                                   when m.held >= o.total_minor then 'authorized'
                                   when m.paying then 'pending'

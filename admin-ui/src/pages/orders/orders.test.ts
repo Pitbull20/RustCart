@@ -121,7 +121,9 @@ describe("what to do with an order", () => {
     // A failed attempt does not stand in the way.
     expect(allowed(order({ payments: [held({ operations: [did("capture", "failed", 10000)] })] })).capture).toBe(true);
     const second = held({ id: "y", authorized_minor: 500 });
-    expect(capturableOf({ payments: [taking, second] })?.id).toBe("y");
+    // One at a time, and nothing when it has been paid in another way.
+    const of = (...payments: OrderPayment[]) => capturableOf({ total_minor: 10000, payments })?.id;
+    expect([of(taking, second), of(second), of(second, paid("core.cod", 10000))]).toEqual([undefined, "y", undefined]);
     expect(heldOf({ payments: [held(), second, paid("rustcart.stripe", 100, 0, { authorized_minor: 100 })] })).toBe(10500);
   });
   it("knows how much has come and how much is to come", () => {

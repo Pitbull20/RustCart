@@ -197,6 +197,8 @@ export default {
   captureTitle: (number: string) => `Take the held money of order ${number}`,
   captureText: (held: string) =>
     `All ${held} held on the card will be taken. If you need less, you can give the rest back afterwards.`,
+  captureRest: (sum: string, held: string) =>
+    `We will take ${sum}: the rest has been paid already. ${held} is held on the card, and what is too much is let go.`,
   captureAsked: "We have asked to take the money",
   dueAt: (at: string) =>
     `We wait for the payment until ${at}. Then the order cancels itself, and others can buy the goods again.`,

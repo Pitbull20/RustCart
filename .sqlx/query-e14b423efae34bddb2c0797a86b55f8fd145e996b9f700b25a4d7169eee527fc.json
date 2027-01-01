@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select e.id, e.order_id from order_event e join payment p on p.order_id = e.order_id\n                     where p.id = $1 and e.kind = 'refunded' and e.data->>'payment' = $1::uuid::text order by e.at desc, e.id desc limit 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "order_event",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "order_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "order_event",
+            "name": "order_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "e14b423efae34bddb2c0797a86b55f8fd145e996b9f700b25a4d7169eee527fc"
+}

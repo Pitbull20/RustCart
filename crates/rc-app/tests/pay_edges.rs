@@ -9,7 +9,7 @@ mod shop;
 mod till;
 
 use rc_app::order::payment::*;
-use rc_app::order::{self, CancelOrder};
+use rc_app::order::{self, CancelOrder, OrderFilter};
 use sales::*;
 use serde_json::json;
 use shop::bank::Fault;
@@ -111,6 +111,75 @@ async fn a_refund_by_hand_is_one_refund() {
         *s.bank.forgets.lock().unwrap() = false;
     }
 }
+/// The bank says at first that it is on its way, and a person says that it is done. Later the bank says so too.
+#[tokio::test]
+async fn what_is_on_its_way_is_not_another_one() {
+    let s = open().await;
+    let v = s.thing("Чашка", "100").await;
+    for kind in [Kind::Capture, Kind::Refund] {
+        let taking = kind == Kind::Capture;
+        let (id, payment) = if taking { s.held(v).await } else { s.bought(&[(v, "1")]).await };
+        if taking {
+            s.capture(id).await.unwrap()
+        } else {
+            s.refund(id, json!({ "amount": "50" })).await.unwrap()
+        }
+        let (asked, sum) = (s.asked(id).await, if taking { 18_000 } else { 5_000 });
+        let mut r = s.bank.report(payment);
+        r.operations.push(operation(kind, State::Pending, sum, "theirs", None));
+        *s.bank.saying.lock().unwrap() = Some(r.clone());
+        s.till().look_now(&s.owner, id).await.unwrap();
+        if s.order(id).await.payments[0].operations.iter().any(|x| x.id == asked && x.state == "pending") {
+            s.person_says(id, asked, true).await;
+        }
+        r.operations.last_mut().unwrap().state = State::Succeeded;
+        s.take(&r).await;
+        let o = s.order(id).await;
+        assert_eq!((captured(&o), s.alarms(id).await), (if taking { 18_000 } else { 13_000 }, 0), "{kind:?}");
+    }
+}
+/// A refund of ours and one in the account of the bank, of the same sum. A provider may name the newest first.
+#[tokio::test]
+async fn a_second_refund_of_the_same_sum_is_not_lost() {
+    let s = open().await;
+    let v = s.thing("Чашка", "100").await;
+    for (newest_first, together) in [(false, true), (true, true), (true, false)] {
+        let (id, payment) = s.bought(&[(v, "1")]).await;
+        s.refund(id, json!({ "amount": "50" })).await.unwrap();
+        let key = s.asked(id).await;
+        s.person_says(id, key, true).await;
+        let mut r = s.bank.report(payment);
+        r.operations.push(operation(Kind::Refund, State::Succeeded, 5_000, "theirs", None));
+        if !together {
+            // Theirs is heard first, and looks like ours.
+            s.take(&r).await;
+        }
+        r.operations
+            .insert(if newest_first { r.operations.len() } else { 1 }, operation(Kind::Refund, State::Succeeded, 5_000, "ours", Some(key)));
+        for _ in 0..2 {
+            s.take(&r).await;
+        }
+        let o = s.order(id).await;
+        assert_eq!(captured(&o), 8_000, "{newest_first} {together}");
+        assert_eq!(o.payments[0].operations.iter().filter(|x| x.kind == "refund").count(), 2, "{newest_first} {together}");
+    }
+}
+/// A name for the time being, and then the real one.
+#[tokio::test]
+async fn a_provider_may_call_it_otherwise_later() {
+    let s = open().await;
+    let v = s.thing("Чашка", "100").await;
+    let (id, payment) = s.bought(&[(v, "1")]).await;
+    *s.bank.forgets.lock().unwrap() = true;
+    s.bank.next(&[Fault::After]);
+    s.refund(id, json!({ "amount": "50", "notify": true })).await.unwrap();
+    s.settle().await;
+    *s.bank.forgets.lock().unwrap() = false;
+    s.hears(payment).await;
+    let o = s.order(id).await;
+    assert_eq!((captured(&o), s.account(payment).left(), o.payments[0].operations.len()), (13_000, 13_000, 2));
+    assert_eq!(s.letters(id).await.iter().filter(|l| *l == "refunded").count(), 1, "they wait for the letter that was promised");
+}
 /// First it is told without our key, and then with it: one operation has got two lines in the journal.
 #[tokio::test]
 async fn a_key_that_comes_later_joins_two_lines() {
@@ -150,6 +219,26 @@ async fn the_bank_is_right_about_a_capture_too() {
     s.capture(id).await.unwrap();
     s.settle().await;
     assert_eq!((s.states(id).await, s.account(payment).got), (is("open", "paid"), 18_000));
+}
+
+/// Nobody says that the person was wrong, only that the hold is over.
+#[tokio::test]
+async fn a_hold_that_is_over_has_not_been_taken() {
+    let s = open().await;
+    let v = s.thing("Чашка", "100").await;
+    let (id, payment) = s.held(v).await;
+    s.capture(id).await.unwrap();
+    s.person_says(id, s.asked(id).await, true).await;
+    s.settle().await;
+    for _ in 0..7 {
+        s.later(25 * 60);
+        s.tick().await;
+    }
+    assert_eq!(s.states(id).await, is("open", "paid"));
+    s.bank.with(payment, |a| a.let_go = a.held);
+    s.hears(payment).await;
+    assert_eq!(s.states(id).await, is("open", "unpaid"));
+    assert!(s.alarms(id).await > 0);
 }
 
 // ---------- Money that is only held ----------
@@ -244,6 +333,79 @@ async fn a_hold_closes_the_other_page() {
     assert_eq!((s.account(one).closed, s.account(one).let_go, s.account(two).let_go), (true, 0, 0));
     assert!(!s.bank.pays(one));
 }
+/// The time is over, and at this very moment their money is held. The page is closed, and the money is not let go.
+#[tokio::test]
+async fn whoever_pays_while_the_page_is_closed_has_paid() {
+    let s = open().await;
+    let v = s.thing("Чашка", "100").await;
+    let id = s.buy(&[(v, "1")], &card()).await;
+    let payment = s.goes(id).await.unwrap();
+    s.later(61);
+    *s.bank.at_closing.lock().unwrap() = Some(payment);
+    assert_eq!(s.expire().await, 0);
+    s.settle().await;
+    assert_eq!((s.states(id).await, s.account(payment).let_go, s.alarms(id).await), (is("open", "authorized"), 0, 0));
+    // The same when the customer has given the order up: nobody wants that money.
+    let id = s.buy(&[(v, "1")], &card()).await;
+    let payment = s.goes(id).await.unwrap();
+    *s.bank.at_closing.lock().unwrap() = Some(payment);
+    s.cancel(id).await.unwrap();
+    s.settle().await;
+    assert_eq!((s.states(id).await, s.account(payment).let_go), (is("cancelled", "unpaid"), 18_000));
+}
+/// Letting go has failed after the bank has answered the question before it: it is tried again soon, and not in an hour.
+#[tokio::test]
+async fn letting_go_is_tried_again_soon() {
+    let s = open().await;
+    let v = s.thing("Чашка", "100").await;
+    let (id, payment) = s.held(v).await;
+    s.cancel(id).await.unwrap();
+    s.bank.next(&[Fault::None, Fault::Before]);
+    s.settle().await;
+    let soon = "select count(*) from job where kind = 'core.close_payment' and status = 'queued' and last_error is not null and run_at < now() + interval '5 minutes'";
+    assert!(s.account(payment).let_go == 18_000 || s.count(soon).await == 1);
+}
+/// A part in cash, and the rest is held: it can be packed, and only the rest is taken.
+#[tokio::test]
+async fn a_part_in_cash_and_the_rest_from_the_card() {
+    let s = open().await;
+    let v = s.thing("Чашка", "100").await;
+    let (id, payment) = s.held(v).await;
+    s.pay(json!({ "amount": "80" }), id).await.unwrap();
+    s.settle().await;
+    assert_eq!(s.states(id).await, is("open", "authorized"));
+    assert_eq!(s.list(&s.owner, OrderFilter::ToShip, "").await.len(), 1);
+    s.capture(id).await.unwrap();
+    s.settle().await;
+    assert_eq!((s.states(id).await, s.account(payment).got, s.alarms(id).await), (is("open", "paid"), 10_000, 0));
+}
+/// The button was pressed, and then the money is not wanted any more: nothing is taken, whether the bank has heard of it or not,
+/// and nobody is alarmed.
+#[tokio::test]
+async fn a_capture_that_nobody_wants_is_called_off() {
+    let s = open().await;
+    let v = s.thing("Чашка", "100").await;
+    for (cash, heard) in [(true, false), (true, true), (false, false), (false, true)] {
+        let (id, payment) = s.held(v).await;
+        s.capture(id).await.unwrap();
+        if heard {
+            // Maybe: the server has died right after the question.
+            let asked = "update payment_transaction set asked_at = now() where state = 'pending'";
+            sqlx::query(asked).execute(&s.t.db.pool).await.unwrap();
+        }
+        if cash {
+            s.pay(json!({}), id).await.unwrap()
+        } else {
+            s.cancel(id).await.unwrap()
+        }
+        s.settle().await;
+        s.settle().await;
+        let a = s.account(payment);
+        assert_eq!((a.got, a.let_go, s.alarms(id).await), (0, 18_000, 0), "{cash} {heard}");
+        assert_eq!(s.states(id).await, if cash { is("open", "paid") } else { is("cancelled", "unpaid") }, "{cash} {heard}");
+        assert!(s.order(id).await.payments.iter().flat_map(|p| &p.operations).all(|x| x.state != "pending"), "{cash} {heard}");
+    }
+}
 /// They have brought cash. What was held goes back, however many times the bank has not listened, and is never taken.
 #[tokio::test]
 async fn cash_instead_of_a_hold() {
@@ -322,6 +484,25 @@ async fn silence_of_two_weeks_is_told_to_the_owner() {
     }
 }
 
+/// Silence, then answers that say nothing, and then silence once more: one letter.
+#[tokio::test]
+async fn the_owner_is_told_once() {
+    let s = open().await;
+    let v = s.thing("Чашка", "100").await;
+    let id = s.buy(&[(v, "1")], &card()).await;
+    let payment = s.goes(id).await.unwrap();
+    s.bank.with(payment, |a| (a.thinks, a.closed) = (true, true));
+    s.hears(payment).await;
+    for day in 0..36 {
+        if day < 16 {
+            s.bank.next(&[Fault::Before]);
+        }
+        s.later(25 * 60);
+        s.tick().await;
+    }
+    assert_eq!(s.told(id).await.iter().filter(|k| *k == "payment_unclear").count(), 1);
+}
+
 // ---------- Who hears of it ----------
 
 #[tokio::test]
@@ -340,6 +521,10 @@ async fn modules_hear_of_an_order_before_its_money() {
         s.bank.with(payment, |a| (a.got, a.closed) = (a.minor, true));
         s.hears(payment).await;
         assert_eq!(s.states(id).await, is(if there { "open" } else { "cancelled" }, "paid"));
+        if !there {
+            s.refund(id, json!({})).await.unwrap();
+            s.settle().await;
+        }
         assert_eq!(s.events(id).await, expected, "nobody hears of an order that never was");
     }
 }

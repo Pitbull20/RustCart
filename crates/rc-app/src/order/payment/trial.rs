@@ -75,7 +75,7 @@ impl Gateways for Trial {
             let (kind, minor) = match ask {
                 Ask::Capture { minor, .. } => (Kind::Capture, minor),
                 Ask::Refund { minor, .. } => (Kind::Refund, minor),
-                Ask::Void => return Ok(Report { closed: true, ..report(p, vec![]) }),
+                Ask::Void { .. } => return Ok(Report { closed: true, ..report(p, vec![]) }),
             };
             let reference = format!("trial-{}", Uuid::now_v7());
             Ok(report(p, vec![operation(p, kind, State::Succeeded, minor, reference, Some(key.into()))]))

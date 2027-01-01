@@ -235,6 +235,7 @@ export default {
     "order.settle_operation": "End of an operation with money marked by hand",
     "payment.ask_later": "Payment system to be asked later",
     "payment.asked": "Question to the payment system",
+    "payment.call_off": "A charge that is not needed any more",
     "payment.asking": "Payment system asked",
     "payment.begin": "Customer went to pay",
     "payment.hook": "Message from a payment system received",

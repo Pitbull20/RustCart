@@ -30,14 +30,12 @@ export function refundableOf(p: Pick<OrderPayment, "captured_minor" | "charged_b
 /** Held on cards and not taken yet. */
 export const heldOf = (o: Pick<OrderView, "payments">): number =>
   o.payments.reduce((n, p) => n + (p.captured_minor === 0 ? p.authorized_minor : 0), 0);
-/** The payment that the server would take money from: the first that holds some and is not being taken already. */
-export const capturableOf = (o: Pick<OrderView, "payments">): OrderPayment | undefined =>
-  o.payments.find(
-    (p) =>
-      p.captured_minor === 0 &&
-      p.authorized_minor > 0 &&
-      !p.operations.some((x) => x.kind === "capture" && x.state === "pending"),
-  );
+/** The payment that the server would take money from: the first that holds some, if anything is left to pay and nothing is being taken already. */
+export function capturableOf(o: Pick<OrderView, "total_minor" | "payments">): OrderPayment | undefined {
+  const taking = o.payments.some((p) => p.operations.some((x) => x.kind === "capture" && x.state === "pending"));
+  if (taking || owedOf(o) === 0) return undefined;
+  return o.payments.find((p) => p.captured_minor === 0 && p.authorized_minor > 0);
+}
 /** The state of a payment as people are told it: cash and bank accounts are not "being processed" by anybody. */
 export function paymentState(p: Pick<OrderPayment, "module" | "state" | "captured_minor">): string {
   if (!isByHand(p.module) || (p.state !== "created" && p.state !== "pending")) return p.state;

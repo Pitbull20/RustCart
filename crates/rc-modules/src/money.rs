@@ -185,7 +185,7 @@ impl Gateways for Modules {
             report(answer(match ask {
                 Ask::Capture { minor, again } => m.capture(&who, ctx, request(minor, again)?).await,
                 Ask::Refund { minor, again } => m.refund(&who, ctx, request(minor, again)?).await,
-                Ask::Void => m.void(&who, ctx, p.id.to_string(), known, key.to_string()).await,
+                Ask::Void { release } => m.void(&who, ctx, p.id.to_string(), known, key.to_string(), release).await,
             })?)
         })
     }

@@ -139,8 +139,11 @@ pub enum Ask {
         minor: i64,
         again: bool,
     },
-    /// Let held money go, or make sure that nobody pays any more.
-    Void,
+    /// Make sure that nobody pays any more. Money that is held is let go only if the shop says `release`: otherwise somebody has
+    /// paid while the question was on its way, and that is the answer.
+    Void {
+        release: bool,
+    },
 }
 /// What has come to the address for messages, as it was.
 #[derive(Clone, Debug, Default)]

@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select (p.authorized_minor > 0 or exists (select from payment_transaction t where t.payment_id = p.id and t.state = 'pending'))\n               and (select max(t.occurred_at) from payment_transaction t where t.payment_id = p.id) < $2::timestamptz - interval '14 days' as \"f?\"\n             from payment p where p.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "f?",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "85862c4eeb6bbaa293bb265d8c51e94aa2e0ea2c6866baeb8fa0f3f2c5d33009"
+}

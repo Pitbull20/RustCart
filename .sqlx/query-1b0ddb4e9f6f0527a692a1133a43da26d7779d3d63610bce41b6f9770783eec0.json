@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select provider_ref as \"reference!\", amount_minor from payment_transaction\n             where payment_id = $1 and kind = $2 and origin = 'provider' and state = 'succeeded' and provider_ref is not null and $5\n               and (kind = 'capture' or (amount_minor = $3 and occurred_at > $4::timestamptz - interval '5 minutes'))\n             order by occurred_at desc, id desc limit 1",
+  "query": "select provider_ref as \"reference!\", amount_minor from payment_transaction\n             where payment_id = $1 and kind = $2 and origin = 'provider' and state <> 'failed' and provider_ref is not null and $5\n               and (kind = 'capture' or (amount_minor = $3 and occurred_at > $4::timestamptz - interval '5 minutes'))\n             order by occurred_at desc, id desc limit 1",
   "describe": {
     "columns": [
       {
@@ -40,5 +40,5 @@
       false
     ]
   },
-  "hash": "d5b1cfffde95e77efae26de70084a3211ddc5725136270a472f2448843bcd34a"
+  "hash": "1b0ddb4e9f6f0527a692a1133a43da26d7779d3d63610bce41b6f9770783eec0"
 }

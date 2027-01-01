@@ -1,6 +1,6 @@
 //! What people who work in the shop do with money that is at a provider.
 
-use super::take::{BY_HAND, TakeReport, close};
+use super::take::{BY_HAND, By, TakeReport, close};
 use super::{Kind, Operation, Report, State};
 use crate::access::{Permission, Scope};
 use crate::catalog::{invalid, optional_text};
@@ -17,8 +17,8 @@ use uuid::Uuid;
 /// The job that asks a provider for what the owner wants.
 pub(super) const ASK: &str = "core.ask_provider";
 
-/// Takes the money that is held at the bank of the customer: all of it. Whoever wants less gives the rest back, and everybody
-/// sees why.
+/// Takes the money that is held at the bank of the customer: as much as is left to pay, and the rest is let go. Whoever wants
+/// less gives it back, and everybody sees why.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct CaptureOrder {
@@ -37,9 +37,9 @@ impl Command for CaptureOrder {
         let o = lock(ctx, self.id, Self::PERMISSION, self.version).await?;
         o.still_open()?;
         let p = sqlx::query!(
-            "select p.id, p.authorized_minor as held,
-                    (select coalesce(sum(a.captured_minor - a.charged_back_minor), 0) from payment a where a.order_id = o.id) >= o.total_minor as \"paid!\"
-             from payment p join sales_order o on o.id = p.order_id
+            "select p.id, least(p.authorized_minor, o.total_minor - x.got)::bigint as \"wanted!\"
+             from payment p join sales_order o on o.id = p.order_id,
+                  lateral (select coalesce(sum(a.captured_minor - a.charged_back_minor), 0) as got from payment a where a.order_id = o.id) x
              where o.id = $1 and p.authorized_minor > 0 and p.captured_minor = 0
                and not exists (select from payment_transaction t join payment a on a.id = t.payment_id
                                where a.order_id = o.id and t.kind = 'capture' and t.state = 'pending')
@@ -49,12 +49,12 @@ impl Command for CaptureOrder {
         .fetch_optional(&mut *ctx.db)
         .await?
         .ok_or_else(|| AppError::conflict("nothing_held", "no money is held, or it is being taken already"))?;
-        if p.paid {
+        if p.wanted <= 0 {
             return Err(AppError::conflict("already_paid", "it has been paid in another way"));
         }
-        ask(ctx, p.id, "capture", p.held, "", false).await?;
+        ask(ctx, p.id, "capture", p.wanted, "", false).await?;
         touch(ctx, o.id).await?;
-        ctx.audit(Self::NAME, Some(("order", o.id.to_string())), Some(json!({ "number": o.number, "data": { "amount_minor": p.held } })))
+        ctx.audit(Self::NAME, Some(("order", o.id.to_string())), Some(json!({ "number": o.number, "data": { "amount_minor": p.wanted } })))
             .await
     }
 }
@@ -204,7 +204,7 @@ impl Command for SettleOperation {
         // little as given back, and the provider refuses what is too much; the other way round a customer would get too little.
         let told = sqlx::query!(
             "select provider_ref as \"reference!\", amount_minor from payment_transaction
-             where payment_id = $1 and kind = $2 and origin = 'provider' and state = 'succeeded' and provider_ref is not null and $5
+             where payment_id = $1 and kind = $2 and origin = 'provider' and state <> 'failed' and provider_ref is not null and $5
                and (kind = 'capture' or (amount_minor = $3 and occurred_at > $4::timestamptz - interval '5 minutes'))
              order by occurred_at desc, id desc limit 1",
             t.id,
@@ -226,7 +226,7 @@ impl Command for SettleOperation {
             note: String::new(),
         };
         let report = Report { operations: vec![operation], ..Report::nothing_new(t.id) };
-        TakeReport { provider: &t.module_id, store: None, report: &report, step: None, by_hand: true }.run(ctx).await?;
+        TakeReport { provider: &t.module_id, store: None, report: &report, step: None, by: By::Person }.run(ctx).await?;
         let data = json!({ "number": o.number, "data": { "amount_minor": minor, "done": self.done } });
         ctx.audit(Self::NAME, Some(("order", o.id.to_string())), Some(data)).await
     }

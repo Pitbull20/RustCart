@@ -314,7 +314,7 @@ async fn the_books_agree_whatever_happens() {
             (50..62, Some(p)) => s.says(message(p)).await.unwrap(),
             (62..70, _) => s.till().look(id).await.unwrap(),
             (70..73, Some(p)) => s.bank.gives_back(p, dice.random_range(100..9_000)),
-            (73, Some(p)) => s.bank.with(p, |a| a.disputed = a.left()),
+            (73, Some(p)) => s.bank.with(p, |a| a.disputed += a.left()),
             (74..84, _) => drop(s.refund(id, json!({ "amount": dice.random_range(1..120).to_string() })).await),
             (84..87, _) => {
                 let refund = dice.random_bool(0.5);

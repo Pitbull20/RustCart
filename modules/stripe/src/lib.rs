@@ -258,7 +258,7 @@ impl PaymentOperations for Stripe {
         Ok(story.report(&payment_id))
     }
 
-    fn void(ctx: CallContext, payment_id: String, provider_ref: Option<String>, _idempotency_key: String) -> Result<Report> {
+    fn void(ctx: CallContext, payment_id: String, provider_ref: Option<String>, _idempotency_key: String, release: bool) -> Result<Report> {
         let api = Api::of(&ctx.store_id)?;
         // Nobody has got the address of the page, so nobody can pay there, and it closes by itself.
         let Some(id) = provider_ref else { return Ok(Report { closed: true, ..Report::of(payment_id, None, api.test()) }) };
@@ -272,7 +272,7 @@ impl PaymentOperations for Stripe {
                 Err(No::Refused(why)) => Some(why),
                 Err(e) => return Err(e.into()),
             }
-        } else if let Some(i) = session.payment_intent.as_ref().filter(|i| i.can_be_dropped()) {
+        } else if let Some(i) = session.payment_intent.as_ref().filter(|i| i.can_be_dropped(release)) {
             match api.post(&format!("/payment_intents/{}/cancel", i.id), &[("expand[]", "latest_charge")], None, MOVING) {
                 Ok(dropped) => {
                     session.payment_intent = Some(dropped);
@@ -287,7 +287,7 @@ impl PaymentOperations for Stripe {
         if let Some(why) = refused {
             // Most likely somebody has paid at this very moment, and then that is the answer.
             session = Session::of(&api, &id, &payment_id)?;
-            if session.is("open") || session.payment_intent.as_ref().is_some_and(|i| i.can_be_dropped()) {
+            if session.is("open") || session.payment_intent.as_ref().is_some_and(|i| i.can_be_dropped(release)) {
                 return Err(ModuleError::Temporary(why));
             }
         }
@@ -295,9 +295,9 @@ impl PaymentOperations for Stripe {
     }
 }
 impl Intent {
-    /// The money is held, or the customer has a slip and has not paid it yet.
-    fn can_be_dropped(&self) -> bool {
-        ["requires_capture", "requires_action", "requires_confirmation"].contains(&self.status.as_str())
+    /// The customer has a slip and has not paid it yet, or the money is held and nobody wants it.
+    fn can_be_dropped(&self, release: bool) -> bool {
+        ["requires_action", "requires_confirmation"].contains(&self.status.as_str()) || (release && self.status == "requires_capture")
     }
 }
 /// The shop has to hear what has become of the capture that it has asked for, even if somebody else was quicker.

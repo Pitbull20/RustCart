@@ -505,10 +505,18 @@ impl Module {
         })
         .await
     }
-    pub async fn void(&self, who: &Who, ctx: CallContext, payment: String, known: Option<String>, key: String) -> Outcome<Report> {
+    pub async fn void(
+        &self,
+        who: &Who,
+        ctx: CallContext,
+        payment: String,
+        known: Option<String>,
+        key: String,
+        release: bool,
+    ) -> Outcome<Report> {
         let Some(i) = self.money.clone() else { return (Err(CallError::Missing("payment-operations")), Stats::default()) };
         self.call(who, "payment-operations", Limits::EVENT, move |s, x| {
-            Box::pin(async move { i.load(&mut *s, x)?.call_void(&mut *s, &ctx, &payment, known.as_deref(), &key).await })
+            Box::pin(async move { i.load(&mut *s, x)?.call_void(&mut *s, &ctx, &payment, known.as_deref(), &key, release).await })
         })
         .await
     }

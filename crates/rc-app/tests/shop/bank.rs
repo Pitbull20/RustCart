@@ -54,6 +54,8 @@ pub struct Bank {
     pub away: Mutex<bool>,
     /// The next page is opened at once, and the shop hears of it when somebody rings.
     pub slow: Mutex<Option<Arc<Notify>>>,
+    /// Its customer pays while this page is being closed, and the money is held.
+    pub at_closing: Mutex<Option<Uuid>>,
     /// What it answers instead of the truth.
     pub saying: Mutex<Option<Report>>,
 }
@@ -216,6 +218,9 @@ impl Gateways for Bank {
                         return Ok(r);
                     }
                 }
+                if matches!(ask, Ask::Void { .. }) && self.at_closing.lock().unwrap().take_if(|x| *x == p.id).is_some() {
+                    self.holds(p.id);
+                }
                 self.with(p.id, |a| match ask {
                     Ask::Capture { .. } if a.got > 0 && heard => Ok(()),
                     Ask::Capture { minor, .. } if a.got == 0 && a.let_go == 0 && minor <= a.held => {
@@ -230,9 +235,9 @@ impl Gateways for Bank {
                         a.back.entry(key.into()).or_insert(m);
                         Ok(())
                     }
-                    Ask::Void => {
+                    Ask::Void { release } => {
                         a.closed = true;
-                        if a.got == 0 {
+                        if a.got == 0 && (release || a.held == 0) {
                             (a.let_go, a.thought_better, a.thinks) = (a.held, a.thinks, false);
                         }
                         Ok(())

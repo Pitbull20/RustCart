@@ -184,7 +184,7 @@ impl Payment<'_> {
         let wanted = match ask {
             Ask::Capture { minor, .. } => Some((Kind::Capture, minor)),
             Ask::Refund { minor, .. } => Some((Kind::Refund, minor)),
-            Ask::Void => None,
+            Ask::Void { .. } => None,
         };
         if let Some((kind, minor)) = wanted {
             self.book.want(kind, minor, key);
@@ -203,8 +203,12 @@ impl Payment<'_> {
     async fn capture(&mut self, minor: i64, key: &str) -> Result<(), Trouble> {
         self.ask(Ask::Capture { minor, again: self.book.wanted(key) }, key).await
     }
+    /// Somebody may have paid a moment ago, and the shop does not know of it.
+    async fn close(&mut self) -> Result<(), Trouble> {
+        self.ask(Ask::Void { release: false }, "close").await
+    }
     async fn void(&mut self) -> Result<(), Trouble> {
-        self.ask(Ask::Void, "close").await
+        self.ask(Ask::Void { release: true }, "close").await
     }
     /// A message about this payment.
     async fn hear(&mut self, hook: &Hook) {
@@ -990,6 +994,24 @@ async fn stripe_page_is_closed_or_it_has_been_paid() {
     let mut p = shop.order(1_000, "UAH");
     p.void().await.unwrap();
     assert!(p.book.closed && p.book.test);
+}
+/// The shop closes a page, and does not know that the money is held since a second ago.
+#[tokio::test(flavor = "multi_thread")]
+async fn stripe_money_that_nobody_knows_of_is_not_let_go() {
+    let (stripe, shop) = Stripe::shop(json!({ "capture": "later" })).await;
+    for closing in [true, false] {
+        let mut p = shop.order(1_000, "UAH");
+        let id = session(&p.start().await.unwrap());
+        if closing {
+            stripe.world().pays_while_closing = true;
+        } else {
+            stripe.world().pay(&id);
+        }
+        p.close().await.unwrap();
+        assert_eq!((p.book.money(), p.book.closed), ((1_000, 0, 0), true), "{closing}");
+        p.void().await.unwrap();
+        assert_eq!(p.book.money(), (0, 0, 0), "{closing}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1847,6 +1869,11 @@ async fn liqpay_lets_a_hold_go_and_says_what_has_become_of_it() {
     let (liqpay, shop) = LiqPay::shop(json!({ "capture": "later" })).await;
     for generous in [false, true] {
         liqpay.world().generous = generous;
+        // The shop does not know of it yet, so it is told and not let go.
+        let (mut p, _) = liqpay.order(&shop, 1_000, "hold_wait").await;
+        liqpay.asked();
+        p.close().await.unwrap();
+        assert_eq!((p.book.money(), liqpay.asked().contains(&"refund".to_string())), ((1_000, 0, 0), false));
         // A clear no before it does not make it paid.
         let (mut p, order) = liqpay.order(&shop, 1_000, "hold_wait").await;
         liqpay.world().error = "err_access";
@@ -1906,7 +1933,7 @@ async fn liqpay_lets_a_hold_go_and_says_what_has_become_of_it() {
         let (mut p, order) = liqpay.order(&shop, 1_000, "hold_wait").await;
         p.book.want(Kind::Capture, 1_000, "a");
         let ask = |ask, key| shop.m.ask(shop.id, &p.at, &p.known, ask, key);
-        let (taken, gone) = tokio::join!(ask(Ask::Capture { minor: 1_000, again: false }, "a"), ask(Ask::Void, "close"));
+        let (taken, gone) = tokio::join!(ask(Ask::Capture { minor: 1_000, again: false }, "a"), ask(Ask::Void { release: true }, "close"));
         for r in [taken, gone].into_iter().flatten() {
             p.take(&r);
         }
