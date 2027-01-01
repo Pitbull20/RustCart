@@ -1,14 +1,17 @@
 //! How the storefront looks: templates, texts, styles. A template gets a ready model of the page and cannot reach
 //! anything else, so a mistake in it spoils one page and not the shop.
 
+mod countries;
 mod depth;
 pub mod files;
 mod format;
 mod guest;
 pub mod manifest;
+mod plain;
 mod texts;
 mod themes;
 
+pub use countries::{countries, country_name};
 use files::Files;
 pub use format::{direction, language_name, read_number, same_sign};
 pub use guest::Guest;
@@ -169,6 +172,18 @@ impl Theme {
         };
         Ok(self.0.env.get_template(&format!("pages/{page}.html"))?.render(model)?)
     }
+    /// A letter: `mail/<name>.html` with the blocks `subject` and `main`. People whose mail program shows no HTML read the
+    /// same words, so there is nothing else to write for them.
+    pub fn letter(&self, name: &str, model: &impl Serialize, of_store: &OfStore) -> Result<LetterText, ThemeError> {
+        let settings = Value::from(Serde(&manifest::effective(self.settings(), &of_store.settings)));
+        let own = of_store.words.as_ref().map(|own| Value::from_object(Own(own.clone())));
+        let model = context! { settings, own_words => own, ..Value::from(Serde(model)) };
+        let template = self.0.env.get_template(&format!("mail/{name}.html"))?;
+        let mut letter = template.render_captured(model)?;
+        let subject = letter.with_state_mut(|s| s.render_block("subject"))?;
+        let html = letter.into_output();
+        Ok(LetterText { subject: plain::line(&subject), text: plain::text(&html), html })
+    }
     /// A block of a module by the template of the theme, `modules/<id>/<template>`. `None` if the theme has none, and
     /// then the module shows it by its own. Texts of the module are there as well.
     pub fn render_guest(
@@ -216,6 +231,13 @@ fn next_id() -> u64 {
 /// Of all templates, whoever has written them.
 fn syntax() -> Result<SyntaxConfig, Error> {
     SyntaxConfig::builder().trim_blocks(true).lstrip_blocks(true).build()
+}
+#[derive(Clone, Debug)]
+pub struct LetterText {
+    pub subject: String,
+    pub html: String,
+    /// The same without HTML.
+    pub text: String,
 }
 /// What one store has of its own.
 #[derive(Clone, Default)]
@@ -332,6 +354,12 @@ fn formats(env: &mut Environment<'static>) {
     env.add_filter("sign", |currency: &str| format::sign(currency).to_string());
     env.add_filter("number", |state: &State, n: Value| format::number(&locale(state), &n.to_string()));
     env.add_filter("date", |state: &State, d: &str| format::date(&locale(state), d));
+    // What somebody has typed in several lines. A letter cannot leave it to styles: there are programs that know none.
+    env.add_filter("lines", |text: &str| {
+        let safe = minijinja::HtmlEscape(text).to_string();
+        Value::from_safe_string(safe.replace("\r\n", "\n").replace('\n', "<br>"))
+    });
+    env.add_filter("country", |state: &State, code: &str| country_name(&locale(state), code).to_string());
 }
 
 #[cfg(test)]

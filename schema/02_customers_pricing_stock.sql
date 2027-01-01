@@ -134,16 +134,10 @@ CREATE TABLE modifier_price (
 
 -- ---------- Акції й купони ----------
 -- Самі акції й коди вже в міграції 0011_cart.sql.
--- Лічильник на покупця. Міняє його лише тригер promotion_redemption (03_sales.sql).
-CREATE TABLE promotion_usage (
-  promotion_id  uuid NOT NULL REFERENCES promotion ON DELETE CASCADE,
-  customer_key  text NOT NULL,                          -- id покупця або хеш e-mail гостя
-  used          int NOT NULL CHECK (used >= 0),
-  PRIMARY KEY (promotion_id, customer_key)
-);
+-- Лічильники застосувань — у міграції 0012_orders.sql.
 
 -- ---------- Склад ----------
--- Склади, залишки й журнал уже в міграції 0011_cart.sql.
+-- Склади, залишки й журнал уже в міграції 0011_cart.sql, резерв — у 0012_orders.sql.
 ALTER TABLE stock_location
   ADD COLUMN address       jsonb NOT NULL DEFAULT '{}',
   ADD COLUMN is_pickup     boolean NOT NULL DEFAULT false,
@@ -153,18 +147,6 @@ CREATE TABLE stock_location_store (
   store_id     uuid NOT NULL REFERENCES store ON DELETE CASCADE,
   PRIMARY KEY (location_id, store_id)
 );
-CREATE TABLE stock_reservation (
-  id           uuid PRIMARY KEY,
-  variant_id   uuid NOT NULL REFERENCES variant,
-  location_id  uuid NOT NULL REFERENCES stock_location,
-  qty          quantity NOT NULL CHECK (qty > 0),
-  order_id     uuid NOT NULL,
-  status       text NOT NULL DEFAULT 'held' CHECK (status IN ('held','committed','released')),
-  expires_at   timestamptz                              -- NULL = не згорає (накладений платіж, рахунок)
-);
-CREATE INDEX stock_reservation_expiry ON stock_reservation (expires_at) WHERE status = 'held';
-CREATE INDEX stock_reservation_order  ON stock_reservation (order_id);
-
 CREATE TABLE back_in_stock_request (
   variant_id   uuid NOT NULL REFERENCES variant ON DELETE CASCADE,
   store_id     uuid NOT NULL REFERENCES store ON DELETE CASCADE,

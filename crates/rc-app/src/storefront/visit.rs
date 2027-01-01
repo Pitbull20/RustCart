@@ -8,7 +8,7 @@ use crate::error::{AppError, Result};
 use crate::exec::App;
 use rc_db::Time;
 use rc_domain::quote::TaxBy;
-use rc_domain::tax::Tax;
+use rc_domain::tax::{Same, Tax};
 use rc_kernel::Currency;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -54,14 +54,24 @@ pub struct Front {
     pub look: Arc<StoreLook>,
     show_with_tax: bool,
     pub(super) tax_by: TaxBy,
+    pub(super) price_abroad: Same,
+    /// Where it sells from, if the owner has said it.
+    pub(super) country: Option<String>,
     percents: HashMap<Uuid, Decimal>,
 }
 
 /// The store with this domain. `main` says that the shop itself has been opened at this address, so a store
 /// without domains will do too.
 pub async fn find(app: &App, host: &str, main: bool) -> Result<Option<Front>> {
+    front(app, host, main, None).await
+}
+/// For what happens without a visitor: letters.
+pub async fn front_of(app: &App, store: Uuid) -> Result<Option<Front>> {
+    front(app, "", false, Some(store)).await
+}
+async fn front(app: &App, host: &str, main: bool, store: Option<Uuid>) -> Result<Option<Front>> {
     let found = sqlx::query!(
-        "select s.id, s.name, s.status, s.show_prices_with_tax, s.tax_rounding, s.look_version, s.theme,
+        "select s.id, s.name, s.status, s.show_prices_with_tax, s.tax_rounding, s.price_abroad, s.country as \"country: String\", s.look_version, s.theme,
                 (select version from theme_change) as \"theme_change!\",
                 (select host from store_domain d where d.store_id = s.id and d.is_primary) as domain,
                 (select jsonb_agg(jsonb_build_object('locale', l.locale, 'prefix', l.url_prefix) order by l.locale <> s.default_locale, l.position, l.locale)
@@ -75,10 +85,11 @@ pub async fn find(app: &App, host: &str, main: bool) -> Result<Option<Front>> {
                     where exists (select from zone_rule z where z.zone_id = r.zone_id and z.country = s.country and z.region_id is null
                                   and z.postcode_from is null and not z.is_exclusion) group by 1) x) as percents
          from store s
-         where s.id = coalesce((select store_id from store_domain where host = $1),
+         where s.id = coalesce($3, (select store_id from store_domain where host = $1),
                                (select x.id from store x where $2 and not exists (select from store_domain d where d.store_id = x.id) order by x.id limit 1))",
         host,
-        main
+        main,
+        store
     )
     .fetch_optional(&app.db)
     .await?;
@@ -96,6 +107,8 @@ pub async fn find(app: &App, host: &str, main: bool) -> Result<Option<Front>> {
         currencies: serde_json::from_value(s.currencies)?,
         show_with_tax: s.show_prices_with_tax,
         tax_by: if s.tax_rounding == "document" { TaxBy::Document } else { TaxBy::Line },
+        price_abroad: if s.price_abroad == "net" { Same::Net } else { Same::Price },
+        country: s.country,
         percents: s.percents.map(serde_json::from_value).transpose()?.unwrap_or_default(),
     }))
 }
@@ -137,6 +150,17 @@ impl Visit {
             arranged: Arranged::default(),
             front,
         })
+    }
+    /// The same visit a moment later: a transaction has a time of its own.
+    pub(crate) fn at(&self, now: Time) -> Self {
+        Visit { now, ..self.clone() }
+    }
+    /// Prices are shown with the tax inside.
+    pub(crate) fn shows_tax(&self) -> bool {
+        self.wanted == Tax::Included
+    }
+    pub(crate) fn said(&self, all: &Labels) -> Said {
+        self.pick(all)
     }
     /// The language that everything is written in, unless somebody has forgotten.
     pub fn default_locale(&self) -> &str {

@@ -14,7 +14,19 @@ type Group = keyof Messages["team"]["roles"]["groups"];
 const groups: [Group, string[]][] = [
   ["team", ["staff.read", "staff.write", "api_client.write"]],
   ["catalog", ["catalog.read", "catalog.write", "price.write"]],
-  ["sales", ["stock.read", "stock.write", "promotion.read", "promotion.write"]],
+  [
+    "sales",
+    [
+      "order.read",
+      "order.write",
+      "payment.write",
+      "stock.read",
+      "stock.write",
+      "promotion.read",
+      "promotion.write",
+      "checkout.write",
+    ],
+  ],
   ["look", ["content.read", "content.write", "theme.write"]],
   ["shop", ["store.read", "store.write", "tax.write", "media.read", "media.write"]],
   ["settings", ["setting.read", "setting.write", "secret.write"]],
@@ -33,6 +45,12 @@ const includes: Record<string, string[]> = {
   // Things in the stock are found by their sections and names.
   "stock.read": ["catalog.read"],
   "stock.write": ["stock.read", "catalog.read"],
+  // An order is of some store.
+  "order.read": ["store.read"],
+  "order.write": ["order.read", "store.read"],
+  "payment.write": ["order.read", "store.read"],
+  // Ways of delivery belong to a store, and each of them to a tax class of the catalogue.
+  "checkout.write": ["store.read", "catalog.read"],
   // A promotion is for products and categories, and lives in stores.
   "promotion.read": ["store.read", "catalog.read"],
   "promotion.write": ["promotion.read", "store.read", "catalog.read"],

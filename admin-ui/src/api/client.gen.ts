@@ -1,6 +1,29 @@
 // Generated from openapi.json by `npm run generate`. Do not edit.
 import { address, send } from "./http";
 
+/** A word about the order: for those who work here, or for the customer, who gets it by mail. */
+export interface AddNote {
+  text?: string;
+  to_customer?: boolean;
+}
+
+/** Where it goes and who it is for. */
+export interface Address {
+  city?: string;
+  company?: string;
+  /** Two letters. */
+  country?: string;
+  /** `address`, `branch` of a post office, `pickup`, or `none` if there is nothing to bring. */
+  kind?: string;
+  /** The street, or the number of the post office. */
+  line1?: string;
+  line2?: string;
+  name?: string;
+  postcode?: string;
+  region?: string;
+  tax_number?: string;
+}
+
 export interface ApiClientView {
   created_at: Time;
   /** Name of the person who made the key. It keeps working after they have left, because the integration needs it. */
@@ -21,6 +44,17 @@ export interface ApiKey {
   id: string;
   /** Shown once. */
   key: string;
+}
+
+export interface Area {
+  /** It does not go there, although it goes to the rest of the country. */
+  closed?: boolean;
+  /** Empty: everywhere that no other area names. */
+  countries?: string[];
+  /** Only these postcodes of the countries: `79000`, all that begin so: `79*`, from one to another: `01001..04999`. */
+  postcodes?: string[];
+  /** From the lowest. The first one begins with zero. */
+  steps?: Step[];
 }
 
 /** One thing the module asks for. */
@@ -134,6 +168,8 @@ export interface BaseCurrency {
   exponent: number;
   prices_include_tax: boolean;
 }
+
+export type Basis = "flat" | "weight" | "items";
 
 export interface Block {
   content: BlockContent;
@@ -253,6 +289,14 @@ export interface BulkResult {
   unchanged: number;
 }
 
+/** Nothing has been sent yet, and nothing will be. */
+export interface CancelOrder {
+  notify?: boolean;
+  /** The customer sees it. */
+  reason?: string;
+  version?: number | null;
+}
+
 /** What forms of the catalogue need to know before they can be drawn. */
 export interface CatalogMeta {
   /** Currencies that have a base price. */
@@ -316,6 +360,8 @@ export interface ChangePassword {
   old: string;
 }
 
+export type ChargeKind = "shipping" | "handling" | "low_order" | "payment" | "other";
+
 export interface Code {
   code: string;
 }
@@ -373,6 +419,10 @@ export type Effect = {
   free: number;
   kind: "free";
   take: number;
+} | {
+  kind: "free_delivery";
+  /** Ways of delivery that it is for. Empty: any. */
+  methods?: string[];
 };
 
 export interface EnableTotp {
@@ -383,6 +433,23 @@ export interface EnableTotp {
 export interface Erase {
   /** The id of the module, typed by hand. */
   confirm: string;
+}
+
+/** Packing, a small order, a way to pay that costs money. */
+export interface Extra {
+  amounts?: Record<string, string>;
+  kind: ChargeKind;
+  /** Of goods after discounts together with their delivery. */
+  percent?: string;
+  when?: When;
+}
+
+export interface ExtraCharge {
+  enabled: boolean;
+  id: string;
+  label: Record<string, string>;
+  rule: Extra;
+  tax_class: string;
 }
 
 /** A job or a delivery that ran out of attempts and waits for a person. */
@@ -574,6 +641,30 @@ export interface LogView {
   message: string;
 }
 
+export interface MailInput {
+  /** The address that letters come from. Mail servers usually want it to be the one of the account. */
+  from?: string;
+  /** Empty: no letters are sent. For a store: through the common server. */
+  host?: string;
+  /** Where new orders are told about. Several addresses are separated by commas. */
+  notify?: string;
+  port?: number | null;
+  /** `tls`, `starttls` or `none`. */
+  security?: string;
+  user?: string;
+}
+
+export interface MailView {
+  common?: MailInput | null;
+  /** There is a password. It is never shown. */
+  has_password: boolean;
+  /** What is written here. */
+  own: MailInput;
+  /** Letters can be sent. */
+  ready: boolean;
+  version: number;
+}
+
 export interface MediaLink {
   url: string;
 }
@@ -751,6 +842,161 @@ export interface OptionValueInput {
   swatch?: string | null;
 }
 
+export interface OrderCharge {
+  discount_minor: number;
+  gross_minor: number;
+  /** `shipping`, `handling`, `low_order`, `payment` or `other`. */
+  kind: string;
+  name: string;
+  net_minor: number;
+  tax_minor: number;
+}
+
+/** How much work there is, whatever is being looked for. */
+export interface OrderCounts {
+  to_ship: number;
+  unpaid: number;
+}
+
+export interface OrderDiscount {
+  amount_minor: number;
+  code?: string | null;
+  label: string;
+}
+
+export interface OrderEvent {
+  /** `customer`, `system`, `staff` or `api`. */
+  actor: string;
+  at: Time;
+  customer_visible: boolean;
+  data: Record<string, unknown>;
+  id: string;
+  /** `placed`, `paid`, `shipped`, `cancelled`, `note`, `letter` or `no_letter`. */
+  kind: string;
+  message: string;
+  /** Who has done it, if it was a person who works here. */
+  staff?: string | null;
+}
+
+export interface OrderLine {
+  discount_minor: number;
+  gross_minor: number;
+  id: string;
+  kind: string;
+  media_id?: string | null;
+  name: string;
+  net_minor: number;
+  /** `Color: red, Size: 42` */
+  options: string[];
+  product: string;
+  qty: string;
+  shipped: string;
+  sku: string;
+  tax_minor: number;
+  /** As the customer has seen it. */
+  unit_price: string;
+  variant: string;
+}
+
+export interface OrderPage {
+  counts: OrderCounts;
+  items: OrderRow[];
+  total: number;
+}
+
+export interface OrderPayment {
+  amount_minor: number;
+  captured_minor: number;
+  id: string;
+  /** `core.cod` or `core.invoice`. */
+  module: string;
+  name: string;
+  refunded_minor: number;
+  state: string;
+}
+
+export interface OrderRow {
+  currency: string;
+  email: string;
+  /** How many digits after the point it has: 2 for UAH, 0 for JPY. */
+  exponent: number;
+  /** `unfulfilled`, `partial`, `fulfilled` or `not_required`. */
+  fulfillment_status: string;
+  id: string;
+  lines: number;
+  name: string;
+  number: string;
+  /** How it is paid, as the customer has seen it. */
+  payment?: string | null;
+  /** `unpaid`, `partially_paid`, `paid`, `overpaid`, `partially_refunded` or `refunded`. */
+  payment_status: string;
+  /** `address`, `branch`, `pickup` or `none`. */
+  place: string;
+  placed_at: Time;
+  shipping?: string | null;
+  /** `open`, `completed` or `cancelled`. */
+  state: string;
+  store: string;
+  total_minor: number;
+}
+
+export interface OrderShipment {
+  carrier: string;
+  id: string;
+  lines: ShippedLine[];
+  shipped_at?: Time | null;
+  state: string;
+  tracking_no: string;
+  tracking_url: string;
+}
+
+export interface OrderTax {
+  amount_minor: number;
+  base_minor: number;
+  country?: string | null;
+  name: string;
+  percent: string;
+}
+
+/** All sums are in cents of `currency`. */
+export interface OrderView {
+  address: Address;
+  charges: OrderCharge[];
+  /** Of the customer. */
+  comment: string;
+  currency: string;
+  customer_ip?: string | null;
+  discounts: OrderDiscount[];
+  /** How many orders this customer has made before, by the address of mail. */
+  earlier: number;
+  email: string;
+  /** The latest goes first. */
+  events: OrderEvent[];
+  /** How many digits after the point it has: 2 for UAH, 0 for JPY. */
+  exponent: number;
+  fulfillment_status: string;
+  id: string;
+  lines: OrderLine[];
+  locale: string;
+  net_minor: number;
+  number: string;
+  payment_due_at?: Time | null;
+  payment_status: string;
+  payments: OrderPayment[];
+  phone: string;
+  placed_at: Time;
+  /** How the customer has seen prices. */
+  prices_include_tax: boolean;
+  shipments: OrderShipment[];
+  state: string;
+  store: string;
+  tax_minor: number;
+  taxes: OrderTax[];
+  total_minor: number;
+  /** Pass it back with every change. */
+  version: number;
+}
+
 export interface PackageForm {
   /** Permission keys the owner has agreed to, separated by commas. */
   accept?: string | null;
@@ -843,6 +1089,33 @@ export interface PatchStore {
 export interface PatchWords {
   /** `null` returns the text of the theme. Keys that are not mentioned stay as they are. */
   words: Record<string, string | null>;
+}
+
+/** The money has come. */
+export interface PayOrder {
+  /** All that is left, if it is not written. */
+  amount?: string | null;
+  /** For those who work here: the number of a bank document. */
+  note?: string;
+  /** Write to the customer. */
+  notify?: boolean;
+  version?: number | null;
+}
+
+export type PaymentKind = "cod" | "invoice";
+
+export interface PaymentMethod {
+  enabled: boolean;
+  /** An order that has not been paid by then is cancelled, and its goods can be sold to others. */
+  hold_days?: number | null;
+  id: string;
+  /** What to do after the order: the bank account. Customers see it on the page of the order and in the letter. */
+  instructions?: Record<string, string>;
+  kind: PaymentKind;
+  label: Record<string, string>;
+  /** Next to it in the checkout. */
+  note?: Record<string, string>;
+  when?: When;
 }
 
 export interface PermissionView {
@@ -994,6 +1267,8 @@ export interface ProductText {
 }
 
 export interface Profile {
+  /** And those that somebody has only in some stores. */
+  by_store: Record<string, string[]>;
   email?: string | null;
   /** Those of them that cover the whole business, not just some stores. */
   everywhere: string[];
@@ -1074,6 +1349,13 @@ export interface PutDraft {
   version?: number | null;
 }
 
+export interface PutMail {
+  mail: MailInput;
+  /** Without it the one that is there stays. An empty one is forgotten. */
+  password?: string | null;
+  version?: number | null;
+}
+
 export interface PutMenu {
   /** `null` forgets it, and the menu is as the theme has it. */
   items?: MenuLine[] | null;
@@ -1087,6 +1369,12 @@ export interface PutOn {
 
 export interface PutPromotion {
   promotion: PromotionInput;
+  /** From the last read; protects from overwriting somebody else's changes. */
+  version?: number | null;
+}
+
+export interface PutSelling {
+  selling: SellingInput;
   /** From the last read; protects from overwriting somebody else's changes. */
   version?: number | null;
 }
@@ -1171,6 +1459,27 @@ export interface Selection {
   products?: string[];
 }
 
+export type Selling = SellingInput & {
+  /** Pass it back when saving. */
+  version: number;
+};
+
+export interface SellingInput {
+  /** `needed`, `optional` or `no`. */
+  ask_phone: string;
+  extras: ExtraCharge[];
+  /** Goes before the number of an order: `UA-1001`. */
+  order_prefix: string;
+  payments: PaymentMethod[];
+  /** What stays the same where the tax is another one: `price` that the customer pays or `net` that is left without it. */
+  price_abroad: string;
+  shippings: ShippingMethod[];
+  /** What is paid in countries that have no rates of their own: `home` for the tax of the store, `none` for nothing. */
+  tax_abroad: string;
+  /** A page with the conditions. Nobody can buy without agreeing to it. */
+  terms_page?: string | null;
+}
+
 export interface SettingsView {
   /** What is really in force. */
   effective: Record<string, unknown>;
@@ -1180,6 +1489,51 @@ export interface SettingsView {
   secrets: string[];
   /** Pass it back when saving, so that two people do not overwrite each other. */
   version: number;
+}
+
+export interface ShipLine {
+  line: string;
+  qty: string;
+}
+
+/** The goods have gone, or the customer has come for them. */
+export interface ShipOrder {
+  /** Who brings it, as the customer knows them. */
+  carrier?: string;
+  /** Everything that is left, if it is empty. */
+  lines?: ShipLine[];
+  notify?: boolean;
+  tracking_no?: string;
+  /** Where the customer can look where it is. */
+  tracking_url?: string;
+  version?: number | null;
+}
+
+export interface ShippedLine {
+  line: string;
+  qty: string;
+}
+
+export type ShippingKind = "address" | "branch" | "pickup";
+
+export interface ShippingMethod {
+  enabled: boolean;
+  /** A new one comes with a new id. */
+  id: string;
+  kind: ShippingKind;
+  label: Record<string, string>;
+  /** How long it takes. For a pickup: where to come and when. */
+  note?: Record<string, string>;
+  tariff: Tariff;
+  tax_class: string;
+  when?: When;
+}
+
+/** Names of ways of delivery, for promotions that are for some of them. */
+export interface ShippingName {
+  id: string;
+  label: Record<string, string>;
+  store: string;
 }
 
 export interface SignIn {
@@ -1212,6 +1566,14 @@ export interface StaffView {
   name: string;
   /** `invited`, `active` or `disabled`. */
   status: string;
+}
+
+export interface Step {
+  amounts?: Record<string, string>;
+  /** From so many kilograms or pieces on. */
+  from?: string;
+  /** For each one above `from`, besides the amount. */
+  per_unit?: Record<string, string>;
 }
 
 export interface StockChange {
@@ -1312,6 +1674,17 @@ export interface TableForm {
   file: Blob;
 }
 
+/** What a way of delivery costs. */
+export interface Tariff {
+  /** Where it goes. The most exact one counts: a postcode, then a country, then the rest of the world. */
+  areas?: Area[];
+  by?: Basis;
+  /** Costs nothing from this sum of goods after discounts on. */
+  free_from?: Record<string, string>;
+  /** In kilograms. Nothing heavier is taken. */
+  max_weight?: string | null;
+}
+
 export interface TaxClass {
   id: string;
   name: string;
@@ -1344,6 +1717,19 @@ export interface Taxes {
   /** How prices of the catalogue are written, for each currency. */
   prices: BaseCurrency[];
   rates: TaxRate[];
+}
+
+export interface TestMail {
+  /** Try the settings that are common for all stores, and not those of this one. */
+  common?: boolean;
+  /** Whose letter it is. */
+  store: string;
+  to: string;
+}
+
+export interface TestedMail {
+  /** What the mail server has answered, if it did not take the letter. */
+  trouble?: string | null;
 }
 
 export interface ThemeFile {
@@ -1445,6 +1831,19 @@ export interface VariantInput {
   values?: string[];
   weight_g?: string | null;
   width_mm?: string | null;
+}
+
+/** When something is offered. Everything has to be true, and what is not named does not matter. */
+export interface When {
+  /** And less than this. */
+  below?: Record<string, string>;
+  countries?: string[];
+  /** Goods after discounts cost this much or more, by currencies. */
+  from?: Record<string, string>;
+  /** Only with one of these ways to pay. */
+  payments?: string[];
+  /** Only with one of these ways of delivery. */
+  shippings?: string[];
 }
 
 export interface Word {
@@ -1584,6 +1983,16 @@ export const importRows = (a: { id: string; errors?: boolean; after?: number }, 
 export const startImport = (a: { id: string }, signal?: AbortSignal) =>
   send<void>("POST", `/imports/${encodeURIComponent(a.id)}/start`, { signal });
 
+export const getMail = (a: { store?: string | null } = {}, signal?: AbortSignal) =>
+  send<MailView>("GET", "/mail", { query: { store: a.store }, signal });
+
+export const saveMail = (a: { store?: string | null; body: PutMail }, signal?: AbortSignal) =>
+  send<void>("PUT", "/mail", { query: { store: a.store }, body: a.body, signal });
+
+/** Sends a letter at once, with what has been saved. */
+export const testMail = (a: { body: TestMail }, signal?: AbortSignal) =>
+  send<TestedMail>("POST", "/mail/test", { body: a.body, signal });
+
 export const listMedia = (a: { before?: string | null } = {}, signal?: AbortSignal) =>
   send<MediaView[]>("GET", "/media", { query: { before: a.before }, signal });
 
@@ -1644,6 +2053,28 @@ export const deleteOption = (a: { id: string }, signal?: AbortSignal) =>
 /** Adds one value without touching the others. If there is one with this name or code already, returns it. */
 export const addOptionValue = (a: { id: string; body: NewLabel }, signal?: AbortSignal) =>
   send<OptionValue>("POST", `/options/${encodeURIComponent(a.id)}/values`, { body: a.body, signal });
+
+/** The latest go first. */
+export const listOrders = (a: { q?: string; only?: "all" | "open" | "to_ship" | "unpaid" | "completed" | "cancelled"; store?: string; page?: number; limit?: number } = {}, signal?: AbortSignal) =>
+  send<OrderPage>("GET", "/orders", { query: { q: a.q, only: a.only, store: a.store, page: a.page, limit: a.limit }, signal });
+
+export const getOrder = (a: { id: string }, signal?: AbortSignal) =>
+  send<OrderView>("GET", `/orders/${encodeURIComponent(a.id)}`, { signal });
+
+/** Only while nothing has been sent. Its goods can be sold to others again. */
+export const cancelOrder = (a: { id: string; body: CancelOrder }, signal?: AbortSignal) =>
+  send<void>("POST", `/orders/${encodeURIComponent(a.id)}/cancel`, { body: a.body, signal });
+
+export const addOrderNote = (a: { id: string; body: AddNote }, signal?: AbortSignal) =>
+  send<void>("POST", `/orders/${encodeURIComponent(a.id)}/notes`, { body: a.body, signal });
+
+/** The money has come: a courier has brought it, or it is on the bank account. */
+export const payOrder = (a: { id: string; body: PayOrder }, signal?: AbortSignal) =>
+  send<void>("POST", `/orders/${encodeURIComponent(a.id)}/pay`, { body: a.body, signal });
+
+/** Writes down a parcel and takes its goods off the stock. Without `lines` it is everything that is left. */
+export const shipOrder = (a: { id: string; body: ShipOrder }, signal?: AbortSignal) =>
+  send<void>("POST", `/orders/${encodeURIComponent(a.id)}/ship`, { body: a.body, signal });
 
 export const listPages = (signal?: AbortSignal) =>
   send<PageLine[]>("GET", "/pages", { signal });
@@ -1739,6 +2170,10 @@ export const getSettings = (a: { namespace: string; store?: string | null }, sig
 export const putSettings = (a: { namespace: string; body: PutSettings }, signal?: AbortSignal) =>
   send<void>("PUT", `/settings/${encodeURIComponent(a.namespace)}`, { body: a.body, signal });
 
+/** Names only, for promotions that are for some of them. */
+export const listShippingMethods = (signal?: AbortSignal) =>
+  send<ShippingName[]>("GET", "/shipping-methods", { signal });
+
 export const listStaff = (signal?: AbortSignal) =>
   send<StaffView[]>("GET", "/staff", { signal });
 
@@ -1762,6 +2197,13 @@ export const createStore = (a: { body: NewStore }, signal?: AbortSignal) =>
 
 export const updateStore = (a: { id: string; body: PatchStore }, signal?: AbortSignal) =>
   send<void>("PATCH", `/stores/${encodeURIComponent(a.id)}`, { body: a.body, signal });
+
+export const getSelling = (a: { id: string }, signal?: AbortSignal) =>
+  send<Selling>("GET", `/stores/${encodeURIComponent(a.id)}/selling`, { signal });
+
+/** Replaces everything: ways of delivery, ways to pay and charges that are not here are deleted. */
+export const saveSelling = (a: { id: string; body: PutSelling }, signal?: AbortSignal) =>
+  send<void>("PUT", `/stores/${encodeURIComponent(a.id)}/selling`, { body: a.body, signal });
 
 export const listLayouts = (a: { store: string }, signal?: AbortSignal) =>
   send<LayoutLine[]>("GET", `/stores/${encodeURIComponent(a.store)}/layouts`, { signal });

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into checkout (cart_id, form, updated_at) select id, $3, $4 from cart where token_hash = $1 and store_id = $2 and order_id is null\n             on conflict (cart_id) do update set form = excluded.form, updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Uuid",
+        "Jsonb",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ae7869cc033ac926e7aeb82cfbb6ca09140087db843676743ea23ecf31fa4f72"
+}

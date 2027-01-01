@@ -17,8 +17,8 @@ interface Options<V, R> {
   check?: (values: V) => FieldErrors;
   /** `base` is what the edits started from. */
   submit: (values: V, base: V) => Promise<R>;
-  /** The form is already clean here, so it is fine to leave the page. */
-  done?: (result: R) => void | Promise<void>;
+  /** The form is already clean here, so it is fine to leave the page. `now` may have more than what has been sent. */
+  done?: (result: R, now: V) => void | Promise<void>;
   /** Texts for codes that mean something special in this form. */
   messages?: Record<string, string>;
   /** `false` for passwords and codes: there is nothing to regret when leaving. */
@@ -29,6 +29,8 @@ interface Options<V, R> {
   fieldOf?: (e: ApiError) => string | undefined;
   /** Before the mistakes are shown: a chance to open the place where they are. */
   failed?: (fields: FieldErrors) => void;
+  /** What is known to be wrong from the start: the server has found it in what this form had made before. */
+  mistakes?: FieldErrors;
 }
 
 export function useForm<V extends object, R>(o: Options<V, R>) {
@@ -37,15 +39,16 @@ export function useForm<V extends object, R>(o: Options<V, R>) {
   const [base, setBase] = useState(o.initial);
   const [values, setValues] = useState(o.initial);
   const [seen, setSeen] = useState(o.initial);
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const [errors, setErrors] = useState<FieldErrors>(o.mistakes ?? {});
   const [problem, setProblem] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const [failures, setFailures] = useState(0);
+  const [failures, setFailures] = useState(o.mistakes ? 1 : 0);
   const element = useRef<HTMLFormElement>(null);
   const shown = useRef(new Set<string>());
   const zones = useRef(new Set<string>());
   const dirty = !same(values, base);
   const unsaved = useRef(false);
+  const latest = useRef(values);
 
   if (!same(o.initial, seen)) {
     setSeen(o.initial);
@@ -56,7 +59,8 @@ export function useForm<V extends object, R>(o: Options<V, R>) {
   }
   useEffect(() => {
     unsaved.current = dirty;
-  }, [dirty]);
+    latest.current = values;
+  }, [dirty, values]);
   useUnsaved(() => o.guard !== false && unsaved.current);
 
   useEffect(() => {
@@ -94,7 +98,7 @@ export function useForm<V extends object, R>(o: Options<V, R>) {
       const result = await o.submit(values, base);
       setBase(values);
       unsaved.current = false;
-      await o.done?.(result);
+      await o.done?.(result, latest.current);
       void queries.invalidateQueries();
     } catch (e) {
       if (e instanceof Cancelled) return;

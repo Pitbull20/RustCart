@@ -2,7 +2,7 @@ import { CircleUserRound, Plus } from "lucide-react";
 import { type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n";
 import { navigate } from "../lib/router";
-import { useCan } from "./access";
+import { opens, useCan, useMe } from "./access";
 import css from "./CommandPalette.module.css";
 import { sections } from "./sections";
 
@@ -10,6 +10,7 @@ import { sections } from "./sections";
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const { t, f } = useI18n();
   const can = useCan();
+  const me = useMe();
   const id = useId();
   const element = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState("");
@@ -22,7 +23,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   const everything = [
     ...sections
-      .filter((s) => can(s.needs))
+      .filter((s) => opens(me, s))
       .map((s) => ({ to: s.path, name: t.shell.sections[s.id], about: t.shell.about[s.id], icon: s.icon })),
     { to: "/profile", name: t.shell.profile, about: t.shell.do.password, icon: CircleUserRound },
     ...sections

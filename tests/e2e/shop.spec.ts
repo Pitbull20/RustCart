@@ -182,7 +182,7 @@ test("an invited person sees only what the role allows", async ({ browser }) => 
   await guest.keyboard.press("Enter");
   await expect(guest.getByRole("heading", { name: `Вітаємо, ${MANAGER.name}` })).toBeVisible();
   const menu = guest.getByRole("navigation", { name: "Головне меню" }).getByRole("link");
-  await expect(menu).toHaveText(["Магазини", "Файли"]);
+  await expect(menu).toHaveText(["Доставка й оплата", "Магазини", "Файли"]);
   // Not even by typing the address.
   await guest.goto("/admin/staff");
   await expect(guest.getByRole("heading", { name: "Немає доступу" })).toBeVisible();

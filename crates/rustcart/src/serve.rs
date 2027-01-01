@@ -5,6 +5,7 @@ use rc_app::worker::{JobError, Worker};
 use rc_app::{App, AppError, Who, auth, staff, system};
 use rc_infra::Config;
 use rc_modules::Modules;
+use rc_web::letters::Post;
 use rc_web::{Options, Web};
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -22,8 +23,12 @@ async fn asked_to_stop() {
     let _ = tokio::signal::ctrl_c().await;
 }
 
-fn build_worker(app: &App, modules: &Modules, config: &Config) -> Worker {
+fn themes(config: &Config) -> Result<rc_theme::Themes> {
+    Ok(rc_theme::Themes::new(Some(config.data_dir.join("themes")))?)
+}
+fn build_worker(app: &App, modules: &Modules, themes: rc_theme::Themes, config: &Config) -> Worker {
     let w = Worker::new(app.clone(), config.worker.concurrency, Duration::from_secs(config.worker.lease_seconds.max(10).into()));
+    let w = Post { themes, public_url: config.public_url.clone() }.register(w);
     let config = Arc::new(config.clone());
     modules.register(system::register(w)).job("core.backup", move |app, _, _| {
         let config = config.clone();
@@ -48,12 +53,12 @@ pub async fn serve(config: Config, with_worker: bool) -> Result {
     let modules = modules(&app, &config).await?;
     tokio::spawn(modules.clone().follow());
 
-    let stop = CancellationToken::new();
-    let worker = with_worker.then(|| tokio::spawn(build_worker(&app, &modules, &config).run(stop.clone())));
+    let (stop, themes) = (CancellationToken::new(), themes(&config)?);
+    let worker = with_worker.then(|| tokio::spawn(build_worker(&app, &modules, themes.clone(), &config).run(stop.clone())));
     let web = Web {
         app: app.clone(),
         modules,
-        themes: rc_theme::Themes::new(Some(config.data_dir.join("themes")))?,
+        themes,
         wardrobe: Default::default(),
         config: Arc::new(Options {
             public_url: config.public_url.clone(),
@@ -88,7 +93,7 @@ pub async fn worker(config: Config) -> Result {
     let modules = modules(&app, &config).await?;
     tokio::spawn(modules.clone().follow());
     let stop = CancellationToken::new();
-    let run = tokio::spawn(build_worker(&app, &modules, &config).run(stop.clone()));
+    let run = tokio::spawn(build_worker(&app, &modules, themes(&config)?, &config).run(stop.clone()));
     asked_to_stop().await;
     stop.cancel();
     run.await?;

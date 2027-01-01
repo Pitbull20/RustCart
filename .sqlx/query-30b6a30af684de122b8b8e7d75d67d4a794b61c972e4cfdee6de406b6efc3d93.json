@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into stock_reservation (order_line_id, location_id, variant_id, qty) values ($1, $2, $3, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        {
+          "Custom": {
+            "name": "quantity",
+            "kind": {
+              "Domain": "Numeric"
+            }
+          }
+        }
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "30b6a30af684de122b8b8e7d75d67d4a794b61c972e4cfdee6de406b6efc3d93"
+}

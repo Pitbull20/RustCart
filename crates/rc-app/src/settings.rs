@@ -83,7 +83,7 @@ pub async fn layers(db: impl PgExecutor<'_>, namespace: &str, place: Place) -> R
 }
 /// A fingerprint of the values: if it is the same, nothing has been overwritten. Counters of separate rows
 /// would not do, because removing one value and changing another may leave their sum as it was.
-fn version(own: &Map<String, Value>) -> i64 {
+pub(crate) fn version(own: &Map<String, Value>) -> i64 {
     if own.is_empty() {
         return 0;
     }
@@ -224,7 +224,7 @@ impl Command for PutCoreSettings {
     }
 }
 
-async fn save(
+pub(crate) async fn save(
     ctx: &mut Ctx<'_>,
     action: &str,
     namespace: &str,

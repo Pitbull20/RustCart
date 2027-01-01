@@ -88,6 +88,12 @@ pub enum Effect {
     },
     /// Three for the price of two: of every `take` pieces `free` are free, and these are the cheapest ones.
     Free { take: u32, free: u32 },
+    /// The delivery costs nothing. It works together with everything else.
+    FreeDelivery {
+        /// Ways of delivery that it is for. Empty: any.
+        #[serde(default)]
+        methods: Vec<Uuid>,
+    },
 }
 
 /// Why it does not work, in words that the customer can do something about.
@@ -106,6 +112,8 @@ pub enum Refusal {
     Better,
     /// Others have made the goods free already.
     NothingLeft,
+    /// It pays for another way of delivery.
+    OtherDelivery,
 }
 
 /// The whole amount in cents, if there is one in this currency.

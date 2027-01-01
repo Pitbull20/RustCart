@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update promotion_redemption set state = 'released' where order_id = $1 and state = 'applied'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "737462f021672f6f7c9b314e8be4312ce5132136ee127eec0883d657fd3410dd"
+}

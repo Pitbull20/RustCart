@@ -1,0 +1,13 @@
+{# Where an order goes: `person` of the order. #}
+<div>
+  {{ person.address.name }}<br>
+  {% if person.address.company %}{{ person.address.company }}{% if person.address.tax_number %}, {{ person.address.tax_number }}{% endif %}<br>
+  {% endif %}
+  {% if person.address.line1 %}{% if person.address.kind == "branch" %}{{ t("field-branch") }}: {% endif %}{{ person.address.line1 }}{% if person.address.line2 %}, {{ person.address.line2 }}{% endif %}<br>
+  {{ [person.address.postcode, person.address.city, person.address.region]|select|join(", ") }}<br>
+  {% endif %}
+  {% if person.address.country %}{{ person.address.country|country }}<br>
+  {% endif %}
+  {{ person.email }}{% if person.phone %}<br>
+  {{ person.phone }}{% endif %}
+</div>

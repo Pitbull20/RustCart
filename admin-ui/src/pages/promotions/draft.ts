@@ -3,7 +3,7 @@ import { isZero, places, plain } from "../../lib/decimal";
 import type { FieldErrors } from "../../lib/form";
 
 export type Kind = Effect["kind"];
-export const KINDS: Kind[] = ["percent", "amount", "each", "free"];
+export const KINDS: Kind[] = ["percent", "amount", "each", "free", "free_delivery"];
 
 /** As it is typed: every number is a text until it is saved. */
 export interface PromotionDraft {
@@ -17,6 +17,8 @@ export interface PromotionDraft {
   amounts: Record<string, string>;
   take: string;
   free: string;
+  /** Ways of delivery that are free. None of them means all. */
+  methods: string[];
   min_total: Record<string, string>;
   min_qty: string;
   /** For certain goods only. */
@@ -59,6 +61,7 @@ export function readPromotion(p: PromotionInput | Promotion, typed: (n: string) 
     amounts: e.kind === "amount" || e.kind === "each" ? all(e.amounts) : {},
     take: e.kind === "free" ? String(e.take) : "3",
     free: e.kind === "free" ? String(e.free) : "1",
+    methods: e.kind === "free_delivery" ? (e.methods ?? []) : [],
     min_total: all(c.min_total),
     min_qty: c.min_qty ? typed(c.min_qty) : "",
     certain: !isEmpty(c.goods ?? {}),
@@ -89,6 +92,8 @@ export function effectOf(d: PromotionDraft): Effect {
       return { kind: "percent", percent: plain(d.percent) ?? "0" };
     case "free":
       return { kind: "free", take: Number(d.take), free: Number(d.free) };
+    case "free_delivery":
+      return { kind: "free_delivery", methods: d.methods };
     default:
       return { kind: d.kind, amounts: amounts(d.amounts) };
   }
@@ -108,7 +113,8 @@ export function inputOf(d: PromotionDraft): PromotionInput {
       goods: d.certain ? d.goods : selection(),
       except: d.except,
     },
-    alone: d.alone,
+    // Free delivery gets along with everything.
+    alone: d.alone && d.kind !== "free_delivery",
     priority: Number(d.priority.trim().replace("−", "-")) || 0,
     starts_at: d.starts_at,
     ends_at: d.ends_at,

@@ -3,7 +3,7 @@ import { ArrowUpToLine, Plus, X } from "lucide-react";
 import * as api from "../../api/client.gen";
 import { Cancelled } from "../../api/http";
 import { storesQuery } from "../../api/queries";
-import { useCanSomewhere } from "../../app/access";
+import { useCanIn } from "../../app/access";
 import type { PageProps } from "../../app/sections";
 import { useI18n } from "../../i18n";
 import { useForm } from "../../lib/form";
@@ -51,7 +51,7 @@ export default function StorePage({ params }: PageProps) {
 
 function StoreForm({ store }: { store: api.StoreView }) {
   const { t, f } = useI18n();
-  const editable = useCanSomewhere("store.write");
+  const editable = useCanIn()(store.id, "store.write");
   const { name, status, timezone, country = null, show_prices_with_tax, tax_rounding, domains, locales, currencies } = store;
   const known = useKnown();
   const form = useForm({

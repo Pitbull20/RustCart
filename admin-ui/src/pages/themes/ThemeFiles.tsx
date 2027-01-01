@@ -19,7 +19,7 @@ import { toast } from "../../ui/Toasts";
 import { StaleNotice, useVersionedForm } from "../../ui/versioned";
 import { useStores } from "../catalog/StoresField";
 import { canOpen, storeLink } from "../catalog/storeLink";
-import { lastStore } from "../content/OfStore";
+import { lastStore } from "../stores/ByStore";
 import css from "./themes.module.css";
 
 export default function ThemeFiles({ params }: PageProps) {

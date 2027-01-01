@@ -1,7 +1,7 @@
 //! Writing variants: the whole list at once, so that no intermediate state can be seen.
 
 use super::super::price::{self, NewPrice, Prices};
-use super::super::{invalid, no_repeats, number, text};
+use super::super::{in_use, invalid, no_repeats, number, text};
 use super::{Product, Variant};
 use crate::access::{Permission, Scope};
 use crate::error::{AppError, Result, violated};
@@ -178,7 +178,10 @@ pub(super) async fn write(ctx: &mut Ctx<'_>, old: &Product, options: &[Uuid], me
     let differs = |f: fn(&Variant, &Variant) -> bool| new.iter().any(|v| was.get(&v.id).is_none_or(|o| f(v, o)));
 
     if old.variants.iter().any(|v| !ids.contains(&v.id)) {
-        sqlx::query!("delete from variant where product_id = $1 and id <> all($2)", product, &ids).execute(&mut *ctx.db).await?;
+        sqlx::query!("delete from variant where product_id = $1 and id <> all($2)", product, &ids)
+            .execute(&mut *ctx.db)
+            .await
+            .map_err(in_use("sold", "an order has it: hide it instead"))?;
     }
     let combinations = !same_options || differs(|a, b| a.values != b.values);
     if combinations {

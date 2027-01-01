@@ -12,6 +12,11 @@ use uuid::Uuid;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Price(UnitPrice);
 impl Price {
+    /// What has been paid, and not what something costs.
+    pub(crate) fn paid(m: rc_kernel::Money) -> Result<Self> {
+        let amount = Decimal::new(m.minor(), m.currency().exponent().into());
+        UnitPrice::new(amount, m.currency()).map(Price).map_err(AppError::internal)
+    }
     /// `149.90`: not less places than the currency has.
     pub fn text(&self) -> String {
         let places = self.0.amount().scale().max(self.0.currency().exponent().into());
@@ -20,7 +25,7 @@ impl Price {
     pub(super) fn unit(&self) -> UnitPrice {
         self.0
     }
-    pub(super) fn amount(&self) -> Decimal {
+    pub(crate) fn amount(&self) -> Decimal {
         self.0.amount()
     }
     pub fn currency(&self) -> String {

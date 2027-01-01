@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into stock_movement (id, variant_id, location_id, delta, reason, note, ref_kind, ref_id, actor, at)\n             values ($1, $2, $3, -$4::numeric, 'sale', $5, 'order', $6, $7, $8)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Numeric",
+        "Text",
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "041c82e6bdd6e80318cb11bc1150194b45cfe0165041998fffbf659f9e9cecf3"
+}

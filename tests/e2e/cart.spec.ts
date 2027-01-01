@@ -1,7 +1,7 @@
 import { type APIRequestContext, type Browser, expect, type Page, test } from "@playwright/test";
 import { accessible, fits, noted, SESSION, settled, watch } from "./helpers";
 
-// What is in stock, what is cheaper, and the cart. Runs last.
+// What is in stock, what is cheaper, and the cart. Runs after `look.spec.ts`.
 
 const API = "/api/admin/v1";
 let staff: APIRequestContext;

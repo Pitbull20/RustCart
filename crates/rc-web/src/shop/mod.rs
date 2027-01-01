@@ -4,6 +4,7 @@ mod act;
 mod dress;
 pub mod guests;
 mod head;
+pub mod letters;
 mod page;
 mod place;
 mod robots;
@@ -23,8 +24,8 @@ pub use guests::check_package;
 use page::{Address, Listing, Suggestions, View};
 use place::Place;
 use rc_app::content::layout::{self, PageKind, Preview, Whereabouts};
-use rc_app::storefront::{self, Blocks, Found, SortBy, Target, Tree, Visit};
-use rc_app::{App, AppError, Permission, Scope, Who};
+use rc_app::storefront::{self, Blocks, Checkout, Found, SortBy, Target, Tree, Visit};
+use rc_app::{App, AppError, Permission, Scope, Who, order};
 use rc_theme::OfStore;
 use serde::Serialize;
 use std::borrow::Cow;
@@ -105,6 +106,7 @@ async fn answer(web: &Web, who: &Who, uri: &Uri, headers: &HeaderMap, form: Opti
     if let Some(form) = form {
         return match asked {
             Asked::Cart if insider => act::act(web, who, &v, &place, headers, form).await,
+            Asked::Checkout if insider => act::order(web, who, &v, headers, form).await,
             _ => Ok(Problem::not_found().into_response()),
         };
     }
@@ -136,18 +138,24 @@ enum Asked {
     Brands,
     Compare,
     Cart,
+    Checkout,
+    Order(Uuid),
     Thing(Target),
     Nothing,
 }
 impl Asked {
     async fn find(app: &App, v: &Visit, path: &str) -> Result<Self, AppError> {
         let path = path.to_lowercase();
+        if let Some(token) = path.strip_prefix(storefront::CHECKOUT).and_then(|p| p.strip_prefix('/')) {
+            return Ok(order::open(app, token).map_or(Asked::Nothing, Asked::Order));
+        }
         Ok(match path.strip_prefix(storefront::SEARCH) {
             _ if path.is_empty() => Asked::Home,
             Some("") => Asked::Results,
             Some("/suggest") => Asked::Suggestions,
             _ if path == storefront::COMPARE => Asked::Compare,
             _ if path == storefront::CART => Asked::Cart,
+            _ if path == storefront::CHECKOUT => Asked::Checkout,
             _ => match storefront::resolve(app, v.front.id, &path).await? {
                 Some(thing) => Asked::Thing(thing),
                 // A page of the owner may have had this address before the program needed it.
@@ -164,8 +172,8 @@ impl Asked {
             Asked::Thing(Target::Category(id)) => (PageKind::Category, Some(*id)),
             Asked::Thing(Target::Product(id)) => (PageKind::Product, Some(*id)),
             Asked::Thing(Target::Page(id)) => (PageKind::Page, Some(*id)),
-            Asked::Thing(Target::Brand(_)) | Asked::Brands | Asked::Compare | Asked::Cart => return None,
-            Asked::Suggestions | Asked::Nothing => return None,
+            Asked::Thing(Target::Brand(_)) | Asked::Brands | Asked::Compare => return None,
+            Asked::Cart | Asked::Checkout | Asked::Order(_) | Asked::Suggestions | Asked::Nothing => return None,
         })
     }
 }
@@ -232,12 +240,21 @@ impl Shop<'_> {
             }
             Asked::Cart => {
                 let p = storefront::cart(app, v, act::token(self.web, self.headers)).await?;
-                let model = page::Cart { page: &p, note: place.query.note };
+                let model = page::Cart { page: &p, note: place.query.note, checkout: v.link(storefront::CHECKOUT) };
                 let mut r = self.show(StatusCode::OK, "cart", head::plain(v), &p.tree, &model)?;
-                act::correct_sign(self.web, self.headers, &p, &mut r);
-                // Going back to it, people have to see what is there now and not what was.
-                r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-                Ok(r)
+                act::correct_sign(self.web, self.headers, p.items, &mut r);
+                Ok(fresh(r))
+            }
+            Asked::Checkout => self.checkout().await,
+            Asked::Order(id) => {
+                let found = order::shown(app, id, Some(&v.locale)).await;
+                let p = match found {
+                    Ok(p) if p.store == v.front.id => p,
+                    Ok(_) | Err(AppError::NotFound(_)) => return self.missing().await,
+                    Err(e) => return Err(e),
+                };
+                let tree = storefront::menu(app, v).await?;
+                Ok(fresh(self.show(StatusCode::OK, "order", head::plain(v), &tree, &p)?))
             }
             Asked::Thing(Target::Product(id)) => {
                 match storefront::product(app, v, id, place.query.sku.as_deref(), self.may(Permission::CatalogRead)).await? {
@@ -267,6 +284,24 @@ impl Shop<'_> {
         }
     }
 
+    async fn checkout(&self) -> Result<Response, AppError> {
+        let (v, query) = (self.v, &self.place.query);
+        match storefront::checkout(&self.web.app, v, act::token(self.web, self.headers), query.check).await? {
+            Checkout::Page(p) => {
+                let countries = page::Country::named(&v.locale, &p.countries);
+                let model = page::Checkout { page: &p, note: query.note, url: v.link(storefront::CHECKOUT), countries };
+                let mut r = self.show(StatusCode::OK, "checkout", head::plain(v), &p.tree, &model)?;
+                act::correct_sign(self.web, self.headers, p.items, &mut r);
+                Ok(fresh(r))
+            }
+            Checkout::Ordered(id) => Ok(act::ordered(self.web, v, id)),
+            // Somebody has just tried to order, and the cart says what is wrong with it.
+            Checkout::NotReady => {
+                let note = query.note.map(|n| format!("?note={n}")).unwrap_or_default();
+                Ok(act::to(&format!("{}{note}", v.link(storefront::CART))))
+            }
+        }
+    }
     async fn results(&self) -> Result<Response, AppError> {
         let (v, look, words) = (self.v, &self.place.query.look, &self.place.query.words);
         let Some(p) = storefront::results(&self.web.app, v, words, look).await? else { return self.missing().await };
@@ -312,6 +347,12 @@ impl Shop<'_> {
     fn render(&self, status: StatusCode, name: &'static str, model: &impl Serialize) -> Result<Response, AppError> {
         render(self.web, &self.dress, status, name, model)
     }
+}
+
+/// Going back to it, people have to see what is there now and not what was. And nobody after them has to see it at all.
+fn fresh(mut r: Response) -> Response {
+    r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    r
 }
 
 /// A page that the theme cannot show is shown by the standard one: customers need the page more than its look.

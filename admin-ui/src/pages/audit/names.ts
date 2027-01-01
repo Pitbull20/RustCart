@@ -34,7 +34,8 @@ function nameInDiff(diff: Record<string, unknown>, lang: string): string {
     const names = Object.entries(v).map(([l, x]) => [l, String((isRecord(x) ? x.name : x) ?? "")]);
     return nameIn(Object.fromEntries(names), lang);
   };
-  return said(diff.name) || said(diff.translations) || said(diff.label);
+  // An order is called by its number.
+  return said(diff.name) || said(diff.translations) || said(diff.label) || said(diff.number);
 }
 
 /**
@@ -77,6 +78,7 @@ export function useNames(records: AuditRecord[], target?: { kind: string; id: st
     "core.security": t.system.settings.security,
     "core.backup": t.system.settings.backup,
     "core.audit": t.system.settings.audit,
+    "core.mail": t.mail.title,
   };
   return (id) => names.get(id) || settings[id] || names.get(id.replace(/^module\./, "")) || id.replace(UUID, "$1…");
 }

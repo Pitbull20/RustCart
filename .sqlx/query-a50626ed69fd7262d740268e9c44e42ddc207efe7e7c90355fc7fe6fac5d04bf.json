@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update store set ask_phone = $2, terms_page = $3, order_prefix = $4, tax_abroad = $5, price_abroad = $6, selling_version = selling_version + 1 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a50626ed69fd7262d740268e9c44e42ddc207efe7e7c90355fc7fe6fac5d04bf"
+}

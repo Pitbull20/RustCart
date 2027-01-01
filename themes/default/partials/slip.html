@@ -1,22 +1,9 @@
 {# What it all costs, as a receipt. #}
 <section class="slip" aria-labelledby="slip">
   <h2 id="slip">{{ t("to-pay") }}</h2>
-  <dl>
-    <div><dt>{{ t("goods-cost") }}</dt><dd>{{ page.full|money }}</dd></div>
-    {% for d in page.discounts %}
-    <div class="off"><dt{% if d.label.lang %} lang="{{ d.label.lang }}"{% endif %}>{{ d.label.text }}</dt><dd>−{{ d.amount|money }}</dd></div>
-    {% endfor %}
-    {% if page.tax_included is false %}
-    {% for x in page.taxes %}<div><dt>{{ x.name }}</dt><dd>{{ x.amount|money }}</dd></div>
-    {% endfor %}
-    {% endif %}
-    <div class="all" data-total><dt>{{ t("total") }}</dt><dd>{{ page.total|money }}</dd></div>
-    {% if page.tax_included %}
-    {% for x in page.taxes %}<div class="inside"><dt>{{ t("tax-inside", name=x.name) }}</dt><dd>{{ x.amount|money }}</dd></div>
-    {% endfor %}
-    {% endif %}
-  </dl>
-  <p class="later">{{ t("delivery-later") }}</p>
+  {% include "partials/sums.html" %}
+  <p class="later">{% if page.free_delivery %}{{ t("delivery-free", name=page.free_delivery.text) }}{% else %}{{ t("delivery-later") }}{% endif %}</p>
+  {% if page.ready and page.open %}<p><a class="button next" href="{{ page.checkout }}">{{ t("to-checkout") }}</a></p>{% endif %}
   {% for h in page.hints %}
   <p class="hint"{% if h.label.lang %} lang="{{ h.label.lang }}"{% endif %}>{{ t("buy-more", left=h.left|money, name=h.label.text) }}</p>
   {% endfor %}

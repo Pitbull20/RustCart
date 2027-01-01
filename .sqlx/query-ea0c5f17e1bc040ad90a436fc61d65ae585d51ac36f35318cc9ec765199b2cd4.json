@@ -1,0 +1,266 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select o.id, o.number, o.store_id, o.state, o.payment_status, o.fulfillment_status, o.email, o.phone, o.address, o.comment, o.prices_include_tax,\n                    o.net_minor, o.tax_minor, o.total_minor, o.version, o.locale as \"lang: String\", o.currency as \"money: String\", host(o.customer_ip) as ip,\n                    (select exponent from currency c where c.code = o.currency) as \"exponent!\", o.placed_at as \"placed: Time\", o.payment_due_at as \"due: Time\",\n                    (select count(*) from sales_order e where lower(e.email) = lower(o.email) and (e.placed_at, e.id) < (o.placed_at, o.id)\n                       and ($2::uuid[] is null or e.store_id = any($2))) as \"earlier!\"\n             from sales_order o where o.id = $1 and ($2::uuid[] is null or o.store_id = any($2))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "number",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "store_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "store_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "state",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "payment_status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "payment_status"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "fulfillment_status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "fulfillment_status"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "phone",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "phone"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "address",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "address"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "comment",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "comment"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "prices_include_tax",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "prices_include_tax"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "net_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "net_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "tax_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "tax_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "total_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "total_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "version"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "lang: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "locale"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "money: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "ip",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 18,
+        "name": "exponent!",
+        "type_info": "Int2",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 19,
+        "name": "placed: Time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "placed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "due: Time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "payment_due_at"
+          }
+        }
+      },
+      {
+        "ordinal": 21,
+        "name": "earlier!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "ea0c5f17e1bc040ad90a436fc61d65ae585d51ac36f35318cc9ec765199b2cd4"
+}

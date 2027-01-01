@@ -50,6 +50,7 @@ A complete example is [`themes/night`](../themes/night): a dark theme made of fi
 | `layouts/*.html` | The frame of a page: `base.html` is the whole document, `page.html` adds the header and the footer |
 | `pages/*.html` | One file for every kind of page |
 | `partials/*.html` | Parts that other templates include |
+| `mail/*.html` | Letters about orders |
 | `modules/<module id>/*.html` | Your own look for blocks of modules |
 | `locales/<language>.ftl` | Texts: words on buttons, messages |
 | `assets/*` | Styles, scripts, fonts, pictures. No folders inside |
@@ -153,6 +154,9 @@ Blocks that can be changed this way, in all templates of the standard theme:
 |---|---|
 | every page | `title`, `body`, and `main` inside of it |
 | `pages/cart.html` | inside of `main`: `slip`, the receipt beside the goods |
+| `pages/checkout.html` | inside of `main`: `more` (the comment and the company), `slip` with the sum and the button |
+| `pages/order.html` | inside of `main`: `slip` |
+| `mail/*.html` | `subject`, `main` |
 | `pages/product.html` | inside of `main`: `gallery`, `cost`, `choices`, `buy`, and `below` with everything under the photo: `facts` (attributes), `description`, `tags`, `around` (accessories and similar products) |
 
 Inside of a block `{{ super() }}` is what the parent has there, and `{{ self.facts() }}` is another block of the same page. Every block asks by itself whether it has something to show, so an empty one leaves nothing behind. Only for a part that is not a block copy the whole file: then updates of the standard theme do not reach it.
@@ -195,6 +199,8 @@ Besides everything of [MiniJinja](https://docs.rs/minijinja/latest/minijinja/fil
 | `"1234.5"\|number` | `1 234,5`, in the way of the language |
 | `"2026-12-31"\|date` | `31.12.2026` |
 | `"UAH"\|sign` | `₴` |
+| `"UA"\|country` | `Україна`, in the language of the page |
+| `text\|lines` | a text of several lines, with `<br>` between them: for what somebody has typed |
 
 ### Pictures
 
@@ -263,7 +269,9 @@ On every page except `closed` and `suggest`:
 | `product.html` | see below |
 | `brands.html` | `letters`: `letter` and `brands` with `name`, `url`, `picture`, `products` (how many); `total` |
 | `compare.html` | `products` (`card`, `brand`, `url` without this one), `rows` (`name`, `unit`, `values` for every product, `differs`), `more` (`card`, `url` with this one), `most` |
-| `cart.html` | `lines`, `codes`, `discounts`, `hints`, `full`, `discount`, `total`, `taxes`, `tax_included`, `ready`, `note`, see below |
+| `cart.html` | `lines`, `codes`, sums, `ready`, `open`, `checkout` (an address), `note`, see below |
+| `checkout.html` | `lines`, `codes`, sums, `form`, `asks`, `countries`, `shippings`, `payments`, `delivery`, `terms`, `problems`, `seen`, `url`, `note`, see below |
+| `order.html` | an order that has been made, see below |
 | `page.html` | a page of the owner: `name`, `body_html`, `draft` |
 | `missing.html` | nothing |
 | `gone.html` | a product that is not sold any more; `instead` is a category with something similar, or `none` |
@@ -288,7 +296,7 @@ On every page except `closed` and `suggest`:
 
 **A product**: `id`, `name`, `summary`, `description_html`, `brand` (`name`, `url`), `pictures`, `videos` (ids of files), `choices` (options: `name`, `display`, `chosen`, `values` with `name`, `url`, `chosen`, `exists`, `swatch`, `picture`), `chosen` (the variant: `id`, `sku`, `price`, `codes`, `stock.state` (`in`, `few` with `stock.left`, `order`, `out`), `buy` with `min`, `step` and `max`; `none` if nothing is sold now, and `buy` is `none` if this variant cannot be bought), `sold_out` (no variant has enough in stock to be ordered), `price`, `tax_included` (`true`, `false` or `none`), `attributes` (`name`, `unit`, `values`: `kind` is `text`, `number`, `bool` or `date`), `tags` (`text`, `url`, `lang`), `accessories` and `related` (cards), `hidden` (why customers do not see it, or `none`).
 
-**The cart.** A line has `id`, `name`, `lang`, `url`, `sku`, `picture`, `options` (`name`, `value`), `qty`, `min`, `step`, `max`, `price` (of one), `full` and `total` (before discounts and after them) and `trouble`: `none`, or `kind` is `gone`, `out`, `few` (with `left`) or `quantity` (with `nearest`). All three prices are `none` if it cannot be bought. A code has `code`, `label`, `amount` and `why` it gives nothing. `hints` are discounts that are near: `label` and `left`. `note` is what has come of the last form, and its words are texts that begin with `cart-`.
+**The cart.** A line has `id`, `name`, `lang`, `url`, `sku`, `picture`, `options` (`name`, `value`), `qty`, `min`, `step`, `max`, `price` (of one), `full` and `total` (before discounts and after them) and `trouble`: `none`, or `kind` is `gone`, `out`, `few` (with `left`) or `quantity` (with `nearest`). All three prices are `none` if it cannot be bought. A code has `code`, `label`, `amount` and `why` it gives nothing. `ready` says that everything can be bought as it is, and `open` that the owner has written how orders are paid; lead to `checkout` only if both are true. `note` is what has come of the last form, and its words are texts that begin with `cart-`.
 
 Everything in the cart is done by forms that are sent to `cart.url`, so it works without scripts. The field `do` says what to do:
 
@@ -299,6 +307,21 @@ Everything in the cart is done by forms that are sent to `cart.url`, so it works
 | `code`, `drop-code` | `code` |
 
 Put `data-cart` on a form, and the script of the standard theme sends it without leaving the page. For this it needs `data-swap="cart"` around the cart, `data-swap="sign"` on the link in the header (`partials/cart.html`), and an element with the class `said` outside of them, where the answer is told and read aloud. `data-items` on that link is the number in it: with it, a page that the browser shows again from its memory notices that the cart has changed. Words of `data-total` are read aloud from an element with `data-hear="total"` after every change. If the theme has no `data-swap="cart"`, every form leads to the page of the cart. **A header of your own needs that link**, or customers will not find their cart.
+
+**Sums** are the same in the cart and in the checkout: `full` (goods before discounts), `discounts` (`label`, `code`, `amount`), `discount` (all of them together), `charges` (`kind`, `label`, `amount`: the delivery and everything else that is not goods; none in the cart), `total`, `tax_included` (`true`: taxes are in the prices, `false`: they are added, `none`: there are none), `taxes` (`name`, `percent`, `amount`), `hints` (discounts that are near: `label` and `left`) and `free_delivery` (the name of a promotion that will make the delivery free, or `none`). `partials/sums.html` shows all of it.
+
+**The checkout** is one form that is sent to `page.url`. Everything that has been typed is kept, so the page is the same after every answer. The field `do` is `count` (show the page again with what it costs now) or `place` (order). Names of fields: `name`, `phone`, `email`, `country`, `region`, `city`, `postcode`, `line1`, `line2`, `branch`, `shipping`, `payment`, `comment`, `company`, `tax_number`, `terms`. Their values are in `form`.
+
+- `asks` says what to ask for: `phone`, `region` and `postcode` are `needed`, `optional` or `no`. If `postcode_first` is `true`, the price of the delivery depends on the postcode: ask for it next to the country, before ways of delivery. `place` is `address`, `branch` (a post office: its number goes to the field `branch`, and not to the street) or `none` (the customer comes).
+- `countries` have `code` and `name`. `shippings` and `payments` have `id`, `kind`, `label`, `note`, `chosen`, and ways of delivery have `price`. `delivery` is `false` if there is nothing to bring.
+- `problems` is a dictionary from names of fields to what is wrong: `required`, `bad_email`, `bad_phone`, `needs_postcode`, `no_delivery`, `no_payment`, `terms_needed`. It is filled after somebody has tried to order; only `no_delivery` and `no_payment`, which no form can correct, are there at once.
+- A field that is not in the form keeps what it had. So a page that asks for less does not make the shop forget the rest. The order takes only what `asks` names.
+- **`seen` has to come back** in a hidden field. It is a fingerprint of the sums on the page: if they have changed since then, the shop shows the new ones instead of ordering.
+- The first button of the form is what the key Enter presses, so it should be `count`.
+
+With `data-order` on the form the script of the standard theme asks for new sums when a field with `data-recount` changes, and replaces parts with `data-swap` (`delivery`, `payment`, `slip`). `data-total` and `data-hear="total"` work as in the cart.
+
+**An order**: `number`, `placed_on`, `state` (`open`, `completed`, `cancelled`), `payment_status`, `fulfillment_status`, `lines` (`name`, `sku`, `options`, `qty`, `price`, `full`, `total`, `picture`), `full`, `discounts`, `charges` and `taxes` (`name`, `amount`), `total`, `tax_included`, `shipping`, `shipping_note`, `payment`, `instructions`, `due` (what is left to pay) and `due_on`, `person` (`email`, `phone`, `address`, `comment`; `none` two months after the order), `shipments` (`carrier`, `tracking_no`, `tracking_url`, `sent_on`), `steps` (`kind`, `on`, `message`, `amount`, `late`). Names in it are in the language in which it was made: `locale`. The page opens only by a link that nobody can guess, and everybody who has the link sees it.
 
 **Menus.** A line has `text`, `url` (`none` for a heading), `kind` (`home`, `categories`, `heading`, `link`), `here`, `lang`, `children` and `more`. `text` is empty if the owner has not named the line: then it is the theme that has words for `home` and `categories`.
 
@@ -315,6 +338,12 @@ Put `data-cart` on a form, and the script of the standard theme sends it without
 To change how a block of a module looks, put a template with the same name as its own into `modules/<module id>/`: for questions and answers it is `modules/acme.faq/faq.html`. The names are in the folder `templates` of the package, which is a usual zip, and its own template is the best beginning. It gets `data`, and `t()` knows texts of the module. To see what is in `data`, write `<pre>{{ data|tojson(indent=2) }}</pre>` for a while.
 
 Keep the class `guest` on the element around `html`. Modules may use any classes, and scripts of the standard theme do not look inside of it.
+
+### Letters
+
+A letter is a template in `mail/`: `placed`, `paid`, `shipped`, `cancelled` and `note` go to the customer, `new-order` to the owner, `test` checks the mail. Each has the blocks `subject` and `main` and extends `mail/layout.html`. A letter knows `locale`, `direction`, `store`, `settings`, `order` (the same as on the page of an order), `url` (that page), `step` (what the letter is about, with `message`), `shipment` and `origin`: put it before `/files/…`, because a letter is read far from the shop.
+
+Mail programs know little of CSS: write styles into `style="…"` and use tables for columns. The plain version, for those who see no HTML, is made of the same letter, so there is nothing else to write. To see a letter, press **Send a test letter** in **System → Mail**, or order something in your own shop. A letter with a mistake is sent as the standard theme writes it, and the mistake is on the page with themes.
 
 ## Texts
 

@@ -32,13 +32,14 @@ export default defineConfig({
     launchOptions: { downloadsPath: `${tmpdir()}/downloads` },
   },
   projects: [
-    // `--project=shop` runs all six, in this order: each needs what the previous one has left behind.
+    // `--project=shop` runs all seven, in this order: each needs what the previous one has left behind.
     { name: "foundation", testMatch: "shop.spec.ts" },
     { name: "catalog", testMatch: "catalog.spec.ts", dependencies: ["foundation"] },
     { name: "storefront", testMatch: "storefront.spec.ts", dependencies: ["catalog"] },
     { name: "content", testMatch: "content.spec.ts", dependencies: ["storefront"] },
     { name: "look", testMatch: "look.spec.ts", dependencies: ["content"] },
-    { name: "shop", testMatch: "cart.spec.ts", dependencies: ["look"] },
+    { name: "cart", testMatch: "cart.spec.ts", dependencies: ["look"] },
+    { name: "shop", testMatch: "checkout.spec.ts", dependencies: ["cart"] },
     // Pictures of every screen for looking at them with one's own eyes. Run after `shop`, on the same server.
     { name: "screens", testMatch: "screens.spec.ts" },
   ],

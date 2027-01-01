@@ -58,6 +58,7 @@ function MenuForm(p: { store: string; slot: string; saved?: api.MenuView; standa
   const queries = useQueryClient();
   const { queryKey } = menusQuery(store);
   const viewOf = (saved?: api.MenuView) => saved ?? { slot, items: standard, version: 0, unread: 0 };
+  const [open, setOpen] = useState<{ key: string | null; inside: string | null } | null>(null);
   const { form, base, stale } = useVersionedForm({
     view: viewOf(p.saved),
     query: {
@@ -72,10 +73,10 @@ function MenuForm(p: { store: string; slot: string; saved?: api.MenuView; standa
     keep: () => {},
     read: (view) => ({ items: readLines(view.items) }),
     saved: m.saved,
+    hold: open !== null,
     save: (_, version, { items }) => api.saveMenu({ store, slot, body: { items: linesOf(items), version } }),
   });
   form.zone("items");
-  const [open, setOpen] = useState<{ key: string | null; inside: string | null } | null>(null);
   const { items } = form.values;
   const update = form.update;
   const setAll = useCallback((next: LineDraft[]) => update("items", () => next), [update]);

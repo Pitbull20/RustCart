@@ -149,7 +149,8 @@ function Value({ value, field, nameOf, states }: { value: unknown; field: string
         .filter(([k, v]) => !isEmpty(v) && !TECHNICAL.includes(k))
         .map(([k, v]) => (
           <li key={k}>
-            <Path field={k} nameOf={nameOf} />: <Value value={v} field={k} {...{ nameOf, states }} />
+            {/* Alone it is what something was before, and inside of something it is where a step begins. */}
+            <Path field={k === "from" ? "at_least" : k} nameOf={nameOf} />: <Value value={v} field={k} {...{ nameOf, states }} />
           </li>
         ))}
     </ul>

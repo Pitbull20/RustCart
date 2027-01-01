@@ -11,8 +11,10 @@ use rc_app::cart::{AddToCart, Place};
 use rc_app::catalog::ready;
 use rc_app::content::layout::{PageKind, PublishLayout, SaveDraft, Whereabouts};
 use rc_app::content::menu::SaveMenu;
+use rc_app::order::{ListOrders, OrderFilter, PlaceOrder};
 use rc_app::promotion::SavePromotion;
-use rc_app::storefront::encode;
+use rc_app::selling::SaveSelling;
+use rc_app::storefront::{self, Checkout, Form, SaveForm, Visit, encode};
 use rc_app::testing::Stopwatch;
 use rc_app::{App, Who};
 use rc_infra::{Files, Keyring};
@@ -100,6 +102,113 @@ async fn full_cart(app: &App, db: &sqlx::PgPool) -> String {
     token.unwrap()
 }
 
+/// Ten ways of delivery, each with fifty areas, two ways to pay and ten charges. And somebody who is about to order.
+async fn sell(app: &App, db: &sqlx::PgPool, token: &str) {
+    let (store, class): (Uuid, Uuid) =
+        sqlx::query_as("select s.id, c.id from store s, tax_class c order by s.id, c.id limit 1").fetch_one(db).await.unwrap();
+    let currency: String =
+        sqlx::query_scalar("select default_currency::text from store where id = $1").bind(store).fetch_one(db).await.unwrap();
+    let amounts = |a: usize| json!({ &currency: a.to_string() });
+    let area = |n: usize| {
+        let steps: Vec<_> = (0..10).map(|k| json!({ "from": k.to_string(), "amounts": amounts(50 + k), "per_unit": amounts(k) })).collect();
+        let codes: Vec<_> = (0..20).map(|k| format!("{:02}{k:03}*", n)).collect();
+        if n == 0 { json!({ "steps": steps }) } else { json!({ "countries": ["UA"], "postcodes": codes, "steps": steps }) }
+    };
+    let id = |n: usize| Uuid::from_u128(n as u128 + 1);
+    let label = json!({ "uk": "Пошта" });
+    let shippings: Vec<_> = (0..10)
+        .map(|n| {
+            let tariff = json!({ "by": "weight", "areas": (0..50).map(area).collect::<Vec<_>>() });
+            json!({ "id": id(n), "kind": "address", "label": label, "tax_class": class, "tariff": tariff, "enabled": true })
+        })
+        .collect();
+    let payments: Vec<_> = (100..102).map(|n| json!({ "id": id(n), "kind": "cod", "label": label, "enabled": true })).collect();
+    let extras: Vec<_> = (200..210)
+        .map(|n| json!({ "id": id(n), "label": label, "tax_class": class, "rule": { "kind": "handling", "amounts": amounts(1) }, "enabled": true }))
+        .collect();
+    let all = json!({ "ask_phone": "optional", "terms_page": null, "order_prefix": "", "tax_abroad": "home", "price_abroad": "price",
+                      "shippings": shippings, "payments": payments, "extras": extras });
+    let save = SaveSelling { store, version: None, input: serde_json::from_value(all).unwrap() };
+    app.execute(&Who::system(), &save).await.unwrap();
+    app.execute(&Who::system(), &SaveForm { store, token: token.into(), form: buyer() }).await.unwrap();
+}
+fn buyer() -> Form {
+    Form {
+        name: "Олена".into(),
+        email: "olena@example.com".into(),
+        country: "UA".into(),
+        city: "Київ".into(),
+        line1: "Садова, 1".into(),
+        postcode: "49019".into(),
+        ..Default::default()
+    }
+}
+/// Making an order of ten things, and finding one of two hundred thousand.
+async fn orders(app: &App, db: &sqlx::PgPool, b: &mut Stopwatch) {
+    sqlx::query("delete from sales_order").execute(db).await.unwrap();
+    let (store, locale, currency): (Uuid, String, String) =
+        sqlx::query_as("select id, default_locale::text, default_currency::text from store order by id limit 1")
+            .fetch_one(db)
+            .await
+            .unwrap();
+    // `import`: nobody adds them up.
+    sqlx::query(
+        "insert into sales_order (id, number, store_id, source, email, locale, currency, state, payment_status, fulfillment_status, address, prices_include_tax,
+            net_minor, tax_minor, total_minor, search_text, placed_at)
+         select gen_random_uuid(), 'X' || n, $1, 'import', 'c' || n % 50000 || '@example.com', $2, $3, case when n % 100 = 0 then 'open' else 'completed' end,
+            case when n % 200 = 0 then 'unpaid' else 'paid' end, case when n % 100 = 0 then 'unfulfilled' else 'fulfilled' end, '{\"name\": \"x\"}', true,
+            100, 0, 100, 'x' || n || ' олена коваль c' || n % 50000 || '@example.com 38067' || n, now() - n * interval '1 minute' from generate_series(1, 200000) n",
+    )
+    .bind(store)
+    .bind(&locale)
+    .bind(&currency)
+    .execute(db)
+    .await
+    .unwrap();
+    sqlx::query("analyze sales_order").execute(db).await.unwrap();
+    for (name, q, only) in [
+        ("the last of 200 000 orders", "", OrderFilter::All),
+        ("orders to be sent", "", OrderFilter::ToShip),
+        ("an order by a phone", "067199999", OrderFilter::All),
+        ("orders by a name that everybody has", "коваль", OrderFilter::All),
+    ] {
+        let list = ListOrders { q: q.into(), only, store: None, page: 1, limit: 50 };
+        b.time(name, 300, async |_| assert!(app.query(&Who::system(), &list).await.unwrap().total > 0)).await;
+    }
+    let place = Place { store, locale: locale.clone(), currency: currency.clone() };
+    let variants = "select v.id from variant v join product p on p.id = v.product_id and p.status = 'active' join price r on r.variant_id = v.id
+                    join price_list l on l.id = r.price_list_id and l.currency::text = $1 where v.status = 'active' order by md5(v.id::text) limit 10";
+    let variants: Vec<Uuid> = sqlx::query_scalar(variants).bind(&currency).fetch_all(db).await.unwrap();
+    let mut ready = Vec::new();
+    for _ in 0..401 {
+        let mut token = None;
+        for variant in &variants {
+            let add = AddToCart { place: place.clone(), token: token.clone(), variant: *variant, qty: 1.into() };
+            token = app.execute(&Who::system(), &add).await.unwrap().token.or(token);
+        }
+        let token = token.unwrap();
+        app.execute(&Who::system(), &SaveForm { store, token: token.clone(), form: buyer() }).await.unwrap();
+        ready.push(token);
+    }
+    let front = storefront::find(app, "shop.example", true).await.unwrap().unwrap();
+    let v = Visit::new(app, front, &locale, Some(&currency)).unwrap();
+    let Checkout::Page(page) = storefront::checkout(app, &v, Some(&ready[0]), true).await.unwrap() else { panic!("no checkout") };
+    assert!(page.problems.is_empty(), "{:?}", page.problems);
+    let make = async |n: usize| {
+        // The address of mail is another one every time: nobody orders so much at once.
+        let form = Form { email: format!("o{n}@example.com"), ..buyer() };
+        let order = PlaceOrder { v: v.clone(), token: ready[n].clone(), form, seen: page.seen.clone() };
+        app.execute(&Who::system(), &order).await.unwrap();
+    };
+    b.time("making an order of ten things", 150, &make).await;
+    // Of the same ten things, so they wait for each other: the worst that a sale can be.
+    let began = Instant::now();
+    futures::future::join_all((301..401).map(&make)).await;
+    println!("     a hundred orders of the same things at once in {:.1?}", began.elapsed());
+    let kept = "delete from stock_reservation; delete from promotion_redemption; delete from cart; delete from sales_order";
+    sqlx::raw_sql(kept).execute(db).await.unwrap();
+}
+
 /// The first page has one block, and it is made by a module.
 async fn block_of_module(app: &App, modules: &Modules, db: &sqlx::PgPool) {
     let p = package(FAQ, |_| {});
@@ -137,6 +246,9 @@ async fn main() {
     rc_app::storefront::warm(&app).await.unwrap();
     println!("     what is on sale has been read in {:.1?} and takes {} MB", began.elapsed(), resident() - before);
 
+    if std::env::var("BENCH_ONLY").is_ok_and(|what| what == "orders") {
+        return orders(&app, &db, &mut Stopwatch::default()).await;
+    }
     let config = Arc::new(Options { public_url: "https://shop.example/".parse().unwrap(), trusted_proxies: vec![], version: "0" });
     let themes = rc_theme::Themes::new(None).unwrap();
     let modules = over(app.clone(), options.clone()).await;
@@ -272,6 +384,11 @@ async fn main() {
     };
     assert_eq!(String::from_utf8_lossy(&with_cart("/cart").await).matches("name=\"qty\"").count(), 50, "the cart is not full");
     b.time("cart with 50 lines and 20 promotions", 80, async |_| _ = with_cart("/cart").await).await;
+    sell(&app, &db, &token).await;
+    let html = String::from_utf8_lossy(&with_cart("/checkout").await).into_owned();
+    assert!(html.contains("name=\"seen\"") && html.matches("type=\"radio\"").count() == 12, "{html}");
+    b.time("checkout with 50 lines, 10 ways of delivery", 100, async |_| _ = with_cart("/checkout").await).await;
+    orders(&app, &db, &mut b).await;
     sqlx::query("delete from promotion").execute(&db).await.unwrap();
     block_of_module(&app, &modules, &db).await;
     get("/").await;

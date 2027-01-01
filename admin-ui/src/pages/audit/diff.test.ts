@@ -14,6 +14,11 @@ test("reads every way the server describes a change", () => {
     { field: "state", kind: "value", value: "active" },
     { field: "version", kind: "changed", from: "1.0.0", to: "1.1.0" },
   ]);
+  // Here it is a field of its own: the sender of letters.
+  expect(readDiff({ from: { from: null, to: "a@b.c" }, port: { from: 25, to: null } })).toEqual([
+    { field: "port", kind: "changed", from: 25, to: null },
+    { field: "sender", kind: "changed", from: null, to: "a@b.c" },
+  ]);
   expect(readDiff({})).toEqual([]);
 });
 test("what was empty and stays empty is not a change", () => {

@@ -1,0 +1,52 @@
+{% extends "layouts/page.html" %}
+{% block title %}{{ t("order-number", number=page.number) }} — {{ head.title }}{% endblock %}
+{% block main %}
+{% set trail = [] %}{% include "partials/crumbs.html" %}
+<header class="heading">
+  <h1>{% if page.state == "cancelled" %}{{ t("order-cancelled") }}{% elif page.state == "completed" %}{{ t("order-completed") }}{% elif page.fulfillment_status in ["fulfilled", "partial"] %}{{ t("order-on-its-way") }}{% else %}{{ t("order-thanks") }}{% endif %}</h1>
+  <p class="number">{{ t("order-number", number=page.number) }}, {{ page.placed_on|date }}</p>
+</header>
+<div class="till">
+  <div class="desk">
+    {% if page.due %}
+    <section class="pay" aria-labelledby="pay">
+      <h2 id="pay">{{ t("order-due", sum=page.due|money) }}</h2>
+      <p>{{ page.payment }}{% if page.due_on %}. {{ t("order-due-on", date=page.due_on|date) }}{% endif %}</p>
+      {% if page.instructions %}<p class="typed"{% if page.instructions.lang %} lang="{{ page.instructions.lang }}"{% endif %}>{{ page.instructions.text }}</p>{% endif %}
+    </section>
+    {% endif %}
+    {% if page.shipping %}
+    <section aria-labelledby="delivery">
+      <h2 id="delivery">{{ page.shipping }}</h2>
+      {% if page.shipping_note %}<p class="typed"{% if page.shipping_note.lang %} lang="{{ page.shipping_note.lang }}"{% endif %}>{{ page.shipping_note.text }}</p>{% endif %}
+      {% if page.person %}{% set person = page.person %}{% include "partials/address.html" %}{% endif %}
+      {% for s in page.shipments %}
+      {% if s.carrier or s.tracking_no %}<p>{{ s.carrier }}{% if s.carrier and s.tracking_no %}: {% endif %}{% if s.tracking_url %}<a href="{{ s.tracking_url }}" rel="noreferrer">{{ s.tracking_no or t("track") }}</a>{% else %}<strong>{{ s.tracking_no }}</strong>{% endif %}</p>{% endif %}
+      {% endfor %}
+    </section>
+    {% elif page.person %}
+    <section aria-labelledby="who"><h2 id="who">{{ t("who") }}</h2>{% set person = page.person %}{% include "partials/address.html" %}</section>
+    {% endif %}
+    <section aria-labelledby="steps">
+      <h2 id="steps">{{ t("order-steps") }}</h2>
+      <ol class="steps">
+        {% for s in page.steps %}
+        <li><time datetime="{{ s.on }}">{{ s.on|date }}</time> <div>{% if s.kind == "paid" and s.amount %}{{ t("step-paid", sum=s.amount|money) }}{% elif s.kind == "cancelled" and s.late %}{{ t("step-late") }}{% elif s.kind == "note" %}<p class="typed">{{ s.message }}</p>{% else %}{{ t("step-" ~ s.kind) }}{% endif %}{% if s.message and s.kind != "note" %}<p class="typed">{{ s.message }}</p>{% endif %}</div></li>
+        {% endfor %}
+      </ol>
+      {% if page.person %}<p class="later">{{ t("order-mail", email=page.person.email) }}</p>{% endif %}
+    </section>
+  </div>
+  {% block slip %}
+  <section class="slip" aria-labelledby="slip">
+    <h2 id="slip">{{ t("your-order") }}</h2>
+    <ul class="bought">
+      {% for line in page.lines %}
+      <li><span lang="{{ page.locale }}">{{ line.name }}{% for o in line.options %}{{ ", " if loop.first else " · " }}{{ o.value }}{% endfor %}{% if line.qty != "1" %} × {{ line.qty|number }}{% endif %}</span><span>{{ line.full|money }}</span></li>
+      {% endfor %}
+    </ul>
+    {% include "partials/order-sums.html" %}
+  </section>
+  {% endblock %}
+</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select l.id, l.variant_id, l.qty from order_line l join variant v on v.id = l.variant_id and v.track_stock\n         where l.order_id = $1 and l.product_kind = 'physical' order by l.variant_id, l.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "variant_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "variant_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "qty",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "order_line",
+            "name": "qty"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "86403460f0eb7cf4f79fada0bfa87d4346e3383e4d0c3aa556ba1b128d645261"
+}

@@ -25,7 +25,7 @@ const DEEPEST: usize = 6;
 pub const TEXTS: &[&str] = &["html", "css", "js", "ftl", "svg", "txt", "toml"];
 const PICTURES: &[&str] = &["png", "jpg", "jpeg", "webp", "avif", "gif", "ico", "woff2"];
 
-const FOLDERS: &[&str] = &["layouts", "pages", "partials", "modules", "locales", "assets"];
+const FOLDERS: &[&str] = &["layouts", "pages", "partials", "mail", "modules", "locales", "assets"];
 
 /// Where a file may lie, and what it may be. Everything else in the folder of a theme is not looked at: a designer
 /// keeps sources and notes there.
@@ -41,7 +41,7 @@ pub fn allowed(path: &str) -> bool {
     let Some((folder, rest)) = path.split_once('/') else { return false };
     let extension = rest.rsplit_once('.').map_or("", |x| x.1);
     match folder {
-        "layouts" | "pages" | "partials" | "modules" => extension == "html",
+        "layouts" | "pages" | "partials" | "mail" | "modules" => extension == "html",
         "locales" => extension == "ftl" && !rest.contains('/'),
         "assets" => !rest.contains('/') && extension != "html" && (TEXTS.contains(&extension) || PICTURES.contains(&extension)),
         _ => false,

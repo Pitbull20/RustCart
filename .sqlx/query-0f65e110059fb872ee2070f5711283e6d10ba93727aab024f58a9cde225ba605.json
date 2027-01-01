@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select state = 'open' and payment_status = 'unpaid' and payment_due_at <= $2 as \"late?\" from sales_order where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "late?",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0f65e110059fb872ee2070f5711283e6d10ba93727aab024f58a9cde225ba605"
+}

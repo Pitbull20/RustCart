@@ -1,4 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { shippingNamesQuery } from "../../api/queries";
 import { useI18n } from "../../i18n";
 import type { FormOf } from "../../lib/form";
 import { CheckField, FieldError, SelectField, TextField } from "../../ui/Field";
@@ -161,7 +163,7 @@ export function PromotionFields({ form, lang, onLang, codes }: Props) {
             autoComplete="off"
             {...form.field("limit_per_customer")}
           />
-          <CheckField label={p.alone} hint={p.aloneHint} {...form.field("alone")} />
+          {v.kind !== "free_delivery" && <CheckField label={p.alone} hint={p.aloneHint} {...form.field("alone")} />}
           <TextField label={p.priority} hint={p.priorityHint} optional autoComplete="off" {...form.field("priority")} />
         </div>
       </Card>
@@ -199,7 +201,35 @@ function Effect({ form }: { form: FormOf<PromotionDraft> }) {
       </>
     );
   }
+  if (v.kind === "free_delivery") return <Methods form={form} />;
   return <Money form={form} field="amounts" at="effect.amounts" label={p.off} />;
+}
+
+/** Which ways of delivery are free. Every store has ways of its own. */
+function Methods({ form }: { form: FormOf<PromotionDraft> }) {
+  const { t } = useI18n();
+  const p = t.sales.promotions;
+  const { nameOf } = useCatalog();
+  const stores = useStores() ?? [];
+  const all = useQuery(shippingNamesQuery);
+  const chosen = form.values.methods;
+  const known = all.data ?? [];
+  const set = (id: string, on: boolean) =>
+    form.update("methods", (ids) => (on ? [...ids, id] : ids.filter((x) => x !== id)), "effect.methods");
+  const line = (id: string, name: string) => (
+    <CheckField key={id} label={name} value={chosen.includes(id)} onChange={(on) => set(id, on)} />
+  );
+  const storeOf = (id: string) => (stores.length > 1 ? stores.find((s) => s.id === id)?.name : undefined);
+  return (
+    <fieldset className="stack-s">
+      <legend className="strong">{p.methods}</legend>
+      <p className="small soft">{all.data && !known.length ? p.noMethods : p.methodsHint}</p>
+      {known.map((m) => line(m.id, [storeOf(m.store), nameOf(m.label)].filter(Boolean).join(": ")))}
+      {/* Has been deleted since then: without it on the list nobody could take it off. */}
+      {all.data && chosen.filter((id) => !known.some((m) => m.id === id)).map((id) => line(id, t.content.gone))}
+      <FieldError>{form.error("effect.methods")}</FieldError>
+    </fieldset>
+  );
 }
 
 interface MoneyProps {

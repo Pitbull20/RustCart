@@ -45,6 +45,14 @@ describe("a promotion in the form", () => {
     expect(input.conditions?.goods).toEqual({ products: [], categories: [], brands: [] });
     expect(input.effect).toEqual({ kind: "percent", percent: "10" });
   });
+  it("keeps ways of delivery that are free", () => {
+    const effect = { kind: "free_delivery" as const, methods: ["a", "b"] };
+    const d = readPromotion({ ...NEW, effect }, typed);
+    expect(inputOf(d).effect).toEqual(effect);
+    expect(inputOf({ ...d, alone: true }).alone, "it does not compete with anything").toBe(false);
+    expect(readPromotion({ ...NEW, effect: { kind: "free_delivery" } }, typed).methods).toEqual([]);
+    expect(checkPromotion(draft({ kind: "free_delivery", percent: "" }), "uk", words)).toEqual({});
+  });
   it("tells about mistakes before the server does", () => {
     const wrong = (change: object) => Object.keys(checkPromotion(draft(change), "uk", words));
     expect(wrong({})).toEqual([]);

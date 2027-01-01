@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into order_charge (id, order_id, sub_order_id, kind, name, discount_minor, net_minor, tax_minor, gross_minor, position)\n             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e47a22bdbcd4290d38d748c7eea2dbf3c7066a1726ee89a0778d8bbe258c20d8"
+}

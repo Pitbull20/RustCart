@@ -1,0 +1,8 @@
+{% extends "mail/layout.html" %}
+{% block subject %}{{ t("mail-cancelled-subject", number=order.number) }}{% endblock %}
+{% block main %}
+<h1 style="margin:0 0 12px;font-size:26px;line-height:1.15">{{ t("order-cancelled") }}</h1>
+<p style="margin:0 0 20px">{% if step and step.late %}{{ t("step-late") }}{% elif step and step.message %}{{ step.message|lines }}{% else %}{{ t("mail-cancelled") }}{% endif %}</p>
+{% include "partials/mail-order.html" %}
+{% include "partials/mail-button.html" %}
+{% endblock %}

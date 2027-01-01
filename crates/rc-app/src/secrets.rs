@@ -70,6 +70,23 @@ pub async fn read_secret(db: impl PgExecutor<'_>, keys: &Keyring, namespace: &st
     String::from_utf8(plain).map(Some).map_err(AppError::internal)
 }
 
+/// Only the one of exactly this place, whatever is written for others.
+pub async fn read_own_secret(db: impl PgExecutor<'_>, keys: &Keyring, namespace: &str, place: Place, key: &str) -> Result<Option<String>> {
+    let row = sqlx::query!(
+        "select key_id, nonce, ciphertext from secret
+         where namespace = $1 and key = $2 and store_id is not distinct from $3 and vendor_id is not distinct from $4",
+        namespace,
+        key,
+        place.store,
+        place.vendor
+    )
+    .fetch_optional(db)
+    .await?;
+    let Some(r) = row else { return Ok(None) };
+    let sealed = Sealed { key_id: r.key_id, nonce: r.nonce, ciphertext: r.ciphertext };
+    String::from_utf8(keys.open(&seal_place(namespace, key, place), &sealed)?).map(Some).map_err(AppError::internal)
+}
+
 /// Re-encrypts everything that is still under an old master key. Returns how many were changed.
 pub async fn reseal(db: &mut PgConnection, keys: &Keyring) -> Result<u64> {
     let rows = sqlx::query!(

@@ -1,0 +1,123 @@
+{% extends "layouts/page.html" %}
+{% set form = page.form %}
+{% block title %}{{ t("checkout") }} — {{ head.title }}{% endblock %}
+{% block main %}
+{% set trail = [] %}{% include "partials/crumbs.html" %}
+<header class="heading"><h1>{{ t("checkout") }}</h1></header>
+<p class="said" role="status">{% if page.note %}{{ t("cart-" ~ page.note|replace("_", "-")) }}{% endif %}</p>
+<p class="unseen" role="status" data-hear="total"></p>
+{% if page.problems %}
+<div class="wrong" role="alert">
+  <p>{{ t("almost") }}</p>
+  <ul>
+    {# In the order of the page, and not of the alphabet. #}
+    {% for name in ["name", "phone", "email", "country", "shipping", "city", "region", "line1", "branch", "postcode", "payment", "terms"] if name in page.problems %}
+    <li><a href="#{% if name in ["shipping", "payment"] %}{{ name }}{% else %}f-{{ name }}{% endif %}">{{ t("field-" ~ name) }}</a>: {{ t("problem-" ~ page.problems[name]|replace("_", "-")) }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{# Without a script the button «recount» shows what another country or another way costs. It goes first, so that Enter never orders by chance. #}
+<form class="till order" method="post" action="{{ page.url }}" novalidate data-order>
+  <div class="desk">
+    <button class="first" name="do" value="count" tabindex="-1" aria-hidden="true">{{ t("recount") }}</button>
+    <section aria-labelledby="who">
+      <h2 id="who">{{ t("who") }}</h2>
+      <div class="fields">
+        {% set f = {"name": "name", "label": "field-name", "value": form.name, "how": "needed", "auto": "name", "wide": true} %}{% include "partials/field.html" %}
+        {% set f = {"name": "phone", "label": "field-phone", "value": form.phone, "how": page.asks.phone, "type": "tel", "auto": "tel"} %}{% include "partials/field.html" %}
+        {% set f = {"name": "email", "label": "field-email", "value": form.email, "how": "needed", "type": "email", "auto": "email", "recount": true} %}{% include "partials/field.html" %}
+      </div>
+    </section>
+    <section aria-labelledby="delivery" data-swap="delivery" data-asks="{{ page.asks.place }} {{ page.asks.region }} {{ page.asks.postcode }}">
+      <h2 id="delivery">{% if page.delivery %}{{ t("delivery") }}{% else %}{{ t("where-from") }}{% endif %}</h2>
+      {% if page.countries|length > 1 %}
+      <div class="fields"><div class="field wide">
+        <label for="f-country">{{ t("field-country") }}</label>
+        <select id="f-country" name="country" autocomplete="country" data-recount>
+          {% for c in page.countries %}<option value="{{ c.code }}"{% if c.code == form.country %} selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div></div>
+      {% else %}<input type="hidden" name="country" value="{{ form.country }}">{% endif %}
+      {% set code = {"name": "postcode", "label": "field-postcode", "value": form.postcode, "how": page.asks.postcode, "auto": "postal-code", "recount": true} %}
+      {# What it costs depends on it, so it goes before the ways of delivery. #}
+      {% if page.asks.postcode_first %}<div class="fields">{% set f = code %}{% include "partials/field.html" %}</div>{% endif %}
+      {% if page.delivery %}
+      <fieldset id="shipping">
+        <legend>{{ t("field-shipping") }}</legend>
+        {% if page.shippings %}{% set ways, kind = page.shippings, "shipping" %}{% include "partials/ways.html" %}
+        {% elif page.asks.postcode_first and not form.postcode %}<p>{{ t("problem-needs-postcode") }}</p>
+        {% else %}<p class="why">{{ t("problem-no-delivery") }}</p>{% endif %}
+      </fieldset>
+      {% endif %}
+      {% if page.asks.place != "none" %}
+      <div class="fields">
+        {% set f = {"name": "city", "label": "field-city", "value": form.city, "how": "needed", "auto": "address-level2", "wide": page.asks.region == "no"} %}{% include "partials/field.html" %}
+        {% set f = {"name": "region", "label": "field-region", "value": form.region, "how": page.asks.region, "auto": "address-level1"} %}{% include "partials/field.html" %}
+        {% if page.asks.place == "branch" %}
+        {% set f = {"name": "branch", "label": "field-branch", "value": form.branch, "how": "needed", "wide": true} %}{% include "partials/field.html" %}
+        {% else %}
+        {% set f = {"name": "line1", "label": "field-line1", "value": form.line1, "how": "needed", "auto": "address-line1", "wide": true} %}{% include "partials/field.html" %}
+        {% set f = {"name": "line2", "label": "field-line2", "value": form.line2, "how": "optional", "auto": "address-line2"} %}{% include "partials/field.html" %}
+        {% endif %}
+        {% if not page.asks.postcode_first %}{% set f = code %}{% include "partials/field.html" %}{% endif %}
+      </div>
+      {% endif %}
+      <p class="again"><button name="do" value="count">{{ t("recount-delivery") }}</button></p>
+    </section>
+    <div data-swap="payment">
+      {% if page.payments or "payment" in page.problems %}
+      <section aria-labelledby="pay">
+        <h2 id="pay">{{ t("field-payment") }}</h2>
+        <fieldset id="payment" aria-labelledby="pay">
+          {% if page.payments %}{% set ways, kind = page.payments, "payment" %}{% include "partials/ways.html" %}
+          {% else %}<p class="why">{{ t("problem-no-payment") }}</p>{% endif %}
+        </fieldset>
+      </section>
+      {% endif %}
+    </div>
+    {% block more %}
+    <section aria-labelledby="more">
+      <h2 id="more">{{ t("something-else") }}</h2>
+      <div class="fields">
+        <div class="field wide">
+          <label for="f-comment">{{ t("field-comment") }} <small>{{ t("optional") }}</small></label>
+          <textarea id="f-comment" name="comment" rows="3" maxlength="1000">{{ form.comment }}</textarea>
+        </div>
+      </div>
+      <details{% if form.company or form.tax_number %} open{% endif %}>
+        <summary>{{ t("for-company") }}</summary>
+        <div class="fields">
+          {% set f = {"name": "company", "label": "field-company", "value": form.company, "how": "optional", "auto": "organization"} %}{% include "partials/field.html" %}
+          {% set f = {"name": "tax_number", "label": "field-tax-number", "value": form.tax_number, "how": "optional"} %}{% include "partials/field.html" %}
+        </div>
+      </details>
+    </section>
+    {% endblock %}
+  </div>
+  {% block slip %}
+  <section class="slip" aria-labelledby="slip" data-swap="slip">
+    <h2 id="slip">{{ t("your-order") }}</h2>
+    <ul class="bought">
+      {% for line in page.lines %}
+      <li><span{% if line.lang %} lang="{{ line.lang }}"{% endif %}>{{ line.name }}{% for o in line.options %}{{ ", " if loop.first else " · " }}{{ o.value.text }}{% endfor %}{% if line.qty != "1" %} × {{ line.qty|number }}{% endif %}</span><span>{{ line.full|money }}</span></li>
+      {% endfor %}
+    </ul>
+    <p class="later"><a href="{{ cart.url }}">{{ t("change-cart") }}</a></p>
+    {% include "partials/sums.html" %}
+    {% for h in page.hints %}
+    <p class="hint"{% if h.label.lang %} lang="{{ h.label.lang }}"{% endif %}>{{ t("buy-more", left=h.left|money, name=h.label.text) }}</p>
+    {% endfor %}
+    <input type="hidden" name="seen" value="{{ page.seen }}">
+    {% if page.terms %}
+    <div class="agree">
+      <label><input id="f-terms" type="checkbox" name="terms" value="1"{% if form.terms %} checked{% endif %} required{% if "terms" in page.problems %} aria-invalid="true" aria-describedby="w-terms"{% endif %}> <span>{{ t("agree") }} <a href="{{ page.terms.url }}" target="_blank" rel="noopener">{{ page.terms.label }}</a></span></label>
+      {% if "terms" in page.problems %}<p class="why" id="w-terms">{{ t("problem-terms-needed") }}</p>{% endif %}
+    </div>
+    {% endif %}
+    <button class="button place" name="do" value="place">{{ t("place-order") }}</button>
+  </section>
+  {% endblock %}
+</form>
+{% endblock %}

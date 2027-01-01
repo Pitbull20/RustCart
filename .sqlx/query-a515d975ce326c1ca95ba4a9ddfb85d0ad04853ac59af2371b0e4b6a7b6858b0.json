@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update cart set order_id = $2, updated_at = $3 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a515d975ce326c1ca95ba4a9ddfb85d0ad04853ac59af2371b0e4b6a7b6858b0"
+}

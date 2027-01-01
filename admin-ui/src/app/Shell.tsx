@@ -7,7 +7,7 @@ import { Link, match, navigate, useLocation } from "../lib/router";
 import { Wordmark } from "../ui/Bits";
 import { Button, IconButton } from "../ui/Button";
 import { Loading, Message, NotFound } from "../ui/Page";
-import { allows, useCan, useMe } from "./access";
+import { opens, useMe } from "./access";
 import { CommandPalette } from "./CommandPalette";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { LanguageSelect } from "./LanguageSelect";
@@ -65,8 +65,8 @@ export function Shell({ onSignedOut }: { onSignedOut: () => void }) {
 
 function CurrentPage({ path }: { path: string }) {
   const { t } = useI18n();
-  const can = useCan();
-  const known = [...sections.filter((s) => can(s.needs)).flatMap((s) => Object.entries(s.pages)), ...Object.entries(personal)];
+  const me = useMe();
+  const known = [...sections.filter((s) => opens(me, s)).flatMap((s) => Object.entries(s.pages)), ...Object.entries(personal)];
   for (const [pattern, page] of known) {
     const params = match(pattern, path);
     if (!params) continue;
@@ -129,7 +129,7 @@ function Side({ onSearch, onClose, onSignedOut }: { onSearch?: () => void; onClo
       )}
       <nav className={css.nav} aria-label={t.shell.mainMenu}>
         {(["catalog", "sales", "look", "shop", "team", "system"] as const).map((group) => {
-          const mine = sections.filter((s) => s.group === group && allows(me, s.needs));
+          const mine = sections.filter((s) => s.group === group && opens(me, s));
           if (!mine.length) return null;
           return (
             <div key={group}>

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into payment_method (id, store_id, kind, label, note, instructions, conditions, hold_days, enabled, position)\n             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)\n             on conflict (id) do update set kind = excluded.kind, label = excluded.label, note = excluded.note, instructions = excluded.instructions,\n                conditions = excluded.conditions, hold_days = excluded.hold_days, enabled = excluded.enabled, position = excluded.position\n             where payment_method.store_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Jsonb",
+        "Jsonb",
+        "Jsonb",
+        "Jsonb",
+        "Int4",
+        "Bool",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "81e499c51beb8f33e726cbfab1f05166321bf06d633100218ae5cd528056b775"
+}

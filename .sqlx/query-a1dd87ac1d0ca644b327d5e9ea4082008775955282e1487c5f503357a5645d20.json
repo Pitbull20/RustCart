@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into stock_level (variant_id, location_id, on_hand) values ($1, $2, -$3::numeric)\n             on conflict (variant_id, location_id) do update set on_hand = stock_level.on_hand + excluded.on_hand",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Numeric"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a1dd87ac1d0ca644b327d5e9ea4082008775955282e1487c5f503357a5645d20"
+}

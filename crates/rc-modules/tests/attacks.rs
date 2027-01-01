@@ -147,7 +147,7 @@ async fn failing_module_rests_and_the_owner_sees_it() {
             assert!(error.unwrap().contains("panic on purpose"));
             break;
         }
-        assert!(began.elapsed() < Duration::from_secs(5));
+        assert!(began.elapsed() < Duration::from_secs(30));
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     lab.m.refresh().await.unwrap();

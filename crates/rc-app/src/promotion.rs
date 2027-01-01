@@ -336,6 +336,12 @@ async fn check(db: &mut PgConnection, c: &Conditions, effect: &Effect) -> Result
             }
             amounts("effect.amounts", a)?;
         }
+        Effect::FreeDelivery { methods } => {
+            let known = sqlx::query_scalar!("select id from shipping_method where id = any($1)", methods).fetch_all(&mut *db).await?;
+            if methods.iter().any(|m| !known.contains(m)) {
+                return Err(invalid("unknown_thing", "effect.methods", "there is no such way of delivery any more"));
+            }
+        }
         Effect::Free { take, free } if !(2..=100).contains(take) || *free < 1 || free >= take => {
             return Err(invalid("bad_number", "effect.take", "three for the price of two: take 3, free 1"));
         }
@@ -490,6 +496,7 @@ pub enum CodeTrouble {
     Over,
     UsedUp,
 }
+#[derive(Default)]
 pub(crate) struct Found {
     /// What may work.
     pub rules: Vec<Rule>,
@@ -497,13 +504,19 @@ pub(crate) struct Found {
     pub labels: BTreeMap<Uuid, Labels>,
     pub troubles: Vec<(String, CodeTrouble)>,
 }
-/// Automatic ones, and those of the codes that have been typed.
-pub(crate) async fn find(db: &mut PgConnection, store: Uuid, codes: &[String], now: Time) -> Result<Found> {
+/// How a customer is known to the counter. The address itself is not written there.
+pub(crate) fn customer_key(email: &str) -> String {
+    use sha2::{Digest, Sha256};
+    hex::encode(Sha256::digest(email.trim().to_lowercase()))
+}
+/// Automatic ones, and those of the codes that have been typed. `customer` is a key of whoever buys, once it is known.
+pub(crate) async fn find(db: &mut PgConnection, store: Uuid, codes: &[String], customer: Option<&str>, now: Time) -> Result<Found> {
     let wanted: Vec<String> = codes.iter().map(|c| lookup(c)).collect();
     let rows = sqlx::query!(
         "select p.id, p.label, p.conditions, p.effect, p.priority, p.exclusive_group, c.code as \"code?\",
                 coalesce(p.starts_at > $3, false) as \"early!\", coalesce(p.ends_at <= $3, false) as \"over!\",
-                coalesce(p.used_total >= p.limit_total, false) or (p.requires_code and coalesce(c.used_total >= c.limit_total, false)) as \"used_up!\"
+                coalesce(p.used_total >= p.limit_total, false) or (p.requires_code and coalesce(c.used_total >= c.limit_total, false))
+                    or coalesce((select u.used from promotion_usage u where u.promotion_id = p.id and u.customer_key = $4) >= p.limit_per_customer, false) as \"used_up!\"
          from promotion p left join promotion_code c on c.promotion_id = p.id and c.lookup = any($2)
          where p.status = 'active' and (c.id is not null or not p.requires_code)
            and (not exists (select from promotion_store s where s.promotion_id = p.id)
@@ -511,11 +524,12 @@ pub(crate) async fn find(db: &mut PgConnection, store: Uuid, codes: &[String], n
          order by p.id, c.id",
         store,
         &wanted,
-        now as _
+        now as _,
+        customer
     )
     .fetch_all(db)
     .await?;
-    let mut out = Found { rules: vec![], labels: BTreeMap::new(), troubles: vec![] };
+    let mut out = Found::default();
     let typed = |code: &str| codes.iter().find(|c| lookup(c) == lookup(code)).cloned();
     let mut known: Vec<String> = Vec::new();
     for r in rows {

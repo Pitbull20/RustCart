@@ -28,6 +28,7 @@ export default function PromotionList() {
   const gives = (e: Effect) => {
     if (e.kind === "percent") return p.percentOff(f.typed(e.percent));
     if (e.kind === "free") return p.freeOf(e.take, e.free);
+    if (e.kind === "free_delivery") return p.kinds.free_delivery;
     return e.kind === "each" ? p.eachOff(money(e.amounts)) : p.amountOff(money(e.amounts));
   };
   const when = (x: PromotionRow) =>

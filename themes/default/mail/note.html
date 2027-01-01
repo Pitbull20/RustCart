@@ -1,0 +1,7 @@
+{% extends "mail/layout.html" %}
+{% block subject %}{{ t("mail-note-subject", number=order.number) }}{% endblock %}
+{% block main %}
+<h1 style="margin:0 0 12px;font-size:26px;line-height:1.15">{{ t("mail-note-subject", number=order.number) }}</h1>
+{% if step %}<p style="margin:0 0 20px">{{ step.message|lines }}</p>{% endif %}
+{% include "partials/mail-button.html" %}
+{% endblock %}

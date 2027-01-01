@@ -50,6 +50,28 @@ pub struct Cart<'a> {
     pub page: &'a storefront::CartPage,
     /// What has come of the last form, if there is something to say.
     pub note: Option<&'static str>,
+    pub checkout: String,
+}
+#[derive(Serialize)]
+pub struct Checkout<'a> {
+    #[serde(flatten)]
+    pub page: &'a storefront::CheckoutPage,
+    pub note: Option<&'static str>,
+    /// Where its form goes.
+    pub url: String,
+    /// In the order of the alphabet. One of them is not worth a question.
+    pub countries: Vec<Country>,
+}
+#[derive(Serialize)]
+pub struct Country {
+    pub code: &'static str,
+    pub name: &'static str,
+}
+impl Country {
+    pub fn named(locale: &str, codes: &[String]) -> Vec<Self> {
+        let known = rc_theme::countries(locale).filter(|c| codes.iter().any(|x| x == c.0));
+        known.map(|(code, name)| Country { code, name }).collect()
+    }
 }
 #[derive(Serialize)]
 pub struct Search<'a> {

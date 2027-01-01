@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { changeBy, compare, isTooCoarse, isZero, places, plain } from "./decimal";
+import { changeBy, compare, isTooCoarse, isZero, places, plain, subtract } from "./decimal";
 
 test("numbers are read as people write them", () => {
   const cases: [string, string | null][] = [
@@ -49,4 +49,13 @@ test("rounding must not turn a discount into a rise", () => {
   expect(coarse("96", "-10", "10")).toBe(false);
   expect(coarse("100", "1", "10"), "stays as it was").toBe(false);
   expect(coarse("0", "-10", "1")).toBe(false);
+});
+
+test("what is left is exact", () => {
+  expect([subtract("3", "1"), subtract("0.3", "0.1"), subtract("2", "2"), subtract("1.5", "0.25")]).toEqual([
+    "2",
+    "0.2",
+    "0",
+    "1.25",
+  ]);
 });

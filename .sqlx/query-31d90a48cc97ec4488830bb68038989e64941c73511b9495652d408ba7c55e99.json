@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update number_series set next = $2 where code = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "31d90a48cc97ec4488830bb68038989e64941c73511b9495652d408ba7c55e99"
+}

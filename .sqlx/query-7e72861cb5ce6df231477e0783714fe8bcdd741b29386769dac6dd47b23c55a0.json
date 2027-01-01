@@ -1,0 +1,72 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with s as (select country, tax_abroad from store where id = $1),\n                  -- Whoever has written at least one rate for a country has thought about it, even if the rate is zero.\n                  own as (select exists (select from tax_rate r join zone_rule z on z.zone_id = r.zone_id where z.country::text = $2) as e),\n                  place as (select case when $2::text is null or $2 = s.country::text then s.country::text when own.e then $2\n                                        when s.tax_abroad = 'home' then s.country::text end as country from s, own)\n             select t.tax_class_id as class, r.id, r.name, r.percent, place.country as \"country!\"\n             from place, tax_rule t join tax_rate r on r.id = t.tax_rate_id\n             where exists (select from zone_rule z where z.zone_id = r.zone_id and z.country::text = place.country and z.region_id is null\n                           and z.postcode_from is null and not z.is_exclusion)\n             order by r.percent desc, r.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "class",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tax_rule",
+            "name": "tax_class_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tax_rate",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tax_rate",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "percent",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "tax_rate",
+            "name": "percent"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "country!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "7e72861cb5ce6df231477e0783714fe8bcdd741b29386769dac6dd47b23c55a0"
+}

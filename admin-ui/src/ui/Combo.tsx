@@ -33,6 +33,10 @@ interface Props {
 /** More than anybody reads. Typing is quicker than scrolling. */
 const SHOWN = 50;
 const plain = (s: string) => s.trim().toLocaleLowerCase();
+function search(choices: Choice[], text: string): Choice[] {
+  const words = plain(text).split(/\s+/).filter(Boolean);
+  return choices.filter((c) => words.every((w) => plain(`${c.name} ${c.hint ?? ""}`).includes(w)));
+}
 
 /** Choosing one of many by typing a part of its name. */
 export function Combo({ choices, value, onChange, create, clearable, placeholder, ...rest }: Props) {
@@ -48,10 +52,7 @@ export function Combo({ choices, value, onChange, create, clearable, placeholder
   const open = text !== null;
   const chosen = choices.find((c) => c.id === value);
   const wanted = useDeferredValue(text ?? "");
-  const found = useMemo(() => {
-    const words = plain(wanted).split(/\s+/).filter(Boolean);
-    return choices.filter((c) => words.every((w) => plain(`${c.name} ${c.hint ?? ""}`).includes(w)));
-  }, [choices, wanted]);
+  const found = useMemo(() => search(choices, wanted), [choices, wanted]);
   const shown = found.slice(0, SHOWN);
   const fresh =
     create && plain(text ?? "") && !choices.some((c) => plain(c.name) === plain(text ?? "")) ? (text ?? "").trim() : "";
@@ -61,8 +62,8 @@ export function Combo({ choices, value, onChange, create, clearable, placeholder
     setText(null);
     setActive(0);
   };
-  const pick = async (n: number) => {
-    const one = shown[n];
+  const pick = async (n: number, from = shown) => {
+    const one = from[n];
     if (one) {
       onChange(one.id);
       return close();
@@ -87,7 +88,8 @@ export function Combo({ choices, value, onChange, create, clearable, placeholder
     } else if (e.key === "Enter" && !e.nativeEvent.isComposing) {
       // Never sends the form by accident: here Enter means "this one".
       e.preventDefault();
-      if (open) void pick(Math.min(active, count - 1));
+      // Whoever types fast presses it before the list has caught up, and would get what was on the list before.
+      if (open) void pick(Math.min(active, count - 1), wanted === text ? shown : search(choices, text).slice(0, SHOWN));
     } else if (e.key === "Escape" && open) {
       e.preventDefault();
       e.stopPropagation();

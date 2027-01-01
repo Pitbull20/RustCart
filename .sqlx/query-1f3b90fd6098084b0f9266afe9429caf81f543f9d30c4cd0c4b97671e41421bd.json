@@ -1,0 +1,73 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select c.id, c.codes, c.order_id, k.form as \"form?\",\n                (select least(coalesce(sum(case when qty = trunc(qty) then qty else 1 end), 0), 9999)::bigint from cart_line l where l.cart_id = c.id) as \"items!\"\n         from cart c left join checkout k on k.cart_id = c.id and k.updated_at > $3\n         where c.token_hash = $1 and c.store_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "cart",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "codes",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "cart",
+            "name": "codes"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "order_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "cart",
+            "name": "order_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "form?",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "checkout",
+            "name": "form"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "items!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "1f3b90fd6098084b0f9266afe9429caf81f543f9d30c4cd0c4b97671e41421bd"
+}

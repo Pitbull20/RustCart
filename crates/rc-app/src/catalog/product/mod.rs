@@ -11,6 +11,7 @@ pub use bulk::{BulkAction, BulkEdit, BulkResult};
 pub(crate) use list::matching;
 pub use list::{ListProducts, PriceRange, ProductFilter, ProductIds, ProductPage, ProductRow, Sort};
 pub use variants::VariantInput;
+pub(super) use write::lock_rows;
 pub use write::{CopyProduct, CreateProduct, DeleteProduct, ProductChanges, UpdateProduct};
 pub(crate) use write::{Outcome, each_apart, finish, new_product, write};
 

@@ -7,7 +7,8 @@ use crate::session::cookie;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use rc_app::cart::{self, AddToCart, Changed, SetQuantity, UseCode, use_code};
-use rc_app::storefront::{self, CartPage, Visit};
+use rc_app::order::{self, PlaceOrder};
+use rc_app::storefront::{self, Form, SaveForm, Visit};
 use rc_app::{AppError, Who};
 use rust_decimal::Decimal;
 use std::collections::HashMap;
@@ -37,10 +38,16 @@ fn set(web: &Web, r: &mut Response, name: &str, value: &str) {
     }
 }
 /// What was written there may be old: the cart has been changed in another browser, or is not there any more.
-pub fn correct_sign(web: &Web, headers: &HeaderMap, page: &CartPage, r: &mut Response) {
-    if items(headers) != page.items {
-        set(web, r, SIGN, &page.items.to_string());
+pub fn correct_sign(web: &Web, headers: &HeaderMap, there: i64, r: &mut Response) {
+    if items(headers) != there {
+        set(web, r, SIGN, &there.to_string());
     }
+}
+
+/// The cart has become an order, and the next thing goes into a new one.
+fn forget(web: &Web, r: &mut Response) {
+    set(web, r, name(web), "");
+    set(web, r, SIGN, "0");
 }
 
 /// What the page with the cart says after a form. Words are in the theme, and only these names are let through.
@@ -56,6 +63,8 @@ pub const NOTES: &[&str] = &[
     "too_many_codes",
     "too_many_attempts",
     "bad_number",
+    "cart_changed",
+    "quote_changed",
 ];
 
 /// A form has been sent to the address of the cart.
@@ -81,6 +90,61 @@ pub async fn act(web: &Web, who: &Who, v: &Visit, place: &Place, headers: &Heade
         set(web, &mut r, SIGN, &c.items.to_string());
     }
     Ok(r)
+}
+/// A form has been sent to the address of the checkout. Whatever is in it is kept, and then the page is shown again, or
+/// the order is made.
+pub async fn order(web: &Web, who: &Who, v: &Visit, headers: &HeaderMap, body: &[u8]) -> Result<Response, AppError> {
+    let Some(token) = token(web, headers).map(str::to_string) else { return Ok(to(&v.link(storefront::CART))) };
+    let sent: HashMap<String, String> = url::form_urlencoded::parse(body).into_owned().collect();
+    let form = read(&sent, storefront::typed_before(&web.app, v.front.id, &token).await?);
+    web.app.execute(who, &SaveForm { store: v.front.id, token: token.clone(), form: form.clone() }).await?;
+    let page = v.link(storefront::CHECKOUT);
+    if sent.get("do").is_none_or(|d| d != "place") {
+        return Ok(to(&format!("{page}#delivery")));
+    }
+    let seen = sent.get("seen").cloned().unwrap_or_default();
+    match web.app.execute(who, &PlaceOrder { v: v.clone(), token, form, seen }).await {
+        Ok(placed) => Ok(ordered(web, v, placed.order)),
+        // The page finds the same again and says it next to the fields.
+        Err(AppError::Invalid { .. }) => Ok(to(&format!("{page}?check=1"))),
+        Err(e) => match NOTES.iter().find(|n| **n == e.code()) {
+            Some(n) => Ok(to(&format!("{page}?note={n}"))),
+            None => Err(e),
+        },
+    }
+}
+pub fn ordered(web: &Web, v: &Visit, id: Uuid) -> Response {
+    let mut r = to(&format!("{}/{}", v.link(storefront::CHECKOUT), order::link(&web.app, id)));
+    forget(web, &mut r);
+    r
+}
+pub fn to(address: &str) -> Response {
+    (StatusCode::SEE_OTHER, [(header::LOCATION, address.to_string())]).into_response()
+}
+/// What the page did not ask for stays as it was: another way of delivery asks for other things, and then the customer may
+/// choose the first one again.
+fn read(sent: &HashMap<String, String>, before: Form) -> Form {
+    let text = |k: &str, was: String| sent.get(k).cloned().unwrap_or(was);
+    let id = |k: &str, was: Option<Uuid>| sent.get(k).map_or(was, |v| v.parse().ok());
+    Form {
+        email: text("email", before.email),
+        name: text("name", before.name),
+        phone: text("phone", before.phone),
+        company: text("company", before.company),
+        tax_number: text("tax_number", before.tax_number),
+        country: text("country", before.country),
+        region: text("region", before.region),
+        city: text("city", before.city),
+        postcode: text("postcode", before.postcode),
+        line1: text("line1", before.line1),
+        line2: text("line2", before.line2),
+        branch: text("branch", before.branch),
+        shipping: id("shipping", before.shipping),
+        payment: id("payment", before.payment),
+        comment: text("comment", before.comment),
+        terms: sent.contains_key("terms"),
+    }
+    .tidy()
 }
 async fn change(
     web: &Web,
@@ -131,8 +195,27 @@ mod tests {
     fn the_theme_has_words_for_everything() {
         let theme = rc_theme::Theme::standard().unwrap();
         let texts = theme.texts("uk");
-        let codes = ["min_total", "min_qty", "no_goods", "currency", "better", "nothing_left", "unknown", "not_yet", "over", "used_up"];
-        for key in NOTES.iter().map(|n| format!("cart-{n}")).chain(codes.map(|c| format!("code-{c}"))) {
+        let codes = [
+            "min_total",
+            "min_qty",
+            "no_goods",
+            "currency",
+            "better",
+            "nothing_left",
+            "other_delivery",
+            "free_delivery",
+            "unknown",
+            "not_yet",
+            "over",
+            "used_up",
+        ];
+        let problems = ["required", "bad_email", "bad_phone", "no_delivery", "no_payment", "terms_needed", "needs_postcode"];
+        for key in NOTES
+            .iter()
+            .map(|n| format!("cart-{n}"))
+            .chain(codes.map(|c| format!("code-{c}")))
+            .chain(problems.map(|p| format!("problem-{p}")))
+        {
             let key = key.replace('_', "-");
             assert!(texts.get(key.as_str()).is_some_and(|t| t.1 == "uk"), "{key}");
         }
