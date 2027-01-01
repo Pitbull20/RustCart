@@ -229,6 +229,8 @@ impl Till {
             let (ask, key) = (Ask::Void { release: held > 0 }, format!("{payment}-close"));
             take(self.of(&provider).ask(&provider, &at, &known, ask, &key).await).await?;
         }
+        // What is not held any more cannot be taken either.
+        self.app.execute(&Who::system(), &CallOff { payment }).await?;
         Ok(())
     }
     /// What the owner has asked for. The same key goes with every attempt.
@@ -238,9 +240,13 @@ impl Till {
         let Some((provider, at, known)) = self.known(w.payment).await? else { return Ok(()) };
         if w.off {
             // The bank may have heard of it. If it has taken the money, that is told; if not, the money is let go instead.
-            self.close(w.payment).await?;
-            let done = self.app.execute(&Who::system(), &CallOff { transaction: id }).await?;
-            return if done { Ok(()) } else { Err(JobError::Retry(format!("{provider}: the money is still held"))) };
+            let closed = self.close(w.payment).await;
+            return match closed.and(self.app.execute(&Who::system(), &CallOff { payment: w.payment }).await.map_err(Into::into)) {
+                Ok(true) => Ok(()),
+                Ok(false) => self.give_up(job, &w, format!("{provider}: the money is still held")).await,
+                Err(JobError::Retry(why)) => self.give_up(job, &w, why).await,
+                Err(e) => Err(e),
+            };
         }
         let ask = match w.kind {
             Kind::Capture => Ask::Capture { minor: w.minor, again: w.again },
@@ -259,18 +265,20 @@ impl Till {
                     Operation { kind: w.kind, state: State::Failed, minor: w.minor, currency, reference, key: Some(key), at: None, note };
                 Report { operations: vec![failed], ..Report::nothing_new(w.payment) }
             }
-            Err(e) => {
-                if job.attempt >= 16 {
-                    let nobody = NobodyKnows { payment: w.payment, kind: w.kind, minor: w.minor, why: e.to_string() };
-                    self.app.execute(&Who::system(), &nobody).await?;
-                }
-                return Err(JobError::Retry(format!("{provider}: {e}")));
-            }
+            Err(e) => return self.give_up(job, &w, format!("{provider}: {e}")).await,
         };
         if !report.operations.iter().any(|o| o.key.as_deref() == Some(&id.to_string())) {
             tracing::error!(provider, transaction = %id, "the provider has not said what has become of what it was asked for");
         }
         Ok(self.write(&provider, None, &report, None).await?)
+    }
+    /// It is tried again, and after the last time a person has to look.
+    async fn give_up(&self, job: &Job, w: &Wanted, why: String) -> std::result::Result<(), JobError> {
+        if job.attempt >= 16 {
+            let nobody = NobodyKnows { payment: w.payment, kind: w.kind, minor: w.minor, why: why.clone() };
+            self.app.execute(&Who::system(), &nobody).await?;
+        }
+        Err(JobError::Retry(why))
     }
     async fn understand(&self, job: &Job) -> std::result::Result<(), JobError> {
         let event = id(job, "event")?;
@@ -508,9 +516,9 @@ async fn call_off(ctx: &mut Ctx<'_>, transaction: Uuid, order: Uuid) -> Result<(
     settle(ctx, order).await?;
     Ok(())
 }
-/// Nothing is held any more, so nothing can be taken. `false` if it still is.
+/// Nothing is held any more, so nothing can be taken. `false` if something still waits for that money.
 struct CallOff {
-    transaction: Uuid,
+    payment: Uuid,
 }
 impl Command for CallOff {
     type Output = bool;
@@ -521,23 +529,20 @@ impl Command for CallOff {
         Scope::All
     }
     async fn run(&self, ctx: &mut Ctx<'_>) -> Result<bool> {
-        let of = sqlx::query_scalar!(
-            "select p.order_id from payment_transaction t join payment p on p.id = t.payment_id where t.id = $1",
-            self.transaction
-        );
-        let of = of.fetch_one(&mut *ctx.db).await?;
+        let of = sqlx::query_scalar!("select order_id from payment where id = $1", self.payment).fetch_one(&mut *ctx.db).await?;
         let o = lock(ctx, of, Self::PERMISSION, None).await?;
-        let t = sqlx::query!(
-            "select t.state = 'pending' as \"pending!\", p.authorized_minor > 0 and p.captured_minor = 0 as \"held!\"
-             from payment_transaction t join payment p on p.id = t.payment_id where t.id = $1",
-            self.transaction
-        )
-        .fetch_one(&mut *ctx.db)
-        .await?;
-        if t.pending && !t.held {
-            call_off(ctx, self.transaction, o.id).await?;
+        let waiting = sqlx::query!(
+            "select t.id, p.authorized_minor > 0 and p.captured_minor = 0 as \"held!\" from payment_transaction t join payment p on p.id = t.payment_id
+             where p.id = $1 and t.kind = 'capture' and t.origin = 'core' and t.state = 'pending' order by t.id",
+            self.payment
+        );
+        for t in waiting.fetch_all(&mut *ctx.db).await? {
+            if t.held {
+                return Ok(false);
+            }
+            call_off(ctx, t.id, o.id).await?;
         }
-        Ok(!t.pending || !t.held)
+        Ok(true)
     }
 }
 /// A whole day of asking has brought no answer, so a person has to look.

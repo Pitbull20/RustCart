@@ -183,9 +183,7 @@ impl Command for TakeReport<'_> {
                 Written::News(n) => news.push(n),
             }
         }
-        if news.iter().any(|n| (n.kind, n.state) == (Kind::Void, State::Succeeded)) {
-            news.extend(self.nothing_was_taken(ctx).await?);
-        }
+        news.extend(self.nothing_was_taken(ctx).await?);
         let now = Purse::read(ctx, r.payment).await?;
         // A page that has just been opened is open, even if nobody has waited for it and another payment has begun meanwhile.
         let closed = r.closed || (was.closed && self.step.is_none());
@@ -213,8 +211,8 @@ impl Command for TakeReport<'_> {
             nobody_knows(ctx, &o, r.payment).await?;
         }
         if news.is_empty() && !changed && state == was.state {
-            let open = [Phase::Held, Phase::Waiting].contains(&phase) && self.by == By::Provider;
-            if open && needless(&mut *ctx.db, r.payment, ctx.now).await?.is_some() {
+            let open = phase == Phase::Waiting || (now.authorized > 0 && now.captured == 0);
+            if open && self.by == By::Provider && needless(&mut *ctx.db, r.payment, ctx.now).await?.is_some() {
                 // It has been asked to close or to let go, and has not. Money of a customer must not be forgotten there.
                 close_after(ctx, r.payment, SignedDuration::from_hours(1)).await?;
             }
@@ -233,7 +231,8 @@ impl Command for TakeReport<'_> {
             .await?;
         }
         self.follow(ctx, &o, &was, &now, (&state, &status), news).await?;
-        if phase == Phase::Held && self.by == By::Provider && needless(&mut *ctx.db, r.payment, ctx.now).await?.is_some() {
+        if now.authorized > 0 && now.captured == 0 && self.by == By::Provider && needless(&mut *ctx.db, r.payment, ctx.now).await?.is_some()
+        {
             close(ctx, r.payment).await?;
         }
         if status == "overpaid" && o.payment_status != "overpaid" && self.by != By::Person {
@@ -255,8 +254,7 @@ impl TakeReport<'_> {
         // What has neither may still be the one that a person has found in the account of the provider, or a capture that has
         // been asked for: a hold is taken only once, whoever was quicker.
         let found = sqlx::query!(
-            "select id, state, reason, notify, origin = 'core' as \"ours!\", coalesce(provider_ref = $3, false) as \"named!\",
-                    coalesce(starts_with(provider_ref, $7), true) as \"nameless!\", coalesce(starts_with(provider_ref, $7), false) as \"by_hand!\"
+            "select id, state, amount_minor, reason, notify, said, coalesce(starts_with(provider_ref, $7), false) as \"by_hand!\", origin = 'core' as \"ours!\", coalesce(provider_ref = $3, false) as \"named!\"
              from payment_transaction
              where payment_id = $1 and kind = $2 and (provider_ref = $3 or idempotency_key = $4
                    or ($4::text is null and $5 <> 'failed' and origin = 'core' and state <> 'failed' and coalesce(starts_with(provider_ref, $7), true)
@@ -291,13 +289,16 @@ impl TakeReport<'_> {
             return Ok(Written::News(News { kind, state, minor, note, reason: String::new(), notify: false, ours: false }));
         };
         let same = old.state == x.state.key();
-        // What is over does not begin again. Only a refund may come back from the bank after everybody thought it was done, and
-        // a person may have been wrong.
-        let undone = old.state == "succeeded" && x.state == State::Failed && (old.by_hand || matches!(x.kind, Kind::Refund | Kind::Void));
+        // What is over does not begin again. Only a refund may come back from the bank after everybody thought it was done, if it is
+        // the very same one, and a person may have been wrong.
+        let comes_back = matches!(x.kind, Kind::Refund | Kind::Void);
+        let undone =
+            old.state == "succeeded" && x.state == State::Failed && ((old.said && (old.named || old.by_hand)) || (comes_back && old.named));
         if (!same && old.state != "pending" && x.state == State::Pending) || (old.state == "succeeded" && !same && !undone) {
             return Ok(Written::Nothing);
         }
-        if same && old.named {
+        let confirmed = old.said && self.by != By::Person;
+        if same && old.named && !confirmed {
             return Ok(Written::Nothing);
         }
         // It was told without our key before, and now it turns out to be ours. Sums are counted by the update below.
@@ -305,24 +306,28 @@ impl TakeReport<'_> {
         if let Some(t) = &twin {
             sqlx::query!("delete from payment_transaction where id = $1", t.id).execute(&mut *ctx.db).await?;
         }
+        // What is done under this name does not become undone because it turns out to be ours.
+        let done = twin.as_ref().filter(|t| t.state == "succeeded" && !(x.state == State::Failed && comes_back));
+        let (state, minor) = done.map_or((x.state.key(), x.minor), |t| ("succeeded", t.amount_minor));
         sqlx::query!(
-            "update payment_transaction set provider_ref = $3, state = $2, error = nullif($5, ''),
+            "update payment_transaction set provider_ref = $3, state = $2, error = nullif($5, ''), said = $8,
                     amount_minor = case when state = $2 and not $7 then amount_minor else $4 end,
                     occurred_at = case when state = $2 then occurred_at else $6 end
              where id = $1",
             old.id,
-            x.state.key(),
+            state,
             x.reference,
-            x.minor,
+            minor,
             note,
             at as _,
-            old.by_hand || twin.is_some()
+            old.said || twin.is_some(),
+            self.by == By::Person && x.state == State::Succeeded && done.is_none()
         )
         .execute(&mut *ctx.db)
         .await?;
         let (reason, notify, ours) = (old.reason, old.notify, old.ours);
-        if same || twin.is_some_and(|t| t.state == x.state.key()) {
-            if !same && notify && (x.kind, x.state) == (Kind::Refund, State::Succeeded) {
+        if same || done.is_some() || twin.as_ref().is_some_and(|t| t.state == x.state.key()) {
+            if !same && notify && x.kind == Kind::Refund && state == "succeeded" {
                 // The history has it already, and the customer still waits for the letter that was promised.
                 let event = sqlx::query!(
                     "select e.id, e.order_id from order_event e join payment p on p.order_id = e.order_id
@@ -337,16 +342,15 @@ impl TakeReport<'_> {
         }
         Ok(Written::News(News { kind: x.kind, state: x.state, minor: x.minor, note, reason, notify, ours }))
     }
-    /// The hold is over, all of it. So nobody has taken it, whatever a person has said.
+    /// If the hold is over, all of it, nobody has taken the money and nobody will, whatever a person has said.
     async fn nothing_was_taken(&self, ctx: &mut Ctx<'_>) -> Result<Vec<News>> {
         let wrong = sqlx::query!(
-            "update payment_transaction c set state = 'failed', error = 'the hold is over, and nobody has taken the money'
-             where c.payment_id = $1 and c.kind = 'capture' and c.state = 'succeeded' and starts_with(c.provider_ref, $2)
+            "update payment_transaction c set state = 'failed', said = false, error = 'the hold is over, and nobody has taken the money'
+             where c.payment_id = $1 and c.kind = 'capture' and c.origin = 'core' and (c.state = 'pending' or (c.state = 'succeeded' and c.said))
                and (select sum(case t.kind when 'authorize' then t.amount_minor else -t.amount_minor end) from payment_transaction t
                     where t.payment_id = $1 and t.kind in ('authorize', 'void') and t.state = 'succeeded') <= 0
              returning c.amount_minor, c.error as \"error!\"",
-            self.report.payment,
-            BY_HAND
+            self.report.payment
         );
         let wrong = wrong.fetch_all(&mut *ctx.db).await?.into_iter();
         let news = |x: (i64, String)| News {
@@ -406,6 +410,8 @@ impl TakeReport<'_> {
         }
         // Nobody has to stop packing what is paid, or look after money that nobody wants any more.
         let settled = cancelled || ["paid", "overpaid", "authorized"].contains(&status);
+        // Two letters about one thing are one too many.
+        let not_taken = news.iter().any(|n| n.ours && (n.kind, n.state) == (Kind::Capture, State::Failed));
         for n in news {
             match (n.kind, n.state) {
                 (Kind::Refund, State::Succeeded) => {
@@ -433,7 +439,7 @@ impl TakeReport<'_> {
                     record(ctx, o.id, step("chargeback_won", false, &n.note, about(n.minor))).await?;
                 }
                 // The bank has let it go by itself, and somebody may be packing the goods.
-                (Kind::Void, State::Succeeded) if !settled && was.authorized > 0 => {
+                (Kind::Void, State::Succeeded) if !settled && !not_taken && was.authorized > 0 => {
                     attention(ctx, o, step("hold_lost", false, &n.note, about(n.minor))).await?;
                 }
                 (Kind::Void, State::Succeeded) => {
@@ -510,7 +516,7 @@ pub(super) async fn needless(db: &mut PgConnection, payment: Uuid, now: Time) ->
     let needless = sqlx::query_scalar!(
         "select p.authorized_minor
          from payment p join sales_order o on o.id = p.order_id,
-              lateral (select coalesce(sum(a.captured_minor - a.charged_back_minor), 0) as got,
+              lateral (select coalesce(sum(a.counts_minor), 0) as got,
                               coalesce(sum(a.authorized_minor) filter (where a.captured_minor = 0), 0) as held,
                               coalesce(sum(a.authorized_minor) filter (where a.captured_minor = 0 and (a.created_at, a.id) < (p.created_at, p.id)), 0) as before
                        from payment a where a.order_id = o.id and a.id <> p.id) x

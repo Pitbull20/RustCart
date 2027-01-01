@@ -39,7 +39,7 @@ impl Command for CaptureOrder {
         let p = sqlx::query!(
             "select p.id, least(p.authorized_minor, o.total_minor - x.got)::bigint as \"wanted!\"
              from payment p join sales_order o on o.id = p.order_id,
-                  lateral (select coalesce(sum(a.captured_minor - a.charged_back_minor), 0) as got from payment a where a.order_id = o.id) x
+                  lateral (select coalesce(sum(a.counts_minor), 0) as got from payment a where a.order_id = o.id) x
              where o.id = $1 and p.authorized_minor > 0 and p.captured_minor = 0
                and not exists (select from payment_transaction t join payment a on a.id = t.payment_id
                                where a.order_id = o.id and t.kind = 'capture' and t.state = 'pending')

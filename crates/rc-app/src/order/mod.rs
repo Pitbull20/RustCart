@@ -176,6 +176,7 @@ async fn emit(ctx: &mut Ctx<'_>, id: Uuid, number: &str, store: Uuid, event: &'s
 async fn settle(ctx: &mut Ctx<'_>, id: Uuid) -> Result<String> {
     let status = sqlx::query_scalar!(
         "with money as (select coalesce(sum(captured_minor - charged_back_minor), 0) as got, coalesce(sum(refunded_minor), 0) as back,
+                               coalesce(sum(counts_minor), 0) as counts,
                                -- What has been taken is not held any more, even if a bank takes it back later.
                                coalesce(sum(authorized_minor) filter (where captured_minor = 0), 0) as held,
                                exists (select from payment p join payment_transaction t on t.payment_id = p.id
@@ -186,6 +187,8 @@ async fn settle(ctx: &mut Ctx<'_>, id: Uuid) -> Result<String> {
                                            where x.order_line_id = l.id and p.state not in ('cancelled', 'failed', 'returned')) s on true
                         where l.order_id = $1 and l.product_kind = 'physical'),
               now as (select case when o.total_minor = 0 and m.got = 0 then 'paid'
+                                  -- All of it is there, whether a part has come in cash or has gone back.
+                                  when m.held > 0 and m.counts < o.total_minor and m.counts + m.held >= o.total_minor then 'authorized'
                                   when m.back > 0 and m.back >= m.got then 'refunded'
                                   -- Somebody has paid twice, and the second sum has gone back: that is simply paid.
                                   when m.back > 0 and m.got - m.back > o.total_minor then 'overpaid'
@@ -193,10 +196,7 @@ async fn settle(ctx: &mut Ctx<'_>, id: Uuid) -> Result<String> {
                                   when m.back > 0 then 'partially_refunded'
                                   when m.got > o.total_minor then 'overpaid'
                                   when m.got = o.total_minor then 'paid'
-                                  -- A part in cash, and the rest is held: all of it is there.
-                                  when m.got > 0 and m.held > 0 and m.got + m.held >= o.total_minor then 'authorized'
                                   when m.got > 0 then 'partially_paid'
-                                  when m.held >= o.total_minor then 'authorized'
                                   when m.paying then 'pending'
                                   else 'unpaid' end as payment,
                              case when g.wanted = 0 then 'not_required' when g.sent >= g.wanted then 'fulfilled' when g.sent > 0 then 'partial'

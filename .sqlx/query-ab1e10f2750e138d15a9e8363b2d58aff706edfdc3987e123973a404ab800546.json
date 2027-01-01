@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update payment_transaction c set state = 'failed', said = false, error = 'the hold is over, and nobody has taken the money'\n             where c.payment_id = $1 and c.kind = 'capture' and c.origin = 'core' and (c.state = 'pending' or (c.state = 'succeeded' and c.said))\n               and (select sum(case t.kind when 'authorize' then t.amount_minor else -t.amount_minor end) from payment_transaction t\n                    where t.payment_id = $1 and t.kind in ('authorize', 'void') and t.state = 'succeeded') <= 0\n             returning c.amount_minor, c.error as \"error!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "amount_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "payment_transaction",
+            "name": "amount_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "error!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "payment_transaction",
+            "name": "error"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "ab1e10f2750e138d15a9e8363b2d58aff706edfdc3987e123973a404ab800546"
+}

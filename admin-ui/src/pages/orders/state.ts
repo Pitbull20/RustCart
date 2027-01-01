@@ -18,9 +18,14 @@ export const isPickup = (o: Pick<OrderView, "address">) => o.address.kind === "p
 /** What has come and has not gone back: neither by a refund nor taken by the bank. */
 export const receivedOf = (o: Pick<OrderView, "payments">): number =>
   o.payments.reduce((n, p) => n + p.captured_minor - p.refunded_minor - p.charged_back_minor, 0);
+/** How much of the order a payment has paid, as the server counts it: a part that has gone back is a discount, all of it is nothing paid. */
+const countsOf = (p: Pick<OrderPayment, "captured_minor" | "refunded_minor" | "charged_back_minor">): number => {
+  const got = p.captured_minor - p.charged_back_minor;
+  return p.refunded_minor >= got ? 0 : got;
+};
 /** What the server would take as a payment now: by the whole order, however it was meant to be paid. */
 export const owedOf = (o: Pick<OrderView, "total_minor" | "payments">): number =>
-  Math.max(0, o.total_minor - o.payments.reduce((n, p) => n + p.captured_minor - p.charged_back_minor, 0));
+  Math.max(0, o.total_minor - o.payments.reduce((n, p) => n + countsOf(p), 0));
 
 /** What can still be given back. A refund that nobody has confirmed yet is not asked for twice. */
 export function refundableOf(p: Pick<OrderPayment, "captured_minor" | "charged_back_minor" | "operations">): number {

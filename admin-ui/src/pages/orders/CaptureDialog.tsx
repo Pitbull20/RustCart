@@ -13,7 +13,8 @@ export function CaptureDialog({ order, ...rest }: ActProps) {
   const o = t.orders;
   const payment = capturableOf(order);
   const held = payment?.authorized_minor ?? 0;
-  const [sum, all] = [Math.min(held, owedOf(order)), held].map((n) => f.minor(n, order.currency)) as [string, string];
+  const sum = Math.min(held, owedOf(order));
+  const money = (n: number) => f.minor(n, order.currency);
   const form = useOrderForm({
     ...rest,
     order,
@@ -26,7 +27,7 @@ export function CaptureDialog({ order, ...rest }: ActProps) {
     <Dialog title={o.captureTitle(order.number)} onClose={rest.onClose}>
       <Form form={form} action={o.capture} always extra={<Button onClick={rest.onClose}>{t.common.cancel}</Button>}>
         {payment?.test && <Callout tone="info">{o.testMoney}</Callout>}
-        <p>{sum === all ? o.captureText(all) : o.captureRest(sum, all)}</p>
+        <p>{sum === held ? o.captureText(money(held)) : o.captureRest(money(sum), money(held))}</p>
       </Form>
     </Dialog>
   );

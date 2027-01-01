@@ -23,6 +23,10 @@ ALTER TABLE payment
   ADD COLUMN step        jsonb,                         -- where the customer goes to pay: rc_app::order::payment::Step
   ADD COLUMN test        boolean NOT NULL DEFAULT false,  -- no real money
   ADD COLUMN closed      boolean NOT NULL DEFAULT false,  -- the customer cannot pay it any more
+  -- How much of the order this has paid. A part that has gone back is a discount, and nobody owes it again. If everything has
+  -- gone back, it is as if nobody had paid here.
+  ADD COLUMN counts_minor bigint NOT NULL GENERATED ALWAYS AS
+    (CASE WHEN refunded_minor >= captured_minor - charged_back_minor THEN 0 ELSE captured_minor - charged_back_minor END) STORED,
   ADD COLUMN begun_at    timestamptz,                   -- when the provider was asked for the page
   ADD COLUMN expires_at  timestamptz,                   -- and not to take money later than this
   ADD COLUMN check_at    timestamptz,                   -- when to ask the provider what has become of it; NULL: never
@@ -33,7 +37,8 @@ CREATE INDEX payment_check ON payment (check_at) WHERE check_at IS NOT NULL;
 ALTER TABLE payment_transaction
   ADD COLUMN reason  text NOT NULL DEFAULT '',          -- why the money goes back; the customer sees it
   ADD COLUMN notify  boolean NOT NULL DEFAULT false,    -- and gets a letter when it has gone
-  ADD COLUMN asked_at timestamptz;                      -- the provider may have heard of it since then
+  ADD COLUMN asked_at timestamptz,                      -- the provider may have heard of it since then
+  ADD COLUMN said    boolean NOT NULL DEFAULT false;    -- it is done, says a person, and the provider has not confirmed it yet
 -- Two stores have two accounts at the same provider, and each of them may count from one.
 DROP INDEX payment_provider_ref;
 

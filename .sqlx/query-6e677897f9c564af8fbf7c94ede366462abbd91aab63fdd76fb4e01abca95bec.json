@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id, state, reason, notify, origin = 'core' as \"ours!\", coalesce(provider_ref = $3, false) as \"named!\",\n                    coalesce(starts_with(provider_ref, $7), true) as \"nameless!\", coalesce(starts_with(provider_ref, $7), false) as \"by_hand!\"\n             from payment_transaction\n             where payment_id = $1 and kind = $2 and (provider_ref = $3 or idempotency_key = $4\n                   or ($4::text is null and $5 <> 'failed' and origin = 'core' and state <> 'failed' and coalesce(starts_with(provider_ref, $7), true)\n                       and (kind = 'capture' or (state = 'succeeded' and amount_minor = $6))))\n             order by idempotency_key = $4 desc nulls last, provider_ref = $3 desc nulls last, occurred_at, id",
+  "query": "select id, state, amount_minor, reason, notify, said, coalesce(starts_with(provider_ref, $7), false) as \"by_hand!\", origin = 'core' as \"ours!\", coalesce(provider_ref = $3, false) as \"named!\"\n             from payment_transaction\n             where payment_id = $1 and kind = $2 and (provider_ref = $3 or idempotency_key = $4\n                   or ($4::text is null and $5 <> 'failed' and origin = 'core' and state <> 'failed' and coalesce(starts_with(provider_ref, $7), true)\n                       and (kind = 'capture' or (state = 'succeeded' and amount_minor = $6))))\n             order by idempotency_key = $4 desc nulls last, provider_ref = $3 desc nulls last, occurred_at, id",
   "describe": {
     "columns": [
       {
@@ -27,6 +27,17 @@
       },
       {
         "ordinal": 2,
+        "name": "amount_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "payment_transaction",
+            "name": "amount_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
         "name": "reason",
         "type_info": "Text",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "notify",
         "type_info": "Bool",
         "origin": {
@@ -48,26 +59,31 @@
         }
       },
       {
-        "ordinal": 4,
-        "name": "ours!",
-        "type_info": "Bool",
-        "origin": "Expression"
-      },
-      {
         "ordinal": 5,
-        "name": "named!",
+        "name": "said",
         "type_info": "Bool",
-        "origin": "Expression"
+        "origin": {
+          "Table": {
+            "table": "payment_transaction",
+            "name": "said"
+          }
+        }
       },
       {
         "ordinal": 6,
-        "name": "nameless!",
+        "name": "by_hand!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
         "ordinal": 7,
-        "name": "by_hand!",
+        "name": "ours!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "named!",
         "type_info": "Bool",
         "origin": "Expression"
       }
@@ -88,11 +104,12 @@
       false,
       false,
       false,
-      null,
+      false,
+      false,
       null,
       null,
       null
     ]
   },
-  "hash": "7d51b22257434cf4cb3732472db3c475a028e871c8867918358863b88805fe45"
+  "hash": "6e677897f9c564af8fbf7c94ede366462abbd91aab63fdd76fb4e01abca95bec"
 }

@@ -221,6 +221,91 @@ async fn the_bank_is_right_about_a_capture_too() {
     assert_eq!((s.states(id).await, s.account(payment).got), (is("open", "paid"), 18_000));
 }
 
+/// The bank has a name for it already and is still working on it when a person says that it is done. And then it is a no.
+#[tokio::test]
+async fn the_bank_may_say_no_after_a_person_has_said_yes() {
+    let s = open().await;
+    let v = s.thing("Чашка", "100").await;
+    for (keyed, refuses) in [(true, true), (false, true), (true, false)] {
+        let (id, payment) = s.held(v).await;
+        s.capture(id).await.unwrap();
+        let key = s.asked(id).await;
+        let mut r = s.bank.report(payment);
+        r.operations.push(operation(Kind::Capture, State::Pending, 18_000, "on its way", keyed.then_some(key)));
+        *s.bank.saying.lock().unwrap() = Some(r.clone());
+        s.till().look_now(&s.owner, id).await.unwrap();
+        s.person_says(id, key, true).await;
+        assert_eq!(s.states(id).await, is("open", "paid"));
+        if refuses {
+            r.operations.last_mut().unwrap().state = State::Failed;
+            s.take(&r).await;
+            assert_eq!(s.states(id).await, is("open", "authorized"), "{keyed}");
+        }
+        r.operations.push(operation(Kind::Void, State::Succeeded, 18_000, "over", None));
+        s.take(&r).await;
+        assert_eq!(s.states(id).await, is("open", "unpaid"), "{keyed} {refuses}");
+        assert_eq!(s.alarms(id).await, if refuses { 2 } else { 1 }, "one letter about one thing");
+    }
+}
+/// The hold is over, and only then somebody says that the money was taken.
+#[tokio::test]
+async fn nobody_has_taken_what_is_over() {
+    let s = open().await;
+    let v = s.thing("Чашка", "100").await;
+    let (id, payment) = s.held(v).await;
+    s.capture(id).await.unwrap();
+    let key = s.asked(id).await;
+    s.bank.with(payment, |a| a.let_go = a.held);
+    s.till().look_now(&s.owner, id).await.unwrap();
+    let said = SettleOperation { id, transaction: key, done: true };
+    assert_eq!(code(s.t.app.execute(&s.owner, &said).await), "settled");
+    s.settle().await;
+    assert_eq!((s.states(id).await, s.alarms(id).await), (is("open", "unpaid"), 1));
+}
+/// Ours was refused, and nobody has heard that. The owner has done it in the account of the bank and has said so here. The bank
+/// names both.
+#[tokio::test]
+async fn a_refusal_of_ours_does_not_undo_theirs() {
+    let s = open().await;
+    let v = s.thing("Чашка", "100").await;
+    for refusal_first in [true, false] {
+        let (id, payment) = s.bought(&[(v, "1")]).await;
+        s.refund(id, json!({ "amount": "50" })).await.unwrap();
+        let key = s.asked(id).await;
+        s.person_says(id, key, true).await;
+        let mut r = s.bank.report(payment);
+        r.operations.push(operation(Kind::Refund, State::Failed, 5_000, "ours", Some(key)));
+        r.operations.push(operation(Kind::Refund, State::Succeeded, 5_000, "theirs", None));
+        if !refusal_first {
+            r.operations[1..].reverse();
+        }
+        for _ in 0..2 {
+            s.take(&r).await;
+            assert_eq!((captured(&s.order(id).await), s.alarms(id).await), (13_000, 0), "{refusal_first}");
+        }
+    }
+}
+/// What has been done stays done when it turns out to be ours.
+#[tokio::test]
+async fn a_line_that_is_done_is_not_lost() {
+    let s = open().await;
+    let v = s.thing("Чашка", "100").await;
+    for (state, left) in [(State::Pending, 13_000), (State::Failed, 18_000)] {
+        let (id, payment) = s.bought(&[(v, "1")]).await;
+        s.refund(id, json!({ "amount": "50" })).await.unwrap();
+        let key = s.asked(id).await;
+        let mut r = s.bank.report(payment);
+        for x in [operation(Kind::Refund, State::Succeeded, 5_000, "re_1", None), operation(Kind::Refund, state, 5_000, "re_1", Some(key))]
+        {
+            r.operations.truncate(1);
+            r.operations.push(x);
+            *s.bank.saying.lock().unwrap() = Some(r.clone());
+            s.till().look_now(&s.owner, id).await.unwrap();
+        }
+        let o = s.order(id).await;
+        assert_eq!((captured(&o), o.payments[0].operations.len()), (left, 2), "{state:?}");
+    }
+}
 /// Nobody says that the person was wrong, only that the hold is over.
 #[tokio::test]
 async fn a_hold_that_is_over_has_not_been_taken() {
@@ -378,6 +463,79 @@ async fn a_part_in_cash_and_the_rest_from_the_card() {
     s.capture(id).await.unwrap();
     s.settle().await;
     assert_eq!((s.states(id).await, s.account(payment).got, s.alarms(id).await), (is("open", "paid"), 10_000, 0));
+}
+/// A part in cash was a mistake, and it has gone back. Everything is taken from the card then, and not a part.
+#[tokio::test]
+async fn cash_that_has_gone_back_is_not_counted() {
+    let s = open().await;
+    let v = s.thing("Чашка", "100").await;
+    let (id, payment) = s.held(v).await;
+    s.pay(json!({ "amount": "80" }), id).await.unwrap();
+    let cash = s.order(id).await.payments.iter().find(|p| p.id != payment).unwrap().id;
+    s.refund(id, json!({ "payment": cash, "amount": "80" })).await.unwrap();
+    s.settle().await;
+    assert_eq!(s.states(id).await, is("open", "authorized"));
+    assert_eq!(s.list(&s.owner, OrderFilter::ToShip, "").await.len(), 1);
+    s.capture(id).await.unwrap();
+    s.settle().await;
+    assert_eq!((s.account(payment).got, s.states(id).await, s.alarms(id).await), (18_000, is("open", "paid"), 0));
+}
+/// A discount in cash is no reason to keep what is held, or to take it back from the card. But cash that was written down by
+/// mistake can be written down once more.
+#[tokio::test]
+async fn a_part_that_has_gone_back_is_a_discount() {
+    let s = open().await;
+    let v = s.thing("Чашка", "100").await;
+    let (id, payment) = s.held(v).await;
+    s.pay(json!({}), id).await.unwrap();
+    // The bank does not answer just now.
+    sqlx::query("delete from job where kind = 'core.close_payment'").execute(&s.t.db.pool).await.unwrap();
+    let cash = s.order(id).await.payments.iter().find(|p| p.id != payment).unwrap().id;
+    s.refund(id, json!({ "payment": cash, "amount": "30" })).await.unwrap();
+    assert_eq!((s.states(id).await, code(s.capture(id).await)), (is("open", "partially_refunded"), "already_paid"));
+    s.later(25 * 60);
+    s.tick().await;
+    sqlx::query("update job set run_at = now() where kind = 'core.close_payment'").execute(&s.t.db.pool).await.unwrap();
+    s.settle().await;
+    assert_eq!(s.account(payment).let_go, 18_000);
+    s.refund(id, json!({ "payment": cash, "amount": "150" })).await.unwrap();
+    s.pay(json!({}), id).await.unwrap();
+    assert_eq!(s.states(id).await, is("open", "paid"));
+}
+/// The module was off for more than a day, and everybody has stopped trying. The owner is told, and the money is let go as soon as
+/// the bank answers.
+#[tokio::test]
+async fn what_nobody_wants_is_let_go_after_a_long_silence() {
+    let s = open().await;
+    let v = s.thing("Чашка", "100").await;
+    for cash in [false, true] {
+        let (id, payment) = s.held(v).await;
+        s.capture(id).await.unwrap();
+        sqlx::query("update payment_transaction set asked_at = now() where state = 'pending'").execute(&s.t.db.pool).await.unwrap();
+        if cash {
+            s.pay(json!({}), id).await.unwrap()
+        } else {
+            s.cancel(id).await.unwrap()
+        }
+        let last =
+            "update job set attempts = max_attempts - 1 where status = 'queued' and kind in ('core.ask_provider', 'core.close_payment')";
+        sqlx::query(last).execute(&s.t.db.pool).await.unwrap();
+        s.bank.next(&[Fault::Before, Fault::Before]);
+        s.settle().await;
+        s.bank.calm();
+        assert_eq!((s.account(payment).let_go, s.alarms(id).await), (0, 1), "{cash}");
+        for _ in 0..2 {
+            s.later(25 * 60);
+            s.tick().await;
+            sqlx::query("update job set run_at = now() where kind = 'core.close_payment' and status = 'queued'")
+                .execute(&s.t.db.pool)
+                .await
+                .unwrap();
+            s.settle().await;
+        }
+        assert_eq!(s.account(payment).let_go, 18_000, "{cash}");
+        assert!(s.order(id).await.payments.iter().flat_map(|p| &p.operations).all(|x| x.state != "pending"), "{cash}");
+    }
 }
 /// The button was pressed, and then the money is not wanted any more: nothing is taken, whether the bank has heard of it or not,
 /// and nobody is alarmed.

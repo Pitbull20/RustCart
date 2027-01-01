@@ -80,7 +80,7 @@ impl Command for PayOrder {
 /// of them yet.
 async fn by_hand(ctx: &mut Ctx<'_>, order: Uuid) -> Result<(Uuid, i64)> {
     let left = sqlx::query_scalar!(
-        "select (o.total_minor - coalesce((select sum(p.captured_minor - p.charged_back_minor) from payment p where p.order_id = o.id), 0))::bigint as \"left!\"
+        "select (o.total_minor - coalesce((select sum(p.counts_minor) from payment p where p.order_id = o.id), 0))::bigint as \"left!\"
          from sales_order o where o.id = $1",
         order
     );
