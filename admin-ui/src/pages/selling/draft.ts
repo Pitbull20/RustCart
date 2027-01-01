@@ -72,7 +72,13 @@ export interface PaymentDraft extends Listed {
   note: Record<string, string>;
   instructions: Record<string, string>;
   hold_days: string;
+  /** These three are for the kind `module`: who takes the money, how, and how long the goods wait for it. */
+  provider: string;
+  method: string;
+  hold_minutes: string;
 }
+/** What the server takes if nothing is written. */
+const HOLD_MINUTES = "60";
 export interface ExtraDraft extends Listed {
   kind: ChargeKind;
   tax_class: string;
@@ -138,6 +144,9 @@ export const readPayment = (m: PaymentMethod, typed: Typed): PaymentDraft => ({
   note: m.note ?? {},
   instructions: m.instructions ?? {},
   hold_days: m.hold_days ? String(m.hold_days) : "",
+  provider: m.provider ?? "",
+  method: m.method ?? "",
+  hold_minutes: m.hold_minutes ? String(m.hold_minutes) : HOLD_MINUTES,
   enabled: m.enabled,
   when: readWhen(m.when, typed),
 });
@@ -218,11 +227,22 @@ export const shippingOf = ({ tariff, when, ...m }: ShippingDraft, currencies: st
   tariff: tariffOf(tariff, m.kind, currencies),
   when: whenOf(when, currencies),
 });
-export const paymentOf = ({ when, hold_days, ...m }: PaymentDraft, currencies: string[]): PaymentMethod => ({
-  ...m,
-  when: whenOf(when, currencies),
-  hold_days: m.kind !== "cod" && hold_days.trim() ? Number(hold_days) : null,
-});
+export function paymentOf(
+  { when, instructions, hold_days, provider, method, hold_minutes, ...m }: PaymentDraft,
+  currencies: string[],
+): PaymentMethod {
+  const online = m.kind === "module";
+  return {
+    ...m,
+    when: whenOf(when, currencies),
+    // Nobody could see or take back what stays hidden here, and customers would be shown it.
+    instructions: online ? {} : instructions,
+    hold_days: m.kind === "invoice" && hold_days.trim() ? Number(hold_days) : null,
+    hold_minutes: online && hold_minutes.trim() ? Number(hold_minutes) : null,
+    provider: online ? provider : null,
+    method: online ? method : "",
+  };
+}
 export const extraOf = ({ when, amounts, percent, kind, ...m }: ExtraDraft, currencies: string[]): ExtraCharge => ({
   ...m,
   rule: {
@@ -276,6 +296,9 @@ export const newPayment = (): PaymentDraft => ({
   note: {},
   instructions: {},
   hold_days: "",
+  provider: "",
+  method: "",
+  hold_minutes: HOLD_MINUTES,
   enabled: true,
   when: ALWAYS,
 });
@@ -305,6 +328,8 @@ export interface Words {
   nowhere: string;
   sameStep: string;
   prefix: string;
+  /** How long the goods may wait for a payment. */
+  minutes: string;
 }
 export interface Rules {
   currencies: string[];
@@ -406,9 +431,13 @@ export const checkShipping = (d: ShippingDraft, r: Rules): FieldErrors => ({
 });
 export function checkPayment(d: PaymentDraft, r: Rules): FieldErrors {
   const wrong = { ...checkLabel(d.label, r), ...checkWhen(d.when, r) };
-  const days = d.hold_days.trim();
-  if (d.kind !== "cod" && days && !(/^\d{1,3}$/.test(days) && Number(days) >= 1 && Number(days) <= 365))
-    wrong.hold_days = r.words.bad_number;
+  const within = (typed: string, least: number, most: number) =>
+    !typed.trim() || (/^\d{1,4}$/.test(typed.trim()) && Number(typed) >= least && Number(typed) <= most);
+  if (d.kind === "invoice" && !within(d.hold_days, 1, 365)) wrong.hold_days = r.words.bad_number;
+  if (d.kind === "module") {
+    if (!d.provider || !d.method) wrong.provider = r.words.required;
+    if (!within(d.hold_minutes, 30, 1440)) wrong.hold_minutes = r.words.minutes;
+  }
   return wrong;
 }
 export function checkExtra(d: ExtraDraft, r: Rules): FieldErrors {

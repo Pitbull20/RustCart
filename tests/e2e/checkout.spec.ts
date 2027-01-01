@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { type APIRequestContext, type Browser, expect, type Page, test } from "@playwright/test";
-import { accessible, fits, noted, SESSION, settled, watch } from "./helpers";
+import { accessible, fits, module, noted, OWNER, SESSION, settled, watch } from "./helpers";
 
 // From the cart to the order, and what happens to it afterwards. Runs last.
 
@@ -50,6 +51,7 @@ function selling(post = "60") {
       hold_days: 3,
       enabled: true,
     },
+    { id: id(13), kind: "module", provider: "core.trial", method: "card", label: { uk: "Карткою", en: "Card" }, enabled: true },
   ];
   const rest = { terms_page: null, order_prefix: "", tax_abroad: "home", price_abroad: "price", extras: [] };
   return { ask_phone: "needed", ...rest, shippings, payments };
@@ -386,6 +388,196 @@ test("the owner sends an order in two parcels and gets the money", async ({ brow
   await shop.reload();
   await expect(shop.getByRole("heading", { level: 1, name: "Замовлення виконано" })).toBeVisible();
   await expect(shop.getByText("Просила не дзвонити")).toHaveCount(0);
+});
+
+/** On the page of the bank, that only pretends. */
+async function toBank(shop: Page, name: string) {
+  await introduce(shop, name);
+  await shop.getByRole("radio", { name: "Самовивіз" }).check();
+  await expect(total(shop)).toHaveText("100 ₴");
+  await shop.getByRole("radio", { name: "Карткою" }).check();
+  await place(shop).click();
+  await expect(shop.getByRole("heading", { level: 1, name: "Пробна оплата" })).toBeVisible();
+}
+const unpaid = (shop: Page) => shop.getByRole("heading", { level: 1, name: "Лишилось оплатити" });
+
+test("a card: going back, a refusal, and the money", async ({ browser }) => {
+  const { shop, mistakes } = await buyer(browser, [0]);
+  await toBank(shop, "Карта Картківна");
+  await accessible(shop);
+  expect(await orders("Карта")).toMatchObject([{ payment_status: "unpaid", awaits_money: true }]);
+  // «Back» at the bank shows the order, and the button leads there again.
+  await shop.goBack();
+  await expect(unpaid(shop)).toBeVisible();
+  await accessible(shop);
+  await shop.getByRole("button", { name: "Оплатити" }).click();
+  await shop.getByRole("button", { name: "Банк відмовив" }).click();
+  await expect(unpaid(shop)).toBeVisible();
+  // The sign next to the cart still shows what is being bought, and the cart leads to the order too.
+  await shop.goto("/cart");
+  await expect(unpaid(shop)).toBeVisible();
+  await shop.getByRole("button", { name: "Оплатити" }).click();
+  await shop.getByRole("button", { name: /^Оплатити 100/ }).click();
+  await expect(thanks(shop)).toBeVisible();
+  await expect(shop.getByText("Отримали оплату 100 ₴")).toBeVisible();
+  await accessible(shop);
+  await shop.goto("/cart");
+  await expect(shop.getByRole("heading", { level: 1, name: "Кошик" })).toBeVisible();
+  expect(await orders("Карта")).toMatchObject([{ payment_status: "paid", awaits_money: false, test: true }]);
+  expect(mistakes).toEqual([]);
+});
+
+test("without scripts somebody changes their mind and then pays", async ({ browser }) => {
+  const { shop } = await buyer(browser, [0], { ...PHONE, javaScriptEnabled: false });
+  await introduce(shop, "Безскриптна Оля");
+  await shop.getByRole("radio", { name: "Самовивіз" }).check();
+  await shop.getByRole("radio", { name: "Карткою" }).check();
+  // The first press shows the new sum, as without scripts it always does.
+  await place(shop).click();
+  await place(shop).click();
+  await shop.getByRole("link", { name: "Вийти, не заплативши" }).click();
+  await expect(unpaid(shop)).toBeVisible();
+  await fits(shop);
+  await shop.getByRole("button", { name: "Змінити замовлення" }).click();
+  await expect(shop.getByLabel("Ім'я та прізвище")).toHaveValue("Безскриптна Оля");
+  await place(shop).click();
+  await shop.getByRole("button", { name: /^Оплатити 100/ }).click();
+  await expect(thanks(shop)).toBeVisible();
+  const both = await orders("Безскриптна");
+  expect(both.map((o: { state: string; payment_status: string }) => [o.state, o.payment_status])).toEqual([
+    ["open", "paid"],
+    ["cancelled", "unpaid"],
+  ]);
+});
+
+test("the page waits for a bank that thinks", async ({ browser }) => {
+  const { shop } = await buyer(browser, [0]);
+  await toBank(shop, "Довга Думка");
+  await shop.getByRole("button", { name: "Гроші прийдуть згодом" }).click();
+  await expect(shop.getByRole("heading", { name: "Банк обробляє оплату" })).toBeVisible();
+  // Nobody touches anything.
+  await expect(shop.getByText("Отримали оплату 100 ₴")).toBeVisible({ timeout: 40_000 });
+});
+
+test("the owner chooses who takes cards, and gives money back", async ({ browser }) => {
+  // A store begins without cards, and the trial is the only one who can take them here.
+  const { version, ...now } = await call("GET", `/stores/${store}/selling`);
+  await call("PUT", `/stores/${store}/selling`, { version, selling: { ...now, payments: now.payments.slice(0, 2) } });
+  await open(`/selling?store=${store}`);
+  await page.getByRole("button", { name: "Додати спосіб оплати" }).click();
+  let dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Коли покупець платить").selectOption({ label: "Карткою онлайн" });
+  await dialog.getByLabel("Хто приймає гроші").selectOption({ label: "Пробна оплата — Без справжніх грошей" });
+  await expect(dialog.getByText("Вимкніть цей спосіб перед відкриттям магазину")).toBeVisible();
+  await dialog.getByLabel("Назва").fill("Карткою");
+  await dialog.getByLabel("Скільки чекати на оплату, хвилин").fill("20");
+  await dialog.getByRole("button", { name: "Готово" }).click();
+  await expect(dialog.getByLabel("Скільки чекати на оплату, хвилин")).toHaveAttribute("aria-invalid", "true");
+  await dialog.getByLabel("Скільки чекати на оплату, хвилин").fill("45");
+  await accessible(page, "a way to pay by card");
+  await dialog.getByRole("button", { name: "Готово" }).click();
+  await page.getByRole("button", { name: "Зберегти" }).click();
+  await settled(page);
+
+  const { shop } = await buyer(browser, [1]);
+  await introduce(shop, "Повернена Ганна");
+  await shop.getByRole("radio", { name: "Кур'єр" }).check();
+  await shop.getByLabel("Місто").fill("Київ");
+  await shop.getByLabel("Вулиця").fill("Садова, 1");
+  await expect(total(shop)).toHaveText("290 ₴");
+  await shop.getByRole("radio", { name: "Карткою" }).check();
+  await place(shop).click();
+  await expect(shop.getByRole("heading", { level: 1, name: "Пробна оплата" })).toBeVisible();
+  const [{ id: order }] = await orders("повернена");
+  await open(`/orders/${order}`);
+  await expect(page.getByText(/Покупець пішов платити\. Листів ще ніхто не отримав; якщо не заплатить до/)).toBeVisible();
+  await accessible(page, "an order that waits for its money");
+  await shop.getByRole("button", { name: /^Оплатити 290/ }).click();
+  await expect(thanks(shop)).toBeVisible();
+  // The page of the owner learns it without being touched.
+  await expect(page.getByText("Отримано оплату")).toBeVisible({ timeout: 20_000 });
+
+  await page.getByRole("button", { name: "Повернути гроші" }).click();
+  dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Без доставки" }).click();
+  await expect(dialog.getByLabel("Скільки повернути, UAH")).toHaveValue("200,00");
+  await dialog.getByLabel("Скільки повернути, UAH").fill("300");
+  await dialog.getByRole("button", { name: "Повернути", exact: true }).click();
+  await expect(dialog.getByText("Лишилося 290 грн.")).toBeVisible();
+  await dialog.getByLabel("Скільки повернути, UAH").fill("40,50");
+  await dialog.getByLabel("Причина").fill("Подряпина");
+  await accessible(page, "giving money back");
+  await dialog.getByRole("button", { name: "Повернути", exact: true }).click();
+  await noted(page, "Повернення запрошено");
+  await expect(page.getByText(/^Гроші повернуто: 40,50/)).toBeVisible({ timeout: 20_000 });
+  await shop.reload();
+  await expect(shop.getByText("Повернули 40,50 ₴")).toBeVisible();
+
+  // The rest goes back together with the order.
+  await page.getByRole("button", { name: "Скасувати", exact: true }).click();
+  dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel(/^Повернути покупцеві 249,50/)).toBeChecked();
+  await dialog.getByRole("button", { name: "Скасувати замовлення" }).click();
+  await noted(page, "Замовлення скасовано");
+  await expect(page.getByText(/^Гроші повернуто: 249,50/)).toBeVisible({ timeout: 20_000 });
+  expect(await orders("повернена")).toMatchObject([{ state: "cancelled", payment_status: "refunded", test: true }]);
+  expect(errors).toEqual([]);
+});
+
+test("a module sends the customer to its bank with a form", async ({ browser }) => {
+  const origin = new URL(process.env.BASE_URL ?? "").origin;
+  await call("POST", "/auth/confirm", { password: OWNER.password });
+  const file = { name: "bank.rcm", mimeType: "application/zip", buffer: readFileSync(module("bank.rcm")) };
+  const multipart = { file, accept: "send_to:bank.example.com", allow_unsigned: "true" };
+  const r = await staff.post(`${API}/modules`, { multipart, headers: { origin } });
+  const said = await r.text();
+  // Already there when the tests are repeated on the same shop.
+  expect(r.ok() || said.includes("not_newer"), said).toBe(true);
+  const of = (all: { id: string; trouble: string | null }[]) => all.find((p) => p.id === "test.bank");
+  await expect.poll(async () => of(await call("GET", `/stores/${store}/payment-providers`))?.trouble).toBeNull();
+  const { version, ...now } = await call("GET", `/stores/${store}/selling`);
+  const bank = { id: id(14), kind: "module", provider: "test.bank", method: "card", label: { uk: "Банк", en: "Bank" }, enabled: true };
+  await call("PUT", `/stores/${store}/selling`, { version, selling: { ...now, payments: [bank, ...now.payments.slice(0, 2)] } });
+
+  const { shop, mistakes } = await buyer(browser, [0]);
+  let sent: URLSearchParams | undefined;
+  await shop.route("https://bank.example.com/**", (route) => {
+    sent = new URLSearchParams(route.request().postData() ?? "");
+    return route.fulfill({ contentType: "text/html; charset=utf-8", body: "<title>x</title><h1>Банк</h1>" });
+  });
+  await introduce(shop, "Банкова Люда");
+  await shop.getByRole("radio", { name: "Самовивіз" }).check();
+  await expect(total(shop)).toHaveText("100 ₴");
+  await expect(shop.getByRole("radio", { name: "Банк" })).toBeChecked();
+  await place(shop).click();
+  await expect(shop.getByRole("heading", { level: 1, name: "Банк" })).toBeVisible();
+  expect(Object.fromEntries(sent ?? [])).toMatchObject({
+    sum: "10000 UAH",
+    language: "uk",
+    news: `${origin}/hooks/test.bank/${store}`,
+    html: '"><script>alert(1)</script>',
+  });
+  // Going back does not throw them out again, and the button does.
+  await shop.goBack();
+  await expect(unpaid(shop)).toBeVisible();
+  const order = shop.url();
+  await shop.getByRole("button", { name: "Оплатити" }).click();
+  await expect(shop.getByRole("heading", { level: 1, name: "Банк" })).toBeVisible();
+  expect(mistakes).toEqual([]);
+  // The address that the bank sends people back to shows nobody's name.
+  const stranger = await browser.newContext();
+  const back = await stranger.newPage();
+  await back.goto(sent?.get("back") ?? "");
+  await expect(back.getByRole("heading", { level: 1, name: "Лишилось оплатити" })).toBeVisible();
+  await expect(back.getByText("Банкова Люда")).toHaveCount(0);
+  // Without scripts there is a button on the way.
+  const plain = await stranger.newPage();
+  await plain.route("**/theme/*.js", (route) => route.abort());
+  await plain.goto(`${order}?pay`);
+  await expect(plain.getByRole("heading", { level: 1, name: "Переходимо до оплати…" })).toBeVisible();
+  await accessible(plain, "on the way to the bank");
+  await expect(plain.getByRole("button", { name: "Перейти до оплати" })).toBeVisible();
+  await sell(selling());
 });
 
 test("a cancelled order gives its goods back, and is worked with on a phone", async ({ browser }) => {

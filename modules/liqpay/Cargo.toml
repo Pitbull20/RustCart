@@ -1,0 +1,27 @@
+[package]
+name = "liqpay"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+rustcart-sdk = { path = "../../sdk/rust" }
+base64 = "0.23"
+form_urlencoded = "1"
+humantime = "2"
+serde = { version = "1", features = ["derive"] }
+# Sums stay text all the way and never become floats.
+serde_json = { version = "1", features = ["arbitrary_precision"] }
+sha3 = "0.12"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[workspace]

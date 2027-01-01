@@ -6,6 +6,7 @@ pub mod guests;
 mod head;
 pub mod letters;
 mod page;
+pub mod pay;
 mod place;
 mod robots;
 
@@ -24,8 +25,10 @@ pub use guests::check_package;
 use page::{Address, Listing, Suggestions, View};
 use place::Place;
 use rc_app::content::layout::{self, PageKind, Preview, Whereabouts};
+use rc_app::order::payment::{self, Next, Step};
+use rc_app::order::{self, Holder};
 use rc_app::storefront::{self, Blocks, Checkout, Found, SortBy, Target, Tree, Visit};
-use rc_app::{App, AppError, Permission, Scope, Who, order};
+use rc_app::{App, AppError, Permission, Scope, Who};
 use rc_theme::OfStore;
 use serde::Serialize;
 use std::borrow::Cow;
@@ -107,6 +110,7 @@ async fn answer(web: &Web, who: &Who, uri: &Uri, headers: &HeaderMap, form: Opti
         return match asked {
             Asked::Cart if insider => act::act(web, who, &v, &place, headers, form).await,
             Asked::Checkout if insider => act::order(web, who, &v, headers, form).await,
+            Asked::Order(id, holder) => pay::act(web, who, &v, (id, holder), headers, form).await,
             _ => Ok(Problem::not_found().into_response()),
         };
     }
@@ -139,7 +143,7 @@ enum Asked {
     Compare,
     Cart,
     Checkout,
-    Order(Uuid),
+    Order(Uuid, Holder),
     Thing(Target),
     Nothing,
 }
@@ -147,7 +151,7 @@ impl Asked {
     async fn find(app: &App, v: &Visit, path: &str) -> Result<Self, AppError> {
         let path = path.to_lowercase();
         if let Some(token) = path.strip_prefix(storefront::CHECKOUT).and_then(|p| p.strip_prefix('/')) {
-            return Ok(order::open(app, token).map_or(Asked::Nothing, Asked::Order));
+            return Ok(order::open(app, token).map_or(Asked::Nothing, |(id, holder)| Asked::Order(id, holder)));
         }
         Ok(match path.strip_prefix(storefront::SEARCH) {
             _ if path.is_empty() => Asked::Home,
@@ -173,7 +177,7 @@ impl Asked {
             Asked::Thing(Target::Product(id)) => (PageKind::Product, Some(*id)),
             Asked::Thing(Target::Page(id)) => (PageKind::Page, Some(*id)),
             Asked::Thing(Target::Brand(_)) | Asked::Brands | Asked::Compare => return None,
-            Asked::Cart | Asked::Checkout | Asked::Order(_) | Asked::Suggestions | Asked::Nothing => return None,
+            Asked::Cart | Asked::Checkout | Asked::Order(..) | Asked::Suggestions | Asked::Nothing => return None,
         })
     }
 }
@@ -239,23 +243,18 @@ impl Shop<'_> {
                 self.show(StatusCode::OK, "compare", head::plain(v), &p.tree, &p)
             }
             Asked::Cart => {
+                // It is on its way to become an order, and only the customer knows whether it will.
+                if let Some(o) = pay::mine(self.web, v, self.headers).await?.filter(|o| o.waiting) {
+                    return Ok(act::to(&pay::address(self.web, v, o.order, Holder::Customer)));
+                }
                 let p = storefront::cart(app, v, act::token(self.web, self.headers)).await?;
-                let model = page::Cart { page: &p, note: place.query.note, checkout: v.link(storefront::CHECKOUT) };
+                let model = page::Cart { page: &p, note: self.note(act::NOTES), checkout: v.link(storefront::CHECKOUT) };
                 let mut r = self.show(StatusCode::OK, "cart", head::plain(v), &p.tree, &model)?;
                 act::correct_sign(self.web, self.headers, p.items, &mut r);
                 Ok(fresh(r))
             }
             Asked::Checkout => self.checkout().await,
-            Asked::Order(id) => {
-                let found = order::shown(app, id, Some(&v.locale)).await;
-                let p = match found {
-                    Ok(p) if p.store == v.front.id => p,
-                    Ok(_) | Err(AppError::NotFound(_)) => return self.missing().await,
-                    Err(e) => return Err(e),
-                };
-                let tree = storefront::menu(app, v).await?;
-                Ok(fresh(self.show(StatusCode::OK, "order", head::plain(v), &tree, &p)?))
-            }
+            Asked::Order(id, holder) => self.order(id, holder).await,
             Asked::Thing(Target::Product(id)) => {
                 match storefront::product(app, v, id, place.query.sku.as_deref(), self.may(Permission::CatalogRead)).await? {
                     Some(Found::Page(p)) => match self.elsewhere(&p.url) {
@@ -284,20 +283,85 @@ impl Shop<'_> {
         }
     }
 
+    /// A page says only what its own forms may have come to.
+    fn note(&self, of: &[&str]) -> Option<&'static str> {
+        self.place.query.note.filter(|n| of.contains(n))
+    }
+    async fn order(&self, id: Uuid, holder: Holder) -> Result<Response, AppError> {
+        let (web, v, query) = (self.web, self.v, &self.place.query);
+        let here = pay::address(web, v, id, holder);
+        let step = if query.pay || query.trial { payment::next_step(&web.app, id).await? } else { None };
+        if step.is_none()
+            && let Err(e) = web.till.look(id).await
+        {
+            // The page says what was known before.
+            tracing::warn!(order = %id, error = %e, "cannot ask about a payment");
+        }
+        let p = match order::shown(&web.app, id, Some(&v.locale)).await {
+            Ok(p) if p.store == v.front.id => p,
+            Ok(_) | Err(AppError::NotFound(_)) => return self.missing().await,
+            Err(e) => return Err(e),
+        };
+        if let Some(step) = &step {
+            return self.on_the_way(&p, step, here).await;
+        }
+        if query.pay || query.trial {
+            return Ok(act::to(&here));
+        }
+        let mine = pay::mine(web, v, self.headers).await?.filter(|m| m.order == id);
+        if holder == Holder::Passer && mine.is_some() {
+            return Ok(act::to(&pay::address(web, v, id, Holder::Customer)));
+        }
+        let mut p = if holder == Holder::Passer { p.for_a_passer() } else { p };
+        // Only the browser that has the cart can go back to it.
+        p.waiting &= mine.is_some();
+        let tree = storefront::menu(&web.app, v).await?;
+        let model = pay::Order { page: &p, note: self.note(pay::NOTES), url: here };
+        let mut r = fresh(self.show(StatusCode::OK, "order", head::plain(v), &tree, &model)?);
+        if mine.is_some_and(|m| !m.waiting) {
+            act::forget(web, &mut r);
+        }
+        Ok(r)
+    }
+    async fn on_the_way(&self, p: &order::OrderShown, Next { provider, step }: &Next, here: String) -> Result<Response, AppError> {
+        let tree = storefront::menu(&self.web.app, self.v).await?;
+        let pretends = matches!(step, Step::Go(to) if to.ends_with("?trial"));
+        if self.place.query.trial
+            && pretends
+            && let Some(sum) = &p.due
+        {
+            let model = pay::Trial { number: &p.number, sum, url: here };
+            return Ok(fresh(self.show(StatusCode::OK, "trial", head::plain(self.v), &tree, &model)?));
+        }
+        let Some(model) = pay::Leave::new(p, step).filter(|_| self.place.query.pay) else { return Ok(act::to(&here)) };
+        let mut r = fresh(self.show(StatusCode::OK, "pay", head::plain(self.v), &tree, &model)?);
+        if model.form.is_some() {
+            // The provider may lead the form further, and browsers look at every address on the way.
+            let there: String = self.web.till.sends_to(provider).iter().map(|d| format!(" https://{d}")).collect();
+            let policy = POLICY.replace("form-action 'self'", &format!("form-action 'self'{there}"));
+            r.headers_mut().insert(header::CONTENT_SECURITY_POLICY, HeaderValue::from_str(&policy).map_err(AppError::internal)?);
+        }
+        Ok(r)
+    }
+
     async fn checkout(&self) -> Result<Response, AppError> {
         let (v, query) = (self.v, &self.place.query);
-        match storefront::checkout(&self.web.app, v, act::token(self.web, self.headers), query.check).await? {
+        let offers = self.web.till.offers(v).await?;
+        match storefront::checkout(&self.web.app, v, act::token(self.web, self.headers), query.check, &offers).await? {
             Checkout::Page(p) => {
                 let countries = page::Country::named(&v.locale, &p.countries);
-                let model = page::Checkout { page: &p, note: query.note, url: v.link(storefront::CHECKOUT), countries };
+                let model = page::Checkout { page: &p, note: self.note(act::NOTES), url: v.link(storefront::CHECKOUT), countries };
                 let mut r = self.show(StatusCode::OK, "checkout", head::plain(v), &p.tree, &model)?;
                 act::correct_sign(self.web, self.headers, p.items, &mut r);
                 Ok(fresh(r))
             }
-            Checkout::Ordered(id) => Ok(act::ordered(self.web, v, id)),
+            Checkout::Ordered(id) => {
+                let waiting = pay::mine(self.web, v, self.headers).await?.is_some_and(|m| m.waiting);
+                Ok(if waiting { act::to(&pay::address(self.web, v, id, Holder::Customer)) } else { act::ordered(self.web, v, id) })
+            }
             // Somebody has just tried to order, and the cart says what is wrong with it.
             Checkout::NotReady => {
-                let note = query.note.map(|n| format!("?note={n}")).unwrap_or_default();
+                let note = self.note(act::NOTES).map(|n| format!("?note={n}")).unwrap_or_default();
                 Ok(act::to(&format!("{}{note}", v.link(storefront::CART))))
             }
         }

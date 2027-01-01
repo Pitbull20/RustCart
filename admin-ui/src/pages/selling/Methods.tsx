@@ -26,6 +26,8 @@ interface Props<T extends Listed> {
   icon?: LucideIcon;
   items: T[];
   summary: (item: T) => string;
+  /** What has to be seen at a glance, next to the name. */
+  mark?: (item: T) => ReactNode;
   errors: FieldErrors;
   /** May be absent: then nothing new can be made. */
   onAdd?: () => void;
@@ -92,6 +94,7 @@ export function Methods<T extends Listed>(p: Props<T>) {
                   <button type="button" className={css.said} onClick={() => p.onEdit(item)}>
                     <span className="strong">{called(item)}</span>
                     {!item.enabled && <span className="small soft"> ({s.off})</span>}
+                    {p.mark?.(item)}
                     <span className={css.summary}>{p.summary(item)}</span>
                   </button>
                   {!readOnly && (

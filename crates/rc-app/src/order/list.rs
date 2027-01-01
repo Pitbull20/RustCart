@@ -20,6 +20,8 @@ pub enum OrderFilter {
     Unpaid,
     Completed,
     Cancelled,
+    /// There is more money than there should be: somebody has paid twice, or for an order that is cancelled.
+    MoneyLeft,
 }
 pub struct ListOrders {
     /// A number, a name, an address of mail, digits of a phone.
@@ -40,6 +42,7 @@ pub struct OrderPage {
 pub struct OrderCounts {
     pub to_ship: i64,
     pub unpaid: i64,
+    pub money_left: i64,
 }
 #[derive(Serialize, utoipa::ToSchema)]
 pub struct OrderRow {
@@ -55,8 +58,12 @@ pub struct OrderRow {
     pub exponent: i16,
     /// `open`, `completed` or `cancelled`.
     pub state: String,
-    /// `unpaid`, `partially_paid`, `paid`, `overpaid`, `partially_refunded` or `refunded`.
+    /// `unpaid`, `pending`, `authorized`, `partially_paid`, `paid`, `overpaid`, `partially_refunded` or `refunded`.
     pub payment_status: String,
+    /// The customer has gone to pay and has not paid yet. Most of those who leave there never come back.
+    pub awaits_money: bool,
+    /// No real money has been paid.
+    pub test: bool,
     /// `unfulfilled`, `partial`, `fulfilled` or `not_required`.
     pub fulfillment_status: String,
     /// How it is paid, as the customer has seen it.
@@ -86,6 +93,7 @@ impl Query for ListOrders {
             OrderFilter::Unpaid => "unpaid",
             OrderFilter::Completed => "completed",
             OrderFilter::Cancelled => "cancelled",
+            OrderFilter::MoneyLeft => "money_left",
         };
         let limit = self.limit.clamp(1, 200);
         // A plan that suits all filters at once reads every order there is, so each list gets a plan of its own.
@@ -93,18 +101,20 @@ impl Query for ListOrders {
         let items = sqlx::query_as!(
             OrderRow,
             "select o.id, o.number, o.store_id as store, o.placed_at as \"placed_at: Time\", coalesce(o.address->>'name', '') as \"name!\", o.email, o.total_minor,
-                    o.currency as \"currency: String\", (select exponent from currency c where c.code = o.currency) as \"exponent!\", coalesce(o.address->>'kind', '') as \"place!\", o.state, o.payment_status, o.fulfillment_status,
+                    o.currency as \"currency: String\", (select exponent from currency c where c.code = o.currency) as \"exponent!\", coalesce(o.address->>'kind', '') as \"place!\", o.state, o.payment_status, o.fulfillment_status, o.awaits_money,
+                    exists (select from payment p where p.order_id = o.id and p.test and p.captured_minor + p.authorized_minor > 0) as \"test!\",
                     (select name from payment p where p.order_id = o.id order by p.created_at, p.id limit 1) as payment,
                     (select name from order_charge c where c.order_id = o.id and c.kind = 'shipping' limit 1) as shipping,
                     (select count(*) from order_line l where l.order_id = o.id) as \"lines!\"
              from sales_order o
              where ($1::uuid[] is null or o.store_id = any($1)) and ($2::uuid is null or o.store_id = $2) and ($7::text is null or o.search_text ilike $7) and o.search_text ilike all($3)
                and case $4 when 'open' then o.state = 'open'
-                           when 'to_ship' then o.state = 'open' and o.fulfillment_status in ('unfulfilled', 'partial') and (o.payment_status not in ('unpaid', 'partially_paid')
+                           when 'to_ship' then o.state = 'open' and o.fulfillment_status in ('unfulfilled', 'partial') and (o.payment_status not in ('unpaid', 'pending', 'partially_paid', 'refunded')
                                 or exists (select from payment p where p.order_id = o.id and p.module_id = 'core.cod'))
-                           when 'unpaid' then o.state = 'open' and o.payment_status in ('unpaid', 'partially_paid') and (o.fulfillment_status not in ('unfulfilled', 'partial')
+                           when 'unpaid' then o.state = 'open' and o.payment_status in ('unpaid', 'pending', 'partially_paid') and (o.fulfillment_status not in ('unfulfilled', 'partial')
                                 or not exists (select from payment p where p.order_id = o.id and p.module_id = 'core.cod'))
-                           when 'completed' then o.state = 'completed' when 'cancelled' then o.state = 'cancelled' else true end
+                           when 'completed' then o.state = 'completed' when 'cancelled' then o.state = 'cancelled'
+                           when 'money_left' then (o.payment_status = 'overpaid' or (o.state = 'cancelled' and o.payment_status in ('authorized', 'partially_paid', 'paid', 'partially_refunded'))) else true end
              order by o.placed_at desc, o.id desc limit $5 offset $6",
             visible.as_deref(),
             self.store,
@@ -120,11 +130,12 @@ impl Query for ListOrders {
             "select count(*) as \"n!\" from sales_order o
              where ($1::uuid[] is null or o.store_id = any($1)) and ($2::uuid is null or o.store_id = $2) and ($5::text is null or o.search_text ilike $5) and o.search_text ilike all($3)
                and case $4 when 'open' then o.state = 'open'
-                           when 'to_ship' then o.state = 'open' and o.fulfillment_status in ('unfulfilled', 'partial') and (o.payment_status not in ('unpaid', 'partially_paid')
+                           when 'to_ship' then o.state = 'open' and o.fulfillment_status in ('unfulfilled', 'partial') and (o.payment_status not in ('unpaid', 'pending', 'partially_paid', 'refunded')
                                 or exists (select from payment p where p.order_id = o.id and p.module_id = 'core.cod'))
-                           when 'unpaid' then o.state = 'open' and o.payment_status in ('unpaid', 'partially_paid') and (o.fulfillment_status not in ('unfulfilled', 'partial')
+                           when 'unpaid' then o.state = 'open' and o.payment_status in ('unpaid', 'pending', 'partially_paid') and (o.fulfillment_status not in ('unfulfilled', 'partial')
                                 or not exists (select from payment p where p.order_id = o.id and p.module_id = 'core.cod'))
-                           when 'completed' then o.state = 'completed' when 'cancelled' then o.state = 'cancelled' else true end",
+                           when 'completed' then o.state = 'completed' when 'cancelled' then o.state = 'cancelled'
+                           when 'money_left' then (o.payment_status = 'overpaid' or (o.state = 'cancelled' and o.payment_status in ('authorized', 'partially_paid', 'paid', 'partially_refunded'))) else true end",
             visible.as_deref(),
             self.store,
             &words,
@@ -135,9 +146,9 @@ impl Query for ListOrders {
         .await?;
         // Only among those that are open, and there are never many of them.
         let n = sqlx::query!(
-            "select count(*) filter (where o.fulfillment_status in ('unfulfilled', 'partial') and (o.payment_status not in ('unpaid', 'partially_paid')
+            "select count(*) filter (where o.fulfillment_status in ('unfulfilled', 'partial') and (o.payment_status not in ('unpaid', 'pending', 'partially_paid', 'refunded')
                         or exists (select from payment p where p.order_id = o.id and p.module_id = 'core.cod'))) as \"to_ship!\",
-                    count(*) filter (where o.payment_status in ('unpaid', 'partially_paid') and (o.fulfillment_status not in ('unfulfilled', 'partial')
+                    count(*) filter (where o.payment_status in ('unpaid', 'pending', 'partially_paid') and (o.fulfillment_status not in ('unfulfilled', 'partial')
                                 or not exists (select from payment p where p.order_id = o.id and p.module_id = 'core.cod'))) as \"unpaid!\"
              from sales_order o where o.state = 'open' and ($1::uuid[] is null or o.store_id = any($1)) and ($2::uuid is null or o.store_id = $2)",
             visible.as_deref(),
@@ -145,7 +156,16 @@ impl Query for ListOrders {
         )
         .fetch_one(&mut *db)
         .await?;
-        Ok(OrderPage { items, total, counts: OrderCounts { to_ship: n.to_ship, unpaid: n.unpaid } })
+        // They have an index of their own.
+        let money_left = sqlx::query_scalar!(
+            "select count(*) as \"n!\" from sales_order o where (o.payment_status = 'overpaid' or (o.state = 'cancelled' and o.payment_status in ('authorized', 'partially_paid', 'paid', 'partially_refunded')))
+               and ($1::uuid[] is null or o.store_id = any($1)) and ($2::uuid is null or o.store_id = $2)",
+            visible.as_deref(),
+            self.store
+        )
+        .fetch_one(&mut *db)
+        .await?;
+        Ok(OrderPage { items, total, counts: OrderCounts { to_ship: n.to_ship, unpaid: n.unpaid, money_left } })
     }
 }
 /// `+380 (67) 123` is looked for as `38067123`, because a phone is kept by its digits.

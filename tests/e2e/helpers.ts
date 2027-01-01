@@ -33,7 +33,10 @@ export function totp(secret: string, ahead = 0): string {
 /** Collects everything that a developer would see in red. Refusals of the server are not mistakes of the page. */
 export function watch(context: BrowserContext): string[] {
   const errors: string[] = [];
-  context.on("weberror", (e) => errors.push(`${e.error()}`));
+  context.on("weberror", (e) => {
+    // A page that leads further at once leaves before the browser has finished showing it. Nobody sees or misses that.
+    if (!`${e.error()}`.includes("Transition was")) errors.push(`${e.error()}`);
+  });
   context.on("console", (m) => {
     if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) errors.push(m.text());
   });

@@ -57,7 +57,9 @@ describe.skipIf(!code)("every code of the server has a text", () => {
     expect(missing([...chosen, ...chosen.map((c) => c.replace("create", "update"))], en.codes.actions)).toEqual([]);
   });
   test("background work", () => {
-    const kinds = [...all(/\.job\( ?"([\w.]+)"/g), ...all(/pub const [A-Z_]+: &str = "((?:catalog|core|module)\.\w+)"/g)];
+    const kinds = [...all(/\.job\( ?"([\w.]+)"/g), ...all(/pub const [A-Z_]+: &str = "((?:catalog|core|module)\.\w+)"/g)]
+      // The provider that only pretends is not a job, though it is named like one.
+      .filter((k) => k !== "core.trial");
     expect(missing(kinds, en.codes.work)).toEqual([]);
   });
   test("abilities and permissions of modules", () => {

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Tariff } from "../../api/client.gen";
-import { type Around, extraSummary, tariffSummary, whenSummary } from "./summary";
+import { type Around, extraSummary, providerOf, tariffSummary, whenSummary } from "./summary";
 
 const around: Around = {
   currency: "UAH",
@@ -65,4 +65,24 @@ test("conditions", () => {
   expect(whenSummary(when, nameOf, around)).toEqual(["від 500 ₴", "менше 900 ₴", "лише UA", "лише з Пошта", "лише з Рахунок"]);
   const rule = { kind: "payment" as const, amounts: { UAH: "30" }, percent: "2", when: { payments: ["p1"] } };
   expect(extraSummary({ rule }, nameOf, around)).toBe("30 ₴ + 2%, лише з Рахунок");
+});
+
+test("who takes the money online, and whether they can", () => {
+  const stripe = {
+    id: "rustcart.stripe",
+    name: { en: "Stripe" },
+    methods: { card: { en: "Card", uk: "Картка" } },
+    listens: true,
+    hook: "https://shop.example/hooks/rustcart.stripe/s",
+  };
+  const way = { provider: "rustcart.stripe", method: "card" };
+  expect(providerOf(way, [stripe], "uk")).toMatchObject({ name: "Stripe — Картка", broken: false });
+  expect(providerOf(way, [{ ...stripe, trouble: "it does not take UAH" }], "en")).toMatchObject({
+    name: "Stripe — Card",
+    broken: true,
+  });
+  expect(providerOf({ ...way, method: "bank" }, [stripe], "en")).toMatchObject({ name: "Stripe — bank", broken: true });
+  expect(providerOf(way, [], "uk")).toMatchObject({ name: "rustcart.stripe", broken: true });
+  // Until the list has come nobody knows, and nothing is marked.
+  expect(providerOf(way, undefined, "uk").broken).toBe(false);
 });

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update payment set asked_at = $2 where id = $1 and (asked_at is null or asked_at <= $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8df1a113f2f48a96e5d774923e8c2742636c957a735c6c98393ae9f0d7f2cff5"
+}

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into payment_transaction (id, payment_id, origin, kind, state, amount_minor, idempotency_key, actor, reason, notify, occurred_at)\n         values ($1, $2, 'core', $3, $4, $5, $1::uuid::text, $6, $7, $8, $9)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Int8",
+        "Text",
+        "Text",
+        "Bool",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b9573846db5b833d3e04dcbfb156c54c6160d4621ac3f5ac020ea101ef243e0c"
+}

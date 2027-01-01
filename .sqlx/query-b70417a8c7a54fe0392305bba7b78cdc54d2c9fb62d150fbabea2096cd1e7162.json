@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select (o.total_minor - coalesce((select sum(p.captured_minor - p.charged_back_minor) from payment p where p.order_id = o.id), 0))::bigint as \"left!\"\n         from sales_order o where o.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "left!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b70417a8c7a54fe0392305bba7b78cdc54d2c9fb62d150fbabea2096cd1e7162"
+}

@@ -120,7 +120,7 @@ export function Link({ to, onClick, ...rest }: { to: string } & Omit<AnchorHTMLA
   const go = (e: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(e);
     // Everything else — a new tab, a download — is the browser's business.
-    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || rest.target) return;
     e.preventDefault();
     void navigate(to);
   };

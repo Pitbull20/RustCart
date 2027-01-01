@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update sales_order set version = version + 1, updated_at = $2 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ed80efde639378aa884cbc9cff5b8bc0a2d86ca98f51b4c3e08d4bb9088fdfd3"
+}

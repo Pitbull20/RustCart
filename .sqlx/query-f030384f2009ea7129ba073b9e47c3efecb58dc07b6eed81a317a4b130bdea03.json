@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into payment (id, order_id, module_id, name, currency, amount_minor, state, created_at)\n         select $2, id, 'core.invoice', '', currency, $3, 'pending', $4 from sales_order where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f030384f2009ea7129ba073b9e47c3efecb58dc07b6eed81a317a4b130bdea03"
+}

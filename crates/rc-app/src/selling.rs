@@ -20,6 +20,8 @@ pub use rc_domain::quote::terms;
 
 /// Of each kind. Nobody can choose from more.
 const MOST: usize = 50;
+/// How long goods wait for somebody who has gone to pay by card.
+const HOLD_MINUTES: i32 = 60;
 const MOST_AREAS: usize = 100;
 const MOST_STEPS: usize = 50;
 const MOST_POSTCODES: usize = 500;
@@ -105,6 +107,15 @@ pub struct PaymentMethod {
     /// An order that has not been paid by then is cancelled, and its goods can be sold to others.
     #[serde(default)]
     pub hold_days: Option<i32>,
+    /// Who takes the money: a module, or `core.trial` that only pretends. Only of the kind `module`.
+    #[serde(default)]
+    pub provider: Option<String>,
+    /// One of the methods that the provider has.
+    #[serde(default)]
+    pub method: String,
+    /// The same as `hold_days` for those who pay at once: how long the goods wait for them, in minutes.
+    #[serde(default)]
+    pub hold_minutes: Option<i32>,
     pub enabled: bool,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
@@ -114,12 +125,15 @@ pub enum PaymentKind {
     Cod,
     /// To a bank account, before they are sent.
     Invoice,
+    /// At once, on a page of somebody who takes cards.
+    Module,
 }
 impl PaymentKind {
     pub fn key(self) -> &'static str {
         match self {
             PaymentKind::Cod => "cod",
             PaymentKind::Invoice => "invoice",
+            PaymentKind::Module => "module",
         }
     }
 }
@@ -142,7 +156,8 @@ pub(crate) async fn load(db: &mut PgConnection, store: Uuid, only_open: bool) ->
                             'when', conditions, 'enabled', enabled) order by position, id), '[]')
                  from shipping_method m where m.store_id = s.id and (m.enabled or not $2)) as \"shippings!\",
                 (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'kind', kind, 'label', label, 'note', note, 'instructions', instructions,
-                            'when', conditions, 'hold_days', hold_days, 'enabled', enabled) order by position, id), '[]')
+                            'when', conditions, 'hold_days', hold_days, 'provider', provider, 'method', method,
+                            'hold_minutes', hold_minutes, 'enabled', enabled) order by position, id), '[]')
                  from payment_method m where m.store_id = s.id and (m.enabled or not $2)) as \"payments!\",
                 (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'label', label, 'tax_class', tax_class_id, 'rule', rule, 'enabled', enabled) order by position, id), '[]')
                  from charge_rule m where m.store_id = s.id and (m.enabled or not $2)) as \"extras!\"
@@ -269,10 +284,11 @@ async fn write(ctx: &mut Ctx<'_>, store: Uuid, new: &SellingInput) -> Result<()>
     sqlx::query!("delete from payment_method where store_id = $1 and id <> all($2)", store, &ids).execute(&mut *ctx.db).await?;
     for (n, m) in new.payments.iter().enumerate() {
         let done = sqlx::query!(
-            "insert into payment_method (id, store_id, kind, label, note, instructions, conditions, hold_days, enabled, position)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+            "insert into payment_method (id, store_id, kind, label, note, instructions, conditions, hold_days, enabled, position, provider, method, hold_minutes)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
              on conflict (id) do update set kind = excluded.kind, label = excluded.label, note = excluded.note, instructions = excluded.instructions,
-                conditions = excluded.conditions, hold_days = excluded.hold_days, enabled = excluded.enabled, position = excluded.position
+                conditions = excluded.conditions, hold_days = excluded.hold_days, enabled = excluded.enabled, position = excluded.position,
+                provider = excluded.provider, method = excluded.method, hold_minutes = excluded.hold_minutes
              where payment_method.store_id = $2",
             m.id,
             store,
@@ -283,7 +299,10 @@ async fn write(ctx: &mut Ctx<'_>, store: Uuid, new: &SellingInput) -> Result<()>
             serde_json::to_value(&m.when)?,
             m.hold_days,
             m.enabled,
-            n as i32
+            n as i32,
+            m.provider,
+            m.method,
+            m.hold_minutes
         );
         foreign(done.execute(&mut *ctx.db).await?.rows_affected())?;
     }
@@ -384,13 +403,25 @@ impl Checker {
         if m.hold_days.is_some_and(|d| !(1..=365).contains(&d)) {
             return Err(invalid("bad_number", at("hold_days"), "from 1 to 365"));
         }
+        let by_module = m.kind == PaymentKind::Module;
+        if m.hold_minutes.is_some_and(|d| !(30..=1440).contains(&d)) {
+            return Err(invalid("bad_number", at("hold_minutes"), "from 30 to 1440"));
+        }
+        // Whether there is such a module is another question: it may be updated or switched off for a while.
+        let named = |s: &str| !s.is_empty() && s.len() <= 100 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b));
+        if by_module && !(m.provider.as_deref().is_some_and(named) && named(&m.method)) {
+            return Err(invalid("required", at("provider"), "who takes the money?"));
+        }
         Ok(PaymentMethod {
             label: self.languages.labels(&at("label"), &m.label, was.map(|o| &o.label), 100)?,
             note: self.optional(&at("note"), &m.note, was.map(|o| &o.note), 1000)?,
             instructions: self.optional(&at("instructions"), &m.instructions, was.map(|o| &o.instructions), 2000)?,
             when: self.when(&at("when"), &m.when, known)?,
             // Nobody is late with money that is given to the courier.
-            hold_days: m.hold_days.filter(|_| m.kind != PaymentKind::Cod),
+            hold_days: m.hold_days.filter(|_| m.kind == PaymentKind::Invoice),
+            hold_minutes: by_module.then(|| m.hold_minutes.unwrap_or(HOLD_MINUTES)),
+            provider: m.provider.clone().filter(|_| by_module),
+            method: if by_module { m.method.clone() } else { String::new() },
             ..m.clone()
         })
     }

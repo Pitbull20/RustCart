@@ -1,0 +1,16 @@
+{# Where the trial provider pretends to take money. #}
+{% extends "layouts/page.html" %}
+{% block title %}{{ t("trial-title") }} — {{ head.title }}{% endblock %}
+{% block main %}
+<section class="leaving">
+  <h1>{{ t("trial-title") }}</h1>
+  <p>{{ t("trial-about") }}</p>
+  <p>{{ t("order-number", number=page.number) }}, {{ page.sum|money }}</p>
+  <form method="post" action="{{ page.url }}" class="doors">
+    <button class="button" name="do" value="trial-pay">{{ t("trial-pay", sum=page.sum|money) }}</button>
+    <button class="quiet" name="do" value="trial-later">{{ t("trial-later") }}</button>
+    <button class="quiet" name="do" value="trial-decline">{{ t("trial-decline") }}</button>
+  </form>
+  <p class="later"><a href="{{ page.url }}">{{ t("trial-leave") }}</a></p>
+</section>
+{% endblock %}

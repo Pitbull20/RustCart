@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select distinct s.code from payment_method m join store s on s.id = m.store_id where m.provider = $1 and m.enabled and s.status = 'live' order by 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "code",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "code"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "88ba62371d602ee9eca6c7344dd8f13a2287b2211c5453ffc818e008304ad1d2"
+}

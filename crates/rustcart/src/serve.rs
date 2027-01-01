@@ -1,6 +1,7 @@
 //! Starting and stopping the server and the worker.
 
 use crate::{Result, backup, metrics, modules, open, prepare};
+use rc_app::order::payment::{self, Till};
 use rc_app::worker::{JobError, Worker};
 use rc_app::{App, AppError, Who, auth, staff, system};
 use rc_infra::Config;
@@ -26,9 +27,13 @@ async fn asked_to_stop() {
 fn themes(config: &Config) -> Result<rc_theme::Themes> {
     Ok(rc_theme::Themes::new(Some(config.data_dir.join("themes")))?)
 }
+fn till(app: &App, modules: &Modules, config: &Config) -> Till {
+    Till::new(app.clone(), Arc::new(modules.clone()), &config.public_url)
+}
 fn build_worker(app: &App, modules: &Modules, themes: rc_theme::Themes, config: &Config) -> Worker {
     let w = Worker::new(app.clone(), config.worker.concurrency, Duration::from_secs(config.worker.lease_seconds.max(10).into()));
     let w = Post { themes, public_url: config.public_url.clone() }.register(w);
+    let w = till(app, modules, config).register(w);
     let config = Arc::new(config.clone());
     modules.register(system::register(w)).job("core.backup", move |app, _, _| {
         let config = config.clone();
@@ -57,6 +62,7 @@ pub async fn serve(config: Config, with_worker: bool) -> Result {
     let worker = with_worker.then(|| tokio::spawn(build_worker(&app, &modules, themes.clone(), &config).run(stop.clone())));
     let web = Web {
         app: app.clone(),
+        till: till(&app, &modules, &config),
         modules,
         themes,
         wardrobe: Default::default(),
@@ -143,6 +149,15 @@ pub async fn doctor(config: Config) -> Result {
         let mode = std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(config.master_key_path())?.permissions()) & 0o077;
         say(mode == 0, "the master key is readable only by its owner".into());
     }
+    let trial = payment::on_trial(&app).await?;
+    say(
+        trial.is_empty(),
+        if trial.is_empty() {
+            "no open store takes trial payments".into()
+        } else {
+            format!("trial payments are on in {}: anybody can order there without paying", trial.join(", "))
+        },
+    );
     let dump = std::process::Command::new("pg_dump").arg("--version").output();
     say(dump.is_ok(), "pg_dump is available for backups".into());
     let h = app.query(&Who::system(), &system::GetHealth).await?;

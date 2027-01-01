@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ head.title }}{% endblock %}</title>
+  {% block meta %}{% endblock %}
   {% if head.description %}<meta name="description" content="{{ head.description }}">{% endif %}
   {% if head.noindex %}<meta name="robots" content="noindex">{% endif %}
   {% if head.canonical %}<link rel="canonical" href="{{ head.canonical }}">

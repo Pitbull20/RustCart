@@ -5,7 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
  * Needs a running server with an empty shop:
  *   BASE_URL    its address, for example http://dev:8080/
  *   OWNER_LINK  the link for creating the owner, which the server prints on the first start
- *   MODULES     a folder with flat-rate.rcm, nova-post.rcm and faq.rcm
+ *   MODULES     a folder with flat-rate.rcm, nova-post.rcm, faq.rcm and bank.rcm
  *   OUT         a folder for pictures and traces, `results` by default
  */
 export default defineConfig({

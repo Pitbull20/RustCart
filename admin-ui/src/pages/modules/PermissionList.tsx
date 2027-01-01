@@ -1,4 +1,15 @@
-import { Bell, Boxes, Database, Globe, type LucideIcon, Package, ShoppingCart, StickyNote, UserRound } from "lucide-react";
+import {
+  Bell,
+  Boxes,
+  Database,
+  ExternalLink,
+  Globe,
+  type LucideIcon,
+  Package,
+  ShoppingCart,
+  StickyNote,
+  UserRound,
+} from "lucide-react";
 import type { Asked } from "../../api/client.gen";
 import { useI18n } from "../../i18n";
 import { Badge } from "../../ui/Bits";
@@ -8,6 +19,7 @@ import css from "./PermissionList.module.css";
 
 const icons: Record<string, LucideIcon> = {
   net: Globe,
+  send_to: ExternalLink,
   kv: StickyNote,
   db: Database,
   events: Bell,

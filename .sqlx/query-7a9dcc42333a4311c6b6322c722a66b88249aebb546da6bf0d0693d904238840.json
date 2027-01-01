@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select e.id from provider_event e join module m on m.id = e.module_id and m.state in ('active', 'degraded')\n             where e.state = 'received' and e.received_at between $1 and $2 and not exists (select from job j\n                where j.kind = $3 and j.unique_key = e.id::text and (j.status in ('queued', 'running') or (j.status = 'dead' and j.finished_at > $4)))\n             order by e.received_at limit 500",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "provider_event",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7a9dcc42333a4311c6b6322c722a66b88249aebb546da6bf0d0693d904238840"
+}

@@ -1,13 +1,14 @@
 //! Forms of the shop: what goes into the cart and what is done there. They are plain forms, so everything works
 //! without scripts; a script sends the same and shows a part of the same answer.
 
+use super::pay;
 use super::place::Place;
 use crate::Web;
 use crate::session::cookie;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use rc_app::cart::{self, AddToCart, Changed, SetQuantity, UseCode, use_code};
-use rc_app::order::{self, PlaceOrder};
+use rc_app::order::{Holder, PlaceOrder};
 use rc_app::storefront::{self, Form, SaveForm, Visit};
 use rc_app::{AppError, Who};
 use rust_decimal::Decimal;
@@ -45,7 +46,7 @@ pub fn correct_sign(web: &Web, headers: &HeaderMap, there: i64, r: &mut Response
 }
 
 /// The cart has become an order, and the next thing goes into a new one.
-fn forget(web: &Web, r: &mut Response) {
+pub fn forget(web: &Web, r: &mut Response) {
     set(web, r, name(web), "");
     set(web, r, SIGN, "0");
 }
@@ -103,7 +104,10 @@ pub async fn order(web: &Web, who: &Who, v: &Visit, headers: &HeaderMap, body: &
         return Ok(to(&format!("{page}#delivery")));
     }
     let seen = sent.get("seen").cloned().unwrap_or_default();
-    match web.app.execute(who, &PlaceOrder { v: v.clone(), token, form, seen }).await {
+    let offers = web.till.offers(v).await?;
+    match web.app.execute(who, &PlaceOrder { v: v.clone(), token, form, seen, offers }).await {
+        // The cart stays with the browser: whoever presses «back» at the bank finds everything as it was.
+        Ok(placed) if placed.to_pay => pay::begin(web, who, v, placed.order, Holder::Customer).await,
         Ok(placed) => Ok(ordered(web, v, placed.order)),
         // The page finds the same again and says it next to the fields.
         Err(AppError::Invalid { .. }) => Ok(to(&format!("{page}?check=1"))),
@@ -114,7 +118,7 @@ pub async fn order(web: &Web, who: &Who, v: &Visit, headers: &HeaderMap, body: &
     }
 }
 pub fn ordered(web: &Web, v: &Visit, id: Uuid) -> Response {
-    let mut r = to(&format!("{}/{}", v.link(storefront::CHECKOUT), order::link(&web.app, id)));
+    let mut r = to(&pay::address(web, v, id, Holder::Customer));
     forget(web, &mut r);
     r
 }

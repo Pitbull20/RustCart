@@ -66,6 +66,7 @@ impl Modules {
         }
         // What blocks say depends on them, and the owner is going to look right away.
         self.kept().drop_tag(id, "");
+        self.offer_memory().forget(id);
         Ok(drop_tag(&app.db, id, "").await?)
     }
 }

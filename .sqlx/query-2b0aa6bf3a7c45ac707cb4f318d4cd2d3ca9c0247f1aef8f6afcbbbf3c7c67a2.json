@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select p.order_id from payment p join sales_order o on o.id = p.order_id\n             where p.id = $1 and p.module_id = $2 and ($3::uuid is null or o.store_id = $3)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "order_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "order_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2b0aa6bf3a7c45ac707cb4f318d4cd2d3ca9c0247f1aef8f6afcbbbf3c7c67a2"
+}

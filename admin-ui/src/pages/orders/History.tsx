@@ -1,4 +1,22 @@
-import { Ban, Banknote, Mail, MailX, NotebookPen, Package, Send, ShoppingBag } from "lucide-react";
+import {
+  Ban,
+  Banknote,
+  CircleQuestionMark,
+  CircleX,
+  Hourglass,
+  LockKeyhole,
+  LockOpen,
+  Mail,
+  MailX,
+  NotebookPen,
+  Package,
+  RotateCcw,
+  Send,
+  ShieldCheck,
+  ShoppingBag,
+  TriangleAlert,
+  Undo2,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import * as api from "../../api/client.gen";
 import { useCanIn } from "../../app/access";
@@ -16,6 +34,23 @@ import { isPickup } from "./state";
 const ICONS: Record<string, typeof Mail> = {
   placed: ShoppingBag,
   paid: Banknote,
+  authorized: LockKeyhole,
+  processing: Hourglass,
+  payment_failed: CircleX,
+  refund_asked: Undo2,
+  refunded: Undo2,
+  refund_failed: TriangleAlert,
+  refund_unclear: CircleQuestionMark,
+  capture_failed: TriangleAlert,
+  capture_unclear: CircleQuestionMark,
+  hold_lost: TriangleAlert,
+  overpaid: TriangleAlert,
+  payment_unclear: CircleQuestionMark,
+  chargeback: TriangleAlert,
+  chargeback_won: ShieldCheck,
+  let_go: LockOpen,
+  money_left: TriangleAlert,
+  revived: RotateCcw,
   shipped: Package,
   cancelled: Ban,
   note: NotebookPen,
@@ -106,15 +141,6 @@ function Said({ order, event: e }: { order: api.OrderView; event: api.OrderEvent
   const text = (key: string) => (typeof e.data[key] === "string" ? (e.data[key] as string) : "");
   const title = <span className="strong">{named(o.events, e.kind)}</span>;
   switch (e.kind) {
-    case "paid": {
-      const sum = e.data.amount_minor;
-      return (
-        <span>
-          {title}
-          {typeof sum === "number" && <>: {f.minor(sum, order.currency)}</>}
-        </span>
-      );
-    }
     case "shipped": {
       const s = order.shipments.find((x) => x.id === e.data.shipment);
       const how = s ? [s.carrier, s.tracking_no].filter(Boolean).join(", ") : "";
@@ -125,8 +151,10 @@ function Said({ order, event: e }: { order: api.OrderView; event: api.OrderEvent
         </span>
       );
     }
-    case "cancelled":
-      return <span className="strong">{e.data.late === true ? o.lateEvent : o.events.cancelled}</span>;
+    case "cancelled": {
+      const why = e.data.late === true ? o.lateEvent : e.data.changed === true ? o.changedEvent : o.events.cancelled;
+      return <span className="strong">{why}</span>;
+    }
     case "note":
       return <span className="strong">{e.customer_visible ? o.messageEvent : o.events.note}</span>;
     case "letter":
@@ -155,7 +183,15 @@ function Said({ order, event: e }: { order: api.OrderView; event: api.OrderEvent
         </span>
       );
     }
-    default:
-      return title;
+    default: {
+      // Whatever has happened to money says how much.
+      const sum = e.data.amount_minor;
+      if (typeof sum !== "number" || sum <= 0) return title;
+      return (
+        <span>
+          {title}: {f.minor(sum, order.currency)}
+        </span>
+      );
+    }
   }
 }

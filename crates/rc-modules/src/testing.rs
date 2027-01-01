@@ -17,8 +17,11 @@ use std::sync::Arc;
 pub const NOVA_POST: &str = "modules/nova-post";
 pub const FLAT_RATE: &str = "modules/flat-rate";
 pub const FAQ: &str = "modules/faq";
+pub const STRIPE: &str = "modules/stripe";
+pub const LIQPAY: &str = "modules/liqpay";
 /// Small, so that tests can fill it.
 pub const TABLES: u64 = 20 << 20;
+pub const BANK: &str = "crates/rc-modules/tests/bank";
 pub const HOSTILE: &str = "crates/rc-modules/tests/hostile";
 
 /// Files of a module from its source folder and from `RUSTCART_WASM`, where `tests/build.sh` puts components.

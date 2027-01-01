@@ -18,6 +18,8 @@ pub struct OrderView {
     pub state: String,
     pub payment_status: String,
     pub fulfillment_status: String,
+    /// The customer has gone to pay and has not paid yet. Nobody has written to them.
+    pub awaits_money: bool,
     pub email: String,
     pub phone: String,
     pub locale: String,
@@ -92,16 +94,43 @@ pub struct OrderTax {
     pub base_minor: i64,
     pub amount_minor: i64,
 }
-#[derive(Serialize, utoipa::ToSchema)]
+#[derive(Debug, Serialize, utoipa::ToSchema)]
 pub struct OrderPayment {
     pub id: Uuid,
-    /// `core.cod` or `core.invoice`.
+    /// `core.cod`, `core.invoice`, `core.trial` or a module.
     pub module: String,
+    /// Empty if the money has come in another way than the customer has chosen.
     pub name: String,
+    /// `created`, `action_required`, `pending`, `authorized`, `captured`, `failed` or `cancelled`.
     pub state: String,
     pub amount_minor: i64,
+    /// Held at the bank of the customer, and not taken yet.
+    pub authorized_minor: i64,
     pub captured_minor: i64,
     pub refunded_minor: i64,
+    pub charged_back_minor: i64,
+    /// No real money.
+    pub test: bool,
+    /// What the provider calls it.
+    pub reference: Option<String>,
+    /// The first goes first.
+    pub operations: Vec<OrderOperation>,
+}
+#[derive(Debug, Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct OrderOperation {
+    pub id: Uuid,
+    /// `authorize`, `capture`, `refund`, `void`, `chargeback` or `chargeback_reversal`.
+    pub kind: String,
+    /// `pending`, `succeeded` or `failed`.
+    pub state: String,
+    pub amount_minor: i64,
+    pub reference: Option<String>,
+    /// Why it has failed, or why nobody knows yet.
+    pub error: Option<String>,
+    pub reason: String,
+    /// Nobody knows how it has ended, and whoever has looked into the account of the provider may say it.
+    pub can_settle: bool,
+    pub at: Time,
 }
 #[derive(Serialize, utoipa::ToSchema)]
 pub struct OrderShipment {
@@ -122,7 +151,8 @@ pub struct ShippedLine {
 pub struct OrderEvent {
     pub id: Uuid,
     pub at: Time,
-    /// `placed`, `paid`, `shipped`, `cancelled`, `note`, `letter` or `no_letter`.
+    /// `placed`, `paid`, `authorized`, `processing`, `payment_failed`, `refund_asked`, `refunded`, `refund_failed`, `refund_unclear`, `chargeback`,
+    /// `chargeback_won`, `let_go`, `money_left`, `revived`, `shipped`, `cancelled`, `note`, `letter` or `no_letter`.
     pub kind: String,
     pub customer_visible: bool,
     pub message: String,
@@ -145,10 +175,12 @@ impl Query for GetOrder {
     }
     async fn run(&self, ctx: &ReadCtx<'_>) -> Result<OrderView> {
         let visible = ctx.who.actor.visible_stores(Self::PERMISSION);
-        let mut db = ctx.db.acquire().await?;
+        // All of it as it was at one moment. A bank may answer in between, and then the history would say what the version does
+        // not know of yet: the next step of whoever looks at it would be refused.
+        let mut db = ctx.db.begin_with("begin isolation level repeatable read read only").await?;
         let o = sqlx::query!(
             "select o.id, o.number, o.store_id, o.state, o.payment_status, o.fulfillment_status, o.email, o.phone, o.address, o.comment, o.prices_include_tax,
-                    o.net_minor, o.tax_minor, o.total_minor, o.version, o.locale as \"lang: String\", o.currency as \"money: String\", host(o.customer_ip) as ip,
+                    o.net_minor, o.tax_minor, o.total_minor, o.version, o.awaits_money, o.locale as \"lang: String\", o.currency as \"money: String\", host(o.customer_ip) as ip,
                     (select exponent from currency c where c.code = o.currency) as \"exponent!\", o.placed_at as \"placed: Time\", o.payment_due_at as \"due: Time\",
                     (select count(*) from sales_order e where lower(e.email) = lower(o.email) and (e.placed_at, e.id) < (o.placed_at, o.id)
                        and ($2::uuid[] is null or e.store_id = any($2))) as \"earlier!\"
@@ -197,9 +229,13 @@ impl Query for GetOrder {
         )
         .fetch_all(&mut *db)
         .await?;
-        let payments = sqlx::query_as!(
-            OrderPayment,
-            "select id, module_id as module, name, state, amount_minor, captured_minor, refunded_minor from payment where order_id = $1 order by created_at, id",
+        let payments = sqlx::query!(
+            "select p.id, p.module_id, p.name, p.state, p.amount_minor, p.authorized_minor, p.captured_minor, p.refunded_minor, p.charged_back_minor, p.test, p.provider_ref,
+                    (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'kind', t.kind, 'state', t.state, 'amount_minor', t.amount_minor, 'reference', t.provider_ref,
+                            'error', t.error, 'reason', t.reason, 'at', t.occurred_at,
+                            'can_settle', t.state = 'pending' and (t.kind = 'refund' or (t.kind = 'capture' and t.origin = 'core'))) order by t.occurred_at, t.id), '[]')
+                     from payment_transaction t where t.payment_id = p.id) as \"operations!\"
+             from payment p where p.order_id = $1 order by p.created_at, p.id",
             o.id
         )
         .fetch_all(&mut *db)
@@ -223,6 +259,26 @@ impl Query for GetOrder {
         .fetch_all(&mut *db)
         .await?;
         Ok(OrderView {
+            payments: payments
+                .into_iter()
+                .map(|p| {
+                    Ok(OrderPayment {
+                        id: p.id,
+                        module: p.module_id,
+                        name: p.name,
+                        state: p.state,
+                        amount_minor: p.amount_minor,
+                        authorized_minor: p.authorized_minor,
+                        captured_minor: p.captured_minor,
+                        refunded_minor: p.refunded_minor,
+                        charged_back_minor: p.charged_back_minor,
+                        test: p.test,
+                        reference: p.provider_ref,
+                        operations: serde_json::from_value(p.operations)?,
+                    })
+                })
+                .collect::<Result<_>>()?,
+            awaits_money: o.awaits_money,
             shipments: shipments
                 .into_iter()
                 .map(|s| {
@@ -263,7 +319,6 @@ impl Query for GetOrder {
             charges,
             discounts,
             taxes,
-            payments,
             events,
         })
     }

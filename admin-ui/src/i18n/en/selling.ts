@@ -93,10 +93,11 @@ export default {
     empty: "There are no ways to pay yet",
     emptyText: "Without them nobody can place an order. Payment on delivery is the easiest to begin with.",
     kind: "When the customer pays",
-    kinds: { cod: "On delivery", invoice: "In advance, to your bank account" },
+    kinds: { cod: "On delivery", invoice: "In advance, to your bank account", module: "Online, by card" },
     kindAbout: {
       cod: "The courier, the post office or you take the money. Such an order can be sent at once.",
       invoice: "The customer sends the money, and you mark that it has come.",
+      module: "The customer pays at once on the page of the payment system, and the money is written down by itself.",
     },
     nameHint: "The customer sees it, for example “On delivery” or “Bank transfer”.",
     noteHint: "Stands under the name, for example “In cash or by card”.",
@@ -107,6 +108,21 @@ export default {
     holdHint:
       "Then an unpaid order cancels itself, and others can buy the goods again. Empty means that we wait as long as it takes.",
     holdShort: (days: number) => n(days, { one: "waits for the money for # day", other: "waits for the money for # days" }),
+    provider: "Who takes the money",
+    gone: (id: string) =>
+      `There is no “${id}” now: the module is not installed or is switched off. Until then customers do not see this way to pay.`,
+    trouble: "Nobody can pay this way now",
+    broken: "does not work",
+    moduleSettings: "Settings of the module (in a new tab)",
+    trial: "Trial payment",
+    trialAbout: "Nobody takes any money. Switch this way off before you open the shop.",
+    hook: "Address for notifications",
+    hookHint:
+      "Write it in the account of the payment system. Without it the shop asks about payments by itself, only more slowly.",
+    noModules: "To take cards, install a payment module and switch it on.",
+    toModules: "Open modules (in a new tab)",
+    wait: "How long to wait for the payment, minutes",
+    waitHint: "From 30 to 1440. Then an unpaid order cancels itself, and others can buy the goods again.",
   },
   extras: {
     title: "Extra charges",
@@ -170,6 +186,7 @@ export default {
     restTwice: "The rest of the world is in another destination already.",
     nowhere: "It says that you deliver nowhere. Leave at least one destination or switch this way off.",
     sameStep: "There is such a step already.",
+    minutes: "From 30 to 1440 minutes.",
     prefix: "Up to 10 letters, digits and - _ /",
   },
 

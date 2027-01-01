@@ -1,0 +1,10 @@
+{# To the owner: something has happened to the money that only a person can decide about. #}
+{% extends "mail/layout.html" %}
+{% block subject %}{{ t("mail-" ~ (step.kind|replace("_", "-")) ~ "-subject", number=order.number) }}{% endblock %}
+{% block main %}
+<h1 style="margin:0 0 12px;font-size:26px;line-height:1.15">{{ t("mail-" ~ (step.kind|replace("_", "-")) ~ "-subject", number=order.number) }}</h1>
+{% if step.amount %}<p style="margin:0 0 12px;font-size:20px"><strong>{{ step.amount|money }}</strong>{% if order.payment %} · {{ order.payment }}{% endif %}</p>{% endif %}
+<p style="margin:0 0 20px">{{ t("mail-" ~ (step.kind|replace("_", "-"))) }}</p>
+{% if step.message %}<p style="margin:0 0 20px;padding:12px 16px;background:{{ settings.wall }}">{{ step.message|lines }}</p>{% endif %}
+{% include "partials/mail-button.html" %}
+{% endblock %}

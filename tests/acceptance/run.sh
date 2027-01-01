@@ -42,7 +42,7 @@ echo "== modules for the browser tests"
 mkdir -p "$work/modules"
 docker build -q -t rustcart-test-modules -f tests/acceptance/modules.Dockerfile . > /dev/null
 docker run --rm --user "$(id -u):$(id -g)" -v "$work/modules:/out" rustcart-test-modules sh -c 'cp -r /modules/. /out/'
-for m in flat-rate nova-post faq hostile; do
+for m in flat-rate nova-post faq stripe liqpay bank hostile; do
   one cp "$work/modules/$m" app:/tmp/"$m" > /dev/null 2>&1
   one exec -T app rustcart module pack "/tmp/$m" --out "/tmp/$m.rcm" > /dev/null
   one cp "app:/tmp/$m.rcm" "$work/modules/$m.rcm" > /dev/null 2>&1

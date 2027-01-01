@@ -18,7 +18,7 @@ const { btree_gin } = await load('@electric-sql/pglite/contrib/btree_gin');
 const db = new PGlite({ extensions: { pg_trgm, btree_gist, btree_gin } });
 console.log((await db.query('select version()')).rows[0].version.split(' on ')[0]);
 // Платформа й основа каталогу вже стали міграціями, решта — проєкт майбутніх етапів.
-const migrated = ['0001_platform', '0003_catalog', '0004_storefront', '0006_search', '0007_content', '0008_themes', '0009_brands_and_relations', '0010_module_blocks', '0011_cart', '0012_orders'].map((f) => join(here, `../crates/rc-db/migrations/${f}.sql`));
+const migrated = ['0001_platform', '0003_catalog', '0004_storefront', '0006_search', '0007_content', '0008_themes', '0009_brands_and_relations', '0010_module_blocks', '0011_cart', '0012_orders', '0013_payments'].map((f) => join(here, `../crates/rc-db/migrations/${f}.sql`));
 for (const f of [...migrated, ...readdirSync(here).filter((f) => f.endsWith('.sql')).sort().map((f) => join(here, f))]) {
   await db.exec(readFileSync(f, 'utf8'));
   console.log('ok   схема', f.split(/[\\/]/).pop());
@@ -121,6 +121,20 @@ await rejects('два повернення разом більші за спис
   const p = await pay(tx, (await order(tx)).o); await txn(tx, p, 'capture', 5000);
   for (const x of [3000, 3000]) await txn(tx, p, 'refund', x, { origin: 'core', state: 'pending' });
 });
+await accepts('пізня відповідь про наше повернення записується, навіть якщо власник уже повернув сам', async (tx) => {
+  const p = await pay(tx, (await order(tx)).o); await txn(tx, p, 'capture', 5000);
+  await txn(tx, p, 'refund', 4000, { origin: 'core', state: 'pending', ref: null }); await txn(tx, p, 'refund', 5000);
+  await tx.query(`update payment_transaction set state='succeeded' where payment_id=$1 and origin='core'`, [p]);
+  expect('повернено', (await one(tx, `select refunded_minor r from payment where id=$1`, [p])).r, 9000);
+});
+await rejects('повернути те, що вже забрав банк', /refund exceeds/, async (tx) => {
+  const p = await pay(tx, (await order(tx)).o); await txn(tx, p, 'capture', 5000); await txn(tx, p, 'chargeback', 5000);
+  await txn(tx, p, 'refund', 1000, { origin: 'core', state: 'pending' });
+});
+await accepts('відпущене більше не заблоковане', async (tx) => {
+  const p = await pay(tx, (await order(tx)).o); await txn(tx, p, 'authorize', 12000); await txn(tx, p, 'void', 12000);
+  expect('заблоковано', (await one(tx, `select authorized_minor a from payment where id=$1`, [p])).a, 0);
+});
 await accepts('запізніле «списано» не стирає повернення', async (tx) => {
   const p = await pay(tx, (await order(tx)).o);
   await txn(tx, p, 'capture', 12000, { ref: 'ch_1' }); await txn(tx, p, 'refund', 5000, { ref: 're_1' });
@@ -134,9 +148,9 @@ await accepts('переплату й чарджбек записано як фа
 });
 await accepts('збереження картки з нульовою сумою', async (tx) => pay(tx, (await order(tx)).o, 0, 'setup'));
 await rejects('звичайний платіж на нуль', /payment_amount/, async (tx) => pay(tx, (await order(tx)).o, 0));
-const hook = (tx, state, ext) => tx.query(`insert into provider_event(id,module_id,store_id,external_id,headers,body,state) values ($1,'m',$2,$3,'{}','',$4)`, [uuid(), S, ext, state]);
-await accepts('вебхук зберігається до перевірки підпису', async (tx) => { await hook(tx, 'received', null); await hook(tx, 'received', null); });
-await rejects('той самий вебхук оброблено двічі', /provider_event_once/, async (tx) => { await hook(tx, 'verified', 'evt_1'); await hook(tx, 'verified', 'evt_1'); });
+const hook = (tx, size = 0) => tx.query(`insert into provider_event(id,module_id,store_id,headers,body) values ($1,'m',$2,'[]',$3)`, [uuid(), S, Buffer.alloc(size)]);
+await accepts('повідомлення провайдера зберігається до перевірки підпису', async (tx) => { await hook(tx); await hook(tx); });
+await rejects('повідомлення, більше за дозволене', /provider_event_body_check/, (tx) => hook(tx, 300000));
 
 // ---------- Відвантаження, повернення товару й коштів ----------
 const ship = async (tx, so, l, qty, refused = 0) => {

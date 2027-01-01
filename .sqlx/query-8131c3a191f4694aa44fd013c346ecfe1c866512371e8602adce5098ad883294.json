@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select p.order_id from payment p where p.id = $1\n               and (p.authorized_minor > 0 or exists (select from payment_transaction t where t.payment_id = p.id and t.state = 'pending'))\n               and (select max(t.occurred_at) from payment_transaction t where t.payment_id = p.id) < $2::timestamptz - interval '14 days'\n               and not exists (select from order_event e where e.order_id = p.order_id and e.kind = 'payment_unclear' and e.data->>'payment' = p.id::text)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "order_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "order_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "8131c3a191f4694aa44fd013c346ecfe1c866512371e8602adce5098ad883294"
+}

@@ -294,6 +294,16 @@ export interface CancelOrder {
   notify?: boolean;
   /** The customer sees it. */
   reason?: string;
+  /** Give back everything that has been paid. */
+  refund?: boolean;
+  version?: number | null;
+}
+
+/**
+ * Takes the money that is held at the bank of the customer: all of it. Whoever wants less gives the rest back, and everybody
+ * sees why.
+ */
+export interface CaptureOrder {
   version?: number | null;
 }
 
@@ -361,6 +371,13 @@ export interface ChangePassword {
 }
 
 export type ChargeKind = "shipping" | "handling" | "low_order" | "payment" | "other";
+
+export type Choice = Provider & {
+  /** Where it sends messages about this store. */
+  hook: string;
+  /** Why nobody can pay with it in this store yet. */
+  trouble?: string | null;
+};
 
 export interface Code {
   code: string;
@@ -854,6 +871,7 @@ export interface OrderCharge {
 
 /** How much work there is, whatever is being looked for. */
 export interface OrderCounts {
+  money_left: number;
   to_ship: number;
   unpaid: number;
 }
@@ -871,7 +889,10 @@ export interface OrderEvent {
   customer_visible: boolean;
   data: Record<string, unknown>;
   id: string;
-  /** `placed`, `paid`, `shipped`, `cancelled`, `note`, `letter` or `no_letter`. */
+  /**
+   * `placed`, `paid`, `authorized`, `processing`, `payment_failed`, `refund_asked`, `refunded`, `refund_failed`, `refund_unclear`, `chargeback`,
+   * `chargeback_won`, `let_go`, `money_left`, `revived`, `shipped`, `cancelled`, `note`, `letter` or `no_letter`.
+   */
   kind: string;
   message: string;
   /** Who has done it, if it was a person who works here. */
@@ -898,6 +919,22 @@ export interface OrderLine {
   variant: string;
 }
 
+export interface OrderOperation {
+  amount_minor: number;
+  at: Time;
+  /** Nobody knows how it has ended, and whoever has looked into the account of the provider may say it. */
+  can_settle: boolean;
+  /** Why it has failed, or why nobody knows yet. */
+  error?: string | null;
+  id: string;
+  /** `authorize`, `capture`, `refund`, `void`, `chargeback` or `chargeback_reversal`. */
+  kind: string;
+  reason: string;
+  reference?: string | null;
+  /** `pending`, `succeeded` or `failed`. */
+  state: string;
+}
+
 export interface OrderPage {
   counts: OrderCounts;
   items: OrderRow[];
@@ -906,16 +943,29 @@ export interface OrderPage {
 
 export interface OrderPayment {
   amount_minor: number;
+  /** Held at the bank of the customer, and not taken yet. */
+  authorized_minor: number;
   captured_minor: number;
+  charged_back_minor: number;
   id: string;
-  /** `core.cod` or `core.invoice`. */
+  /** `core.cod`, `core.invoice`, `core.trial` or a module. */
   module: string;
+  /** Empty if the money has come in another way than the customer has chosen. */
   name: string;
+  /** The first goes first. */
+  operations: OrderOperation[];
+  /** What the provider calls it. */
+  reference?: string | null;
   refunded_minor: number;
+  /** `created`, `action_required`, `pending`, `authorized`, `captured`, `failed` or `cancelled`. */
   state: string;
+  /** No real money. */
+  test: boolean;
 }
 
 export interface OrderRow {
+  /** The customer has gone to pay and has not paid yet. Most of those who leave there never come back. */
+  awaits_money: boolean;
   currency: string;
   email: string;
   /** How many digits after the point it has: 2 for UAH, 0 for JPY. */
@@ -928,7 +978,7 @@ export interface OrderRow {
   number: string;
   /** How it is paid, as the customer has seen it. */
   payment?: string | null;
-  /** `unpaid`, `partially_paid`, `paid`, `overpaid`, `partially_refunded` or `refunded`. */
+  /** `unpaid`, `pending`, `authorized`, `partially_paid`, `paid`, `overpaid`, `partially_refunded` or `refunded`. */
   payment_status: string;
   /** `address`, `branch`, `pickup` or `none`. */
   place: string;
@@ -937,6 +987,8 @@ export interface OrderRow {
   /** `open`, `completed` or `cancelled`. */
   state: string;
   store: string;
+  /** No real money has been paid. */
+  test: boolean;
   total_minor: number;
 }
 
@@ -961,6 +1013,8 @@ export interface OrderTax {
 /** All sums are in cents of `currency`. */
 export interface OrderView {
   address: Address;
+  /** The customer has gone to pay and has not paid yet. Nobody has written to them. */
+  awaits_money: boolean;
   charges: OrderCharge[];
   /** Of the customer. */
   comment: string;
@@ -1102,19 +1156,25 @@ export interface PayOrder {
   version?: number | null;
 }
 
-export type PaymentKind = "cod" | "invoice";
+export type PaymentKind = "cod" | "invoice" | "module";
 
 export interface PaymentMethod {
   enabled: boolean;
   /** An order that has not been paid by then is cancelled, and its goods can be sold to others. */
   hold_days?: number | null;
+  /** The same as `hold_days` for those who pay at once: how long the goods wait for them, in minutes. */
+  hold_minutes?: number | null;
   id: string;
   /** What to do after the order: the bank account. Customers see it on the page of the order and in the letter. */
   instructions?: Record<string, string>;
   kind: PaymentKind;
   label: Record<string, string>;
+  /** One of the methods that the provider has. */
+  method?: string;
   /** Next to it in the checkout. */
   note?: Record<string, string>;
+  /** Who takes the money: a module, or `core.trial` that only pretends. Only of the kind `module`. */
+  provider?: string | null;
   when?: When;
 }
 
@@ -1335,6 +1395,15 @@ export interface PromotionRow {
   used: number;
 }
 
+/** Somebody who takes money, as the owner chooses them. */
+export interface Provider {
+  id: string;
+  /** It wants to be told where to send its messages. */
+  listens: boolean;
+  methods: Record<string, Record<string, string>>;
+  name: Record<string, string>;
+}
+
 export interface Publish {
   version?: number | null;
 }
@@ -1391,6 +1460,18 @@ export type Reason = "correction" | "receipt" | "import";
 export interface RecoveryCodes {
   /** Shown once. */
   codes: string[];
+}
+
+/** Gives money back: through the one who has taken it, or by hand if that was cash or a bank account. */
+export interface RefundOrder {
+  /** All that is left, if it is not written. */
+  amount?: string | null;
+  notify?: boolean;
+  /** Which one, if there have been several. Otherwise the latest that has money. */
+  payment?: string | null;
+  /** The customer sees it. */
+  reason?: string;
+  version?: number | null;
 }
 
 export interface ResetAccess {
@@ -1489,6 +1570,13 @@ export interface SettingsView {
   secrets: string[];
   /** Pass it back when saving, so that two people do not overwrite each other. */
   version: number;
+}
+
+/** A provider has not said clearly whether money has gone back or has been taken. Somebody has looked there and knows. */
+export interface SettleOperation {
+  /** It has been done, or will be. Otherwise it can be tried again. */
+  done: boolean;
+  transaction: string;
 }
 
 export interface ShipLine {
@@ -2055,7 +2143,7 @@ export const addOptionValue = (a: { id: string; body: NewLabel }, signal?: Abort
   send<OptionValue>("POST", `/options/${encodeURIComponent(a.id)}/values`, { body: a.body, signal });
 
 /** The latest go first. */
-export const listOrders = (a: { q?: string; only?: "all" | "open" | "to_ship" | "unpaid" | "completed" | "cancelled"; store?: string; page?: number; limit?: number } = {}, signal?: AbortSignal) =>
+export const listOrders = (a: { q?: string; only?: "all" | "open" | "to_ship" | "unpaid" | "completed" | "cancelled" | "money_left"; store?: string; page?: number; limit?: number } = {}, signal?: AbortSignal) =>
   send<OrderPage>("GET", "/orders", { query: { q: a.q, only: a.only, store: a.store, page: a.page, limit: a.limit }, signal });
 
 export const getOrder = (a: { id: string }, signal?: AbortSignal) =>
@@ -2065,12 +2153,31 @@ export const getOrder = (a: { id: string }, signal?: AbortSignal) =>
 export const cancelOrder = (a: { id: string; body: CancelOrder }, signal?: AbortSignal) =>
   send<void>("POST", `/orders/${encodeURIComponent(a.id)}/cancel`, { body: a.body, signal });
 
+/** Takes the money that is held at the bank of the customer. */
+export const captureOrder = (a: { id: string; body: CaptureOrder }, signal?: AbortSignal) =>
+  send<void>("POST", `/orders/${encodeURIComponent(a.id)}/capture`, { body: a.body, signal });
+
+/** Asks the provider now what has become of the payments of this order. */
+export const checkPayment = (a: { id: string }, signal?: AbortSignal) =>
+  send<void>("POST", `/orders/${encodeURIComponent(a.id)}/check-payment`, { signal });
+
 export const addOrderNote = (a: { id: string; body: AddNote }, signal?: AbortSignal) =>
   send<void>("POST", `/orders/${encodeURIComponent(a.id)}/notes`, { body: a.body, signal });
 
 /** The money has come: a courier has brought it, or it is on the bank account. */
 export const payOrder = (a: { id: string; body: PayOrder }, signal?: AbortSignal) =>
   send<void>("POST", `/orders/${encodeURIComponent(a.id)}/pay`, { body: a.body, signal });
+
+/**
+ * Gives money back: through the provider that has taken it, or by hand if that was cash or a bank account. A provider is
+ * asked in the background, and the operation stays `pending` until it has answered.
+ */
+export const refundOrder = (a: { id: string; body: RefundOrder }, signal?: AbortSignal) =>
+  send<void>("POST", `/orders/${encodeURIComponent(a.id)}/refund`, { body: a.body, signal });
+
+/** For what a provider has not said anything clear about, a refund or taking the money: somebody has looked there and knows. */
+export const settleOperation = (a: { id: string; body: SettleOperation }, signal?: AbortSignal) =>
+  send<void>("POST", `/orders/${encodeURIComponent(a.id)}/settle-operation`, { body: a.body, signal });
 
 /** Writes down a parcel and takes its goods off the stock. Without `lines` it is everything that is left. */
 export const shipOrder = (a: { id: string; body: ShipOrder }, signal?: AbortSignal) =>
@@ -2197,6 +2304,10 @@ export const createStore = (a: { body: NewStore }, signal?: AbortSignal) =>
 
 export const updateStore = (a: { id: string; body: PatchStore }, signal?: AbortSignal) =>
   send<void>("PATCH", `/stores/${encodeURIComponent(a.id)}`, { body: a.body, signal });
+
+/** Who can take money in this store, and what keeps the others from it. */
+export const listPaymentProviders = (a: { id: string }, signal?: AbortSignal) =>
+  send<Choice[]>("GET", `/stores/${encodeURIComponent(a.id)}/payment-providers`, { signal });
 
 export const getSelling = (a: { id: string }, signal?: AbortSignal) =>
   send<Selling>("GET", `/stores/${encodeURIComponent(a.id)}/selling`, { signal });

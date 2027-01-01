@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select default_currency as \"c!: String\" from store where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "c!: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "default_currency"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a84897e26f379de932331c5238d0a35d1699ab9e44437cc90511bd0df1c89334"
+}

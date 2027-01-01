@@ -106,6 +106,7 @@ impl Modules {
         for (id, old) in &before {
             if self.get(id).is_none_or(|now| !Arc::ptr_eq(&now, &old.module)) {
                 self.0.kept.drop_module(id);
+                self.0.offers.forget(id);
             }
         }
         self.0.running.set(list);

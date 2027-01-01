@@ -20,7 +20,8 @@ interface Options<V> extends ActProps {
   check?: (values: V) => FieldErrors;
   run: (values: V, version: number) => Promise<unknown>;
   fieldOf?: (e: ApiError) => string | undefined;
-  done: string;
+  /** What is said afterwards. A function if that depends on what has been chosen. */
+  done: string | (() => string);
 }
 /**
  * One step with an order. Two people may have the same order open, so every step says which state of it the person has
@@ -47,7 +48,7 @@ export function useOrderForm<V extends object>({ order, act, initial, check, run
       }
     },
     done() {
-      toast({ kind: "ok", text: done });
+      toast({ kind: "ok", text: typeof done === "function" ? done() : done });
       onClose();
     },
   });

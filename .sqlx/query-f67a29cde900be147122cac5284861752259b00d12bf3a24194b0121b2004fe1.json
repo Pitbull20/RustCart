@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update payment set state = 'failed', closed = true, check_at = null where id = $1 and state = 'created'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f67a29cde900be147122cac5284861752259b00d12bf3a24194b0121b2004fe1"
+}

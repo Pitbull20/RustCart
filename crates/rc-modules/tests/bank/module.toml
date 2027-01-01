@@ -1,0 +1,14 @@
+id = "test.bank"
+version = "0.1.0"
+api = "0.2"
+name = { en = "Bank of tests", uk = "Тестовий банк" }
+
+[provides]
+payment-checkout = {}
+
+[[payment]]
+code = "card"
+title = { en = "Card", uk = "Картка" }
+
+[permissions]
+send_to = ["bank.example.com"]

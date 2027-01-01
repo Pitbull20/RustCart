@@ -52,6 +52,15 @@ pub struct Manifest {
     /// Blocks for pages of the storefront.
     #[serde(default)]
     pub block: Vec<BlockInfo>,
+    /// Ways to pay that the owner may offer.
+    #[serde(default)]
+    pub payment: Vec<PaymentInfo>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PaymentInfo {
+    pub code: String,
+    pub title: Text,
 }
 /// Its settings are described in `blocks/<code>.schema.json`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -80,6 +89,9 @@ pub struct Permissions {
     /// Exact domains.
     #[serde(default)]
     pub net: Vec<String>,
+    /// Where customers go to pay. Exact domains too.
+    #[serde(default)]
+    pub send_to: Vec<String>,
     #[serde(default)]
     pub kv: bool,
     /// An own schema in the database.
@@ -182,6 +194,9 @@ impl Manifest {
         if let Some(d) = self.permissions.net.iter().find(|d| !domain(d)) {
             return Err(format!("permissions.net: '{d}' is not a domain"));
         }
+        if let Some(d) = self.permissions.send_to.iter().find(|d| !domain(d)) {
+            return Err(format!("permissions.send_to: '{d}' is not a domain"));
+        }
         for s in &self.schedule {
             if !slug(&s.task) {
                 return Err(format!("schedule: '{}' is not a task name", s.task));
@@ -214,6 +229,17 @@ impl Manifest {
         if !self.block.is_empty() && !self.provides.contains_key("storefront-block") {
             return Err("[[block]] needs provides.storefront-block".into());
         }
+        for (n, p) in self.payment.iter().enumerate() {
+            if !slug(&p.code) || p.code.len() > 50 || self.payment[..n].iter().any(|other| other.code == p.code) {
+                return Err(format!("payment '{}': a code is lowercase letters, digits and single dashes, each its own", p.code));
+            }
+            if !p.title.contains_key("en") {
+                return Err(format!("payment.{}: title.en is required", p.code));
+            }
+        }
+        if self.payment.is_empty() == self.provides.contains_key("payment-checkout") {
+            return Err("[[payment]] and provides.payment-checkout need each other".into());
+        }
         Ok(())
     }
 
@@ -229,6 +255,7 @@ impl Permissions {
     pub fn keys(&self) -> Vec<String> {
         let access = |n: &str, a: Option<Access>| a.map(|a| format!("{n}:{}", if a == Access::Write { "write" } else { "read" }));
         let mut k: Vec<String> = self.net.iter().map(|d| format!("net:{d}")).collect();
+        k.extend(self.send_to.iter().map(|d| format!("send_to:{d}")));
         k.extend(self.kv.then(|| "kv".into()));
         k.extend(self.db.then(|| "db".into()));
         k.extend(self.events.then(|| "events".into()));
@@ -266,6 +293,10 @@ mod tests {
             ("[[block]]\ncode = 'x'\ntitle = { en = 'X' }", "needs provides.storefront-block"),
             ("[provides]\nstorefront-block = {}\n[[block]]\ncode = 'x'\ntitle = { uk = 'X' }", "title.en"),
             ("[provides]\nstorefront-block = {}\n[[block]]\ncode = '../x'\ntitle = { en = 'X' }", "a code is"),
+            ("[permissions]\nsend_to = ['https://pay.example.com']", "send_to"),
+            ("[provides]\npayment-checkout = {}", "need each other"),
+            ("[[payment]]\ncode = 'card'\ntitle = { en = 'X' }", "need each other"),
+            ("[provides]\npayment-checkout = {}\n[[payment]]\ncode = 'card'\ntitle = { uk = 'X' }", "title.en"),
             ("[provides]\nevent-handler = {}", "cannot be empty"),
             ("[[schedule]]\ntask = 'a'\ncron = '* * * * *'", "needs provides.scheduled-task"),
             ("[provides]\nscheduled-task = {}\n[[schedule]]\ntask = 'a'\ncron = 'daily'", "schedule.a"),

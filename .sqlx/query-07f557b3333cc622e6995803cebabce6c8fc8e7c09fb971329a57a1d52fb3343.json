@@ -1,0 +1,203 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select p.id, p.module_id, p.method, p.closed, p.step, p.state, p.amount_minor, p.currency as \"currency: String\", p.expires_at as \"expires_at: Time\",\n                    p.created_at as \"created_at: Time\", p.begun_at as \"begun_at: Time\",\n                    o.payment_due_at as \"due: Time\", o.placed_at as \"placed_at: Time\", o.locale as \"locale: String\", s.name as shop,\n                    (select count(*) from payment x where x.order_id = o.id) as \"attempts!\"\n             from payment p join sales_order o on o.id = p.order_id join store s on s.id = o.store_id\n             where p.order_id = $1 and p.module_id not in ('core.cod', 'core.invoice') order by p.created_at desc, p.id desc limit 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "module_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "module_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "method",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "method"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "closed",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "closed"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "step",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "step"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "state",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "amount_minor",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "amount_minor"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "currency: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "expires_at: Time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "expires_at"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "created_at: Time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "begun_at: Time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "begun_at"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "due: Time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "payment_due_at"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "placed_at: Time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "placed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "locale: String",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales_order",
+            "name": "locale"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "shop",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "attempts!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "07f557b3333cc622e6995803cebabce6c8fc8e7c09fb971329a57a1d52fb3343"
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["public_key", "private_key"],
+  "properties": {
+    "public_key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_]+$",
+      "title": "Public key",
+      "x-title": { "uk": "Публічний ключ" },
+      "description": "If it begins with sandbox_, no real money moves.",
+      "x-description": { "uk": "Якщо починається з sandbox_, справжні гроші не рухаються." }
+    },
+    "private_key": {
+      "type": "string",
+      "pattern": "^\\S+$",
+      "x-secret": true,
+      "title": "Private key",
+      "x-title": { "uk": "Приватний ключ" }
+    },
+    "capture": {
+      "type": "string",
+      "enum": ["now", "later"],
+      "default": "now",
+      "title": "When to take the money",
+      "x-title": { "uk": "Коли списувати гроші" },
+      "description": "now: at once. later: the money is only held, and you take it from the order within 7 days (Mastercard) or 10 days (Visa).",
+      "x-description": { "uk": "now: одразу. later: гроші лише блокуються, а списуєте їх ви із замовлення протягом 7 днів (Mastercard) або 10 днів (Visa)." }
+    }
+  }
+}

@@ -1,9 +1,11 @@
-import type { OrderLine, OrderView } from "../../api/client.gen";
+import type { OrderLine, OrderPayment, OrderView } from "../../api/client.gen";
 import { isZero, subtract } from "../../lib/decimal";
 
 /** Money that is given to the courier, so there is nothing to wait for before sending. */
 export const COD = "core.cod";
-const OWING = ["unpaid", "partially_paid"];
+/** Cash and bank accounts: there is nobody to ask, so a person gives such money back and says so. */
+export const isByHand = (module: string) => module === COD || module === "core.invoice";
+const OWING = ["unpaid", "pending", "partially_paid"];
 /** A parcel that is not on its way any more, and its goods are here again. */
 const BACK = ["cancelled", "failed", "returned"];
 
@@ -13,17 +15,37 @@ export const leftOf = (l: Pick<OrderLine, "kind" | "qty" | "shipped">): string =
 
 export const isPickup = (o: Pick<OrderView, "address">) => o.address.kind === "pickup";
 
-/** What has come and has not been given back. */
+/** What has come and has not gone back: neither by a refund nor taken by the bank. */
 export const receivedOf = (o: Pick<OrderView, "payments">): number =>
-  o.payments.reduce((n, p) => n + p.captured_minor - p.refunded_minor, 0);
-/** What the server would take as a payment now. */
-export const owedOf = (o: Pick<OrderView, "payments">): number => {
-  const [first] = o.payments;
-  return first ? Math.max(0, first.amount_minor - first.captured_minor) : 0;
-};
+  o.payments.reduce((n, p) => n + p.captured_minor - p.refunded_minor - p.charged_back_minor, 0);
+/** What the server would take as a payment now: by the whole order, however it was meant to be paid. */
+export const owedOf = (o: Pick<OrderView, "total_minor" | "payments">): number =>
+  Math.max(0, o.total_minor - o.payments.reduce((n, p) => n + p.captured_minor - p.charged_back_minor, 0));
 
-export type Act = "ship" | "pay" | "cancel";
-type Facts = Pick<OrderView, "state" | "payment_status" | "payments" | "shipments"> & {
+/** What can still be given back. A refund that nobody has confirmed yet is not asked for twice. */
+export function refundableOf(p: Pick<OrderPayment, "captured_minor" | "charged_back_minor" | "operations">): number {
+  const asked = p.operations.filter((x) => x.kind === "refund" && x.state !== "failed").reduce((n, x) => n + x.amount_minor, 0);
+  return Math.max(0, p.captured_minor - p.charged_back_minor - asked);
+}
+/** Held on cards and not taken yet. */
+export const heldOf = (o: Pick<OrderView, "payments">): number =>
+  o.payments.reduce((n, p) => n + (p.captured_minor === 0 ? p.authorized_minor : 0), 0);
+/** The payment that the server would take money from: the first that holds some and is not being taken already. */
+export const capturableOf = (o: Pick<OrderView, "payments">): OrderPayment | undefined =>
+  o.payments.find(
+    (p) =>
+      p.captured_minor === 0 &&
+      p.authorized_minor > 0 &&
+      !p.operations.some((x) => x.kind === "capture" && x.state === "pending"),
+  );
+/** The state of a payment as people are told it: cash and bank accounts are not "being processed" by anybody. */
+export function paymentState(p: Pick<OrderPayment, "module" | "state" | "captured_minor">): string {
+  if (!isByHand(p.module) || (p.state !== "created" && p.state !== "pending")) return p.state;
+  return p.captured_minor > 0 ? "partly" : "awaited";
+}
+
+export type Act = "ship" | "pay" | "cancel" | "refund" | "capture";
+type Facts = Pick<OrderView, "state" | "payment_status" | "awaits_money" | "total_minor" | "payments" | "shipments"> & {
   lines: Pick<OrderLine, "kind" | "qty" | "shipped">[];
 };
 /** What the server would agree to, by the same rules. */
@@ -33,13 +55,20 @@ export function allowed(o: Facts): Record<Act, boolean> {
     ship: alive && o.lines.some((l) => !isZero(leftOf(l))),
     pay: alive && owedOf(o) > 0,
     cancel: alive && o.shipments.every((s) => BACK.includes(s.state)),
+    // A cancelled order too: that is when it is needed most.
+    refund: o.payments.some((p) => refundableOf(p) > 0),
+    capture: alive && capturableOf(o) !== undefined,
   };
 }
 /** What is to be done now: goods that are paid in advance wait for the money, the others go at once. */
-export function nextOf(o: Facts): "ship" | "pay" | null {
+export function nextOf(o: Facts): "ship" | "pay" | "capture" | null {
+  // Nothing is to be done while the customer or the bank is busy with the money: most who leave to pay never come back.
+  if (o.awaits_money || o.payment_status === "pending") return null;
   const can = allowed(o);
   const settled = !OWING.includes(o.payment_status) || o.payments.some((p) => p.module === COD);
   if (can.ship && settled) return "ship";
+  // Everything has gone, and the money is still only held: a bank lets it go after a while.
+  if (can.capture) return "capture";
   if (can.pay) return "pay";
   return can.ship ? "ship" : null;
 }

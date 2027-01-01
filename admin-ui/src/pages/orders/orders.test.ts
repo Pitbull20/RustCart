@@ -1,7 +1,20 @@
 import { describe, expect, it } from "vitest";
-import type { OrderLine, OrderPayment, OrderShipment } from "../../api/client.gen";
+import type { OrderLine, OrderOperation, OrderPayment, OrderShipment } from "../../api/client.gen";
+import { isWaiting } from "../../api/queries";
 import { ANY, addressOf, conditions, readFilter } from "./filter";
-import { addressLines, allowed, leftOf, nextOf, owedOf, receivedOf, sumsOf } from "./state";
+import {
+  addressLines,
+  allowed,
+  capturableOf,
+  heldOf,
+  leftOf,
+  nextOf,
+  owedOf,
+  paymentState,
+  receivedOf,
+  refundableOf,
+  sumsOf,
+} from "./state";
 
 const line = (qty: string, shipped = "0", kind = "physical"): OrderLine => ({
   id: "l",
@@ -19,19 +32,36 @@ const line = (qty: string, shipped = "0", kind = "physical"): OrderLine => ({
   tax_minor: 1667,
   gross_minor: 10000,
 });
-const paid = (module: string, captured: number, refunded = 0): OrderPayment => ({
+const paid = (module: string, captured: number, refunded = 0, change: Partial<OrderPayment> = {}): OrderPayment => ({
   id: "x",
   module,
   name: "",
   state: "",
   amount_minor: 10000,
+  authorized_minor: 0,
   captured_minor: captured,
   refunded_minor: refunded,
+  charged_back_minor: 0,
+  test: false,
+  operations: refunded ? [did("refund", "succeeded", refunded)] : [],
+  ...change,
 });
+const did = (kind: string, state: string, amount_minor: number): OrderOperation => ({
+  id: `${kind}-${state}`,
+  kind,
+  state,
+  amount_minor,
+  reason: "",
+  can_settle: state === "pending",
+  at: "2027-01-01T00:00:00Z",
+});
+const held = (change: Partial<OrderPayment> = {}) => paid("rustcart.stripe", 0, 0, { authorized_minor: 10000, ...change });
 const parcel = (state: string): OrderShipment => ({ id: "s", state, carrier: "", tracking_no: "", tracking_url: "", lines: [] });
 const order = (change: object = {}) => ({
   state: "open",
   payment_status: "unpaid",
+  awaits_money: false,
+  total_minor: 10000,
   lines: [line("2")],
   payments: [paid("core.invoice", 0)],
   shipments: [] as OrderShipment[],
@@ -53,19 +83,74 @@ describe("what to do with an order", () => {
       nextOf(order({ ...sent, state: "completed", payment_status: "paid", payments: [paid("core.cod", 10000)] })),
     ).toBeNull();
   });
+  it("does not hurry while the customer or the bank is busy with the money", () => {
+    expect(nextOf(order({ awaits_money: true, payments: [paid("rustcart.stripe", 0)] }))).toBeNull();
+    expect(nextOf(order({ payment_status: "pending", payments: [paid("rustcart.stripe", 0)] }))).toBeNull();
+  });
+  it("takes held money once the goods have gone", () => {
+    const o = { payment_status: "authorized", payments: [held()] };
+    expect(nextOf(order(o))).toBe("ship");
+    expect(nextOf(order({ ...o, lines: [line("2", "2")], shipments: [parcel("in_transit")] }))).toBe("capture");
+    // There is nothing to send, so the money is all that is left to do.
+    expect(nextOf(order({ ...o, lines: [line("1", "0", "digital")] }))).toBe("capture");
+  });
   it("offers only what the server would agree to", () => {
-    expect(allowed(order())).toEqual({ ship: true, pay: true, cancel: true });
-    expect(allowed(order({ state: "cancelled" }))).toEqual({ ship: false, pay: false, cancel: false });
+    const none = { refund: false, capture: false };
+    expect(allowed(order())).toEqual({ ship: true, pay: true, cancel: true, ...none });
+    expect(allowed(order({ state: "cancelled" }))).toEqual({ ship: false, pay: false, cancel: false, ...none });
     expect(allowed(order({ shipments: [parcel("in_transit")] })).cancel).toBe(false);
     expect(allowed(order({ shipments: [parcel("returned")] })).cancel).toBe(true);
     // A file is not put in a box.
     expect(allowed(order({ lines: [line("1", "0", "digital")] })).ship).toBe(false);
-    expect(allowed(order({ payments: [] })).pay).toBe(false);
+    // By the whole order, however it was meant to be paid; and an order for nothing takes nothing.
+    expect(allowed(order({ payments: [] })).pay).toBe(true);
+    expect(allowed(order({ total_minor: 0, payments: [] })).pay).toBe(false);
     expect(leftOf(line("1.5", "0.5"))).toBe("1");
   });
+  it("gives money back for a cancelled order too", () => {
+    const o = { state: "cancelled", payment_status: "paid", payments: [paid("rustcart.stripe", 10000)] };
+    expect(allowed(order(o))).toMatchObject({ refund: true, capture: false, pay: false });
+    const asked = paid("rustcart.stripe", 10000, 0, { operations: [did("refund", "pending", 10000)] });
+    expect(allowed(order({ ...o, payments: [asked] })).refund).toBe(false);
+  });
+  it("takes only money that is held and is not being taken", () => {
+    expect(allowed(order({ payments: [held()] })).capture).toBe(true);
+    expect(allowed(order({ state: "cancelled", payments: [held()] })).capture).toBe(false);
+    const taking = held({ operations: [did("capture", "pending", 10000)] });
+    expect(allowed(order({ payments: [taking] })).capture).toBe(false);
+    // A failed attempt does not stand in the way.
+    expect(allowed(order({ payments: [held({ operations: [did("capture", "failed", 10000)] })] })).capture).toBe(true);
+    const second = held({ id: "y", authorized_minor: 500 });
+    expect(capturableOf({ payments: [taking, second] })?.id).toBe("y");
+    expect(heldOf({ payments: [held(), second, paid("rustcart.stripe", 100, 0, { authorized_minor: 100 })] })).toBe(10500);
+  });
   it("knows how much has come and how much is to come", () => {
-    const o = { payments: [paid("core.invoice", 4000, 1000)] };
+    const o = { total_minor: 10000, payments: [paid("core.invoice", 4000, 1000)] };
     expect([receivedOf(o), owedOf(o)]).toEqual([3000, 6000]);
+    const two = [paid("rustcart.stripe", 10000, 0, { charged_back_minor: 10000 }), paid("core.invoice", 2000)];
+    expect([receivedOf({ payments: two }), owedOf({ total_minor: 10000, payments: two })]).toEqual([2000, 8000]);
+    expect(owedOf({ total_minor: 10000, payments: [paid("core.cod", 12000)] })).toBe(0);
+  });
+  it("does not give back twice what has been asked for", () => {
+    const operations = [did("refund", "succeeded", 1000), did("refund", "pending", 2000), did("refund", "failed", 4000)];
+    expect(refundableOf(paid("rustcart.stripe", 10000, 1000, { operations }))).toBe(7000);
+    expect(refundableOf(paid("rustcart.stripe", 10000, 0, { charged_back_minor: 10000 }))).toBe(0);
+    expect(refundableOf(held())).toBe(0);
+  });
+  it("says of cash that it has not come, not that somebody is working on it", () => {
+    expect(paymentState({ module: "core.cod", state: "pending", captured_minor: 0 })).toBe("awaited");
+    expect(paymentState({ module: "core.invoice", state: "pending", captured_minor: 500 })).toBe("partly");
+    expect(paymentState({ module: "core.invoice", state: "captured", captured_minor: 500 })).toBe("captured");
+    expect(paymentState({ module: "rustcart.stripe", state: "pending", captured_minor: 0 })).toBe("pending");
+  });
+  it("is read again while an answer is on its way", () => {
+    const quiet = { state: "open", awaits_money: false, payments: [paid("rustcart.stripe", 100)] };
+    expect(isWaiting(quiet)).toBe(false);
+    expect(isWaiting({ ...quiet, awaits_money: true })).toBe(true);
+    // The customer has gone back to the cart, and nobody is coming to pay this one.
+    expect(isWaiting({ ...quiet, awaits_money: true, state: "cancelled" })).toBe(false);
+    const asked = paid("rustcart.stripe", 100, 0, { operations: [did("refund", "pending", 100)] });
+    expect(isWaiting({ ...quiet, payments: [asked] })).toBe(true);
   });
 });
 

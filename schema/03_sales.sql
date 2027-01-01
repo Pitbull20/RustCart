@@ -1,6 +1,7 @@
 -- RustCart: що ще знадобиться кошику, замовленням, оплаті, поверненням і документам
 
--- Сам кошик уже в міграції 0011_cart.sql. Оформлення, доставка, замовлення, резерв, платежі й відвантаження — у 0012_orders.sql.
+-- Сам кошик уже в міграції 0011_cart.sql. Оформлення, доставка, замовлення, резерв, платежі й відвантаження — у 0012_orders.sql. Оплата через модулі,
+-- журнал повідомлень провайдерів і повернення коштів — у 0013_payments.sql.
 ALTER TABLE cart
   ADD COLUMN customer_id  uuid REFERENCES customer ON DELETE SET NULL,
   ADD COLUMN company_id   uuid REFERENCES company ON DELETE SET NULL;
@@ -14,11 +15,6 @@ ALTER TABLE checkout
 ALTER TABLE shipping_method
   DROP CONSTRAINT shipping_method_kind_check,
   ADD CHECK (kind IN ('address','branch','pickup','module')),
-  ADD COLUMN module_id  text,
-  ADD CHECK ((kind = 'module') = (module_id IS NOT NULL));
-ALTER TABLE payment_method
-  DROP CONSTRAINT payment_method_kind_check,
-  ADD CHECK (kind IN ('cod','invoice','module')),
   ADD COLUMN module_id  text,
   ADD CHECK ((kind = 'module') = (module_id IS NOT NULL));
 
@@ -51,9 +47,9 @@ ALTER TABLE payment
   ADD COLUMN purpose  text NOT NULL DEFAULT 'order' CHECK (purpose IN ('order','setup')),  -- setup: лише зберегти картку
   DROP CONSTRAINT payment_amount_minor_check,
   ADD CONSTRAINT payment_amount CHECK (amount_minor > 0 OR (purpose = 'setup' AND amount_minor = 0));
-CREATE INDEX payment_reconcile ON payment (created_at) WHERE state IN ('created','action_required','pending');
 
 -- ---------- Повернення коштів: що саме, за який рядок і якого продавця ----------
+-- Самі гроші вже повертає журнал payment_transaction; тут розкладка по рядках для повернень товару, документів і звітів.
 CREATE TABLE refund (
   id            uuid PRIMARY KEY,
   order_id      uuid NOT NULL,
@@ -87,24 +83,6 @@ CREATE TABLE refund_line (
 );
 
 ALTER TABLE payment_transaction ADD COLUMN refund_id uuid REFERENCES refund;
-
--- Вхідні вебхуки: спершу зберегти, потім перевірити й обробити. external_id стає відомий після перевірки.
-CREATE TABLE provider_event (
-  id            uuid PRIMARY KEY,
-  module_id     text NOT NULL,
-  store_id      uuid NOT NULL REFERENCES store ON DELETE CASCADE,
-  vendor_id     uuid REFERENCES vendor ON DELETE CASCADE,
-  external_id   text,
-  headers       jsonb NOT NULL,
-  query         text NOT NULL DEFAULT '',
-  body          bytea NOT NULL CHECK (octet_length(body) <= 1048576),
-  state         text NOT NULL DEFAULT 'received' CHECK (state IN ('received','verified','processed','duplicate','rejected')),
-  received_at   timestamptz NOT NULL DEFAULT now(),
-  processed_at  timestamptz
-);
-CREATE UNIQUE INDEX provider_event_once ON provider_event (module_id, store_id, vendor_id, external_id) NULLS NOT DISTINCT
-  WHERE external_id IS NOT NULL AND state IN ('verified','processed');
-CREATE INDEX provider_event_todo ON provider_event (received_at) WHERE state IN ('received','verified');
 
 CREATE TABLE saved_payment_method (
   id            uuid PRIMARY KEY,

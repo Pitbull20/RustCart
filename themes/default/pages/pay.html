@@ -1,0 +1,19 @@
+{# Between the shop and the page where the customer pays. It leads there by itself: an address at once, a form with a script. #}
+{% extends "layouts/page.html" %}
+{% block title %}{{ t("order-number", number=page.number) }} — {{ head.title }}{% endblock %}
+{% block meta %}{% if page.go %}<meta http-equiv="refresh" content="0;url={{ page.go }}">{% endif %}{% endblock %}
+{% block main %}
+<section class="leaving">
+  <h1>{{ t("leaving") }}</h1>
+  <p>{{ t("order-number", number=page.number) }}, {{ page.sum|money }}</p>
+  {% if page.go %}
+  <p><a class="button" href="{{ page.go }}">{{ t("go-pay") }}</a></p>
+  {% else %}
+  <form method="post" action="{{ page.form.to }}" accept-charset="utf-8" data-leave>
+    {% for f in page.form.fields %}<input type="hidden" name="{{ f[0] }}" value="{{ f[1] }}">
+    {% endfor %}
+    <button class="button">{{ t("go-pay") }}</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

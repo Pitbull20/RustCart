@@ -59,7 +59,9 @@ fn file(letter: Letter) -> &'static str {
         Letter::Cancelled => "cancelled",
         Letter::Note => "note",
         Letter::Paid => "paid",
+        Letter::Refunded => "refunded",
         Letter::NewOrder => "new-order",
+        Letter::Attention => "attention",
     }
 }
 
@@ -72,7 +74,7 @@ impl Post {
     }
     async fn deliver(&self, app: &App, job: &Job, lease: &Lease) -> Result<(), JobError> {
         let task: Task = serde_json::from_value(job.payload.clone()).map_err(|e| JobError::Fatal(e.to_string()))?;
-        let to_owner = task.letter == Letter::NewOrder;
+        let to_owner = task.letter.to_owner();
         let o = order::shown(app, task.order, None).await?;
         let sent = |to: Option<String>, trouble: Option<String>| LetterSent { order: task.order, letter: task.letter, to, trouble };
         let Some(mail) = mail::load(app, Some(o.store)).await? else {
@@ -89,7 +91,7 @@ impl Post {
                 [] => return Ok(()),
                 [one] => one.clone(),
                 many => {
-                    let each = SplitLetter { order: task.order, letter: task.letter, to: many.to_vec() };
+                    let each = SplitLetter { order: task.order, letter: task.letter, event: task.event, to: many.to_vec() };
                     return Ok(app.execute_leased(&rc_app::worker::who(lease), &each, lease).await?);
                 }
             },
@@ -110,10 +112,15 @@ impl Post {
     }
     /// The name of the store and the letter.
     async fn write(&self, app: &App, o: &OrderShown, letter: Letter, event: Option<Uuid>) -> Result<(String, LetterText)> {
-        let to_owner = letter == Letter::NewOrder;
+        let to_owner = letter.to_owner();
         let v = self.visit(app, o.store, (!to_owner).then_some(o.locale.as_str())).await?;
         let site = Site::new(&self.public_url, v.front.domain.as_deref());
-        let step = event.and_then(|id| o.steps.iter().find(|s| s.id == id));
+        // Customers do not see everything that the owner is told.
+        let happened = match event {
+            Some(id) => Some(order::happened(app, id).await?),
+            None => None,
+        };
+        let step = happened.as_ref().map(|h| o.steps.iter().find(|s| s.id == h.id).unwrap_or(h));
         let m = Model {
             order: Some(o),
             url: if to_owner {

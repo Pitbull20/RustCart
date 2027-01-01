@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id from payment where order_id = $1 and module_id not in ('core.cod', 'core.invoice') and captured_minor = 0\n           and (not closed or authorized_minor > 0) and id is distinct from $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "payment",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5eb6fd2ad2e99c1e86dfc6c29192b25a964a6d047b3ef5b1569f94c4bca6fd58"
+}

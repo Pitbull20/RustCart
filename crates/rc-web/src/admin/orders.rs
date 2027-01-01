@@ -7,6 +7,7 @@ use crate::session::Me;
 use crate::{Problem, Web};
 use axum::extract::State;
 use rc_app::mail::{GetMail, MailInput, MailView, SaveMail};
+use rc_app::order::payment::{CaptureOrder, Choice, RefundOrder, SettleOperation};
 use rc_app::order::{AddNote, CancelOrder, GetOrder, ListOrders, OrderFilter, OrderPage, OrderView, PayOrder, ShipOrder};
 use rc_app::selling::{GetSelling, ListShippingNames, SaveSelling, Selling, SellingInput, ShippingName};
 use rc_app::{Permission, Scope};
@@ -23,6 +24,11 @@ pub(super) fn router() -> OpenApiRouter<Web> {
         .routes(routes!(pay_order))
         .routes(routes!(ship_order))
         .routes(routes!(cancel_order))
+        .routes(routes!(refund_order))
+        .routes(routes!(settle_operation))
+        .routes(routes!(capture_order))
+        .routes(routes!(check_payment))
+        .routes(routes!(list_payment_providers))
         .routes(routes!(add_order_note))
         .routes(routes!(get_selling, save_selling))
         .routes(routes!(list_shipping_methods))
@@ -70,6 +76,36 @@ async fn pay_order(State(web): State<Web>, Me(who): Me, Path(id): Path<Uuid>, Js
 async fn ship_order(State(web): State<Web>, Me(who): Me, Path(id): Path<Uuid>, Json(b): Json<ShipOrder>) -> Done {
     web.app.execute(&who, &ShipOrder { id, ..b }).await?;
     DONE
+}
+/// Gives money back: through the provider that has taken it, or by hand if that was cash or a bank account. A provider is
+/// asked in the background, and the operation stays `pending` until it has answered.
+#[utoipa::path(post, path = "/orders/{id}/refund", request_body = RefundOrder, params(("id" = Uuid, Path)), responses((status = 204), (status = 404, body = Problem), (status = 409, body = Problem), (status = 422, body = Problem)))]
+async fn refund_order(State(web): State<Web>, Me(who): Me, Path(id): Path<Uuid>, Json(b): Json<RefundOrder>) -> Done {
+    web.app.execute(&who, &RefundOrder { id, ..b }).await?;
+    DONE
+}
+/// For what a provider has not said anything clear about, a refund or taking the money: somebody has looked there and knows.
+#[utoipa::path(post, path = "/orders/{id}/settle-operation", request_body = SettleOperation, params(("id" = Uuid, Path)), responses((status = 204), (status = 404, body = Problem), (status = 409, body = Problem)))]
+async fn settle_operation(State(web): State<Web>, Me(who): Me, Path(id): Path<Uuid>, Json(b): Json<SettleOperation>) -> Done {
+    web.app.execute(&who, &SettleOperation { id, ..b }).await?;
+    DONE
+}
+/// Takes the money that is held at the bank of the customer.
+#[utoipa::path(post, path = "/orders/{id}/capture", request_body = CaptureOrder, params(("id" = Uuid, Path)), responses((status = 204), (status = 404, body = Problem), (status = 409, body = Problem)))]
+async fn capture_order(State(web): State<Web>, Me(who): Me, Path(id): Path<Uuid>, Json(b): Json<CaptureOrder>) -> Done {
+    web.app.execute(&who, &CaptureOrder { id, ..b }).await?;
+    DONE
+}
+/// Asks the provider now what has become of the payments of this order.
+#[utoipa::path(post, path = "/orders/{id}/check-payment", params(("id" = Uuid, Path)), responses((status = 204), (status = 404, body = Problem)))]
+async fn check_payment(State(web): State<Web>, Me(who): Me, Path(id): Path<Uuid>) -> Done {
+    web.till.look_now(&who, id).await?;
+    DONE
+}
+/// Who can take money in this store, and what keeps the others from it.
+#[utoipa::path(get, path = "/stores/{id}/payment-providers", params(("id" = Uuid, Path)), responses((status = 200, body = Vec<Choice>), (status = 404, body = Problem)))]
+async fn list_payment_providers(State(web): State<Web>, Me(who): Me, Path(store): Path<Uuid>) -> Answer<Vec<Choice>> {
+    Ok(Json(web.till.choices(&who, store).await?))
 }
 /// Only while nothing has been sent. Its goods can be sold to others again.
 #[utoipa::path(post, path = "/orders/{id}/cancel", request_body = CancelOrder, params(("id" = Uuid, Path)), responses((status = 204), (status = 404, body = Problem), (status = 409, body = Problem)))]

@@ -59,12 +59,21 @@ pub async fn guard(State(web): State<Web>, mut req: Request, next: Next) -> Resu
     };
     let changes = !matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
     // Other kinds are not for us: a proxy may ask for a password of its own before letting people in.
-    let bearer = req.headers().get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()?.strip_prefix("Bearer ").map(str::to_string));
+    // Providers write to their own address without a browser, and prove who they are in their own way.
+    let hook = req.uri().path().starts_with("/hooks/");
+    let bearer = req
+        .headers()
+        .get(header::AUTHORIZATION)
+        .filter(|_| !hook)
+        .and_then(|v| v.to_str().ok()?.strip_prefix("Bearer ").map(str::to_string));
     if let Some(key) = bearer {
         // Browsers never add this header by themselves, so such a request cannot be forged.
         who.actor = api_client::authenticate(&web.app, &who, &key).await?;
     } else {
-        if changes && !from_our_pages(&web, req.uri(), req.headers()) {
+        if changes && !hook && !from_our_pages(&web, req.uri(), req.headers()) {
+            if let Some(back) = crate::shop::pay::came_back(req.uri()) {
+                return Ok(back);
+            }
             return Err(Problem::forbidden("bad_origin", "the request must come from the address in public_url"));
         }
         if let Some(token) = cookie(req.headers(), cookie_name(web.config.secure())) {

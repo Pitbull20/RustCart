@@ -4,19 +4,19 @@ import { useI18n } from "../../i18n";
 import { named } from "../../lib/describe";
 import { Link } from "../../lib/router";
 import { Badge, CopyButton, Facts } from "../../ui/Bits";
-import { Callout } from "../../ui/Callout";
 import { Card } from "../../ui/Page";
-import { GoodsBadge, MoneyBadge } from "./Badges";
+import { GoodsBadge } from "./Badges";
 import { ANY, addressOf } from "./filter";
 import css from "./Order.module.css";
-import { addressLines, isPickup, owedOf, receivedOf } from "./state";
+import { Payments } from "./Payments";
+import { addressLines, isPickup } from "./state";
 
 /** Everything about the order besides the goods. */
 export function Around({ order }: { order: OrderView }) {
   return (
     <>
       <Delivery order={order} />
-      <Payment order={order} />
+      <Payments order={order} />
       <Customer order={order} />
     </>
   );
@@ -99,38 +99,6 @@ function Parcel({ order, shipment: s }: { order: OrderView; shipment: OrderShipm
         </ul>
       )}
     </>
-  );
-}
-
-function Payment({ order }: { order: OrderView }) {
-  const { t, f } = useI18n();
-  const o = t.orders;
-  const money = (n: number) => f.minor(n, order.currency);
-  const received = receivedOf(order);
-  const back = order.payments.reduce((n, p) => n + p.refunded_minor, 0);
-  const owed = order.state === "cancelled" ? 0 : owedOf(order);
-  const over = received - order.total_minor;
-  return (
-    <Card title={o.payment} actions={<MoneyBadge order={order} />}>
-      <div className="stack">
-        {order.payments.map((p) => (
-          <p key={p.id} className="strong">
-            {p.name}
-          </p>
-        ))}
-        <Facts
-          rows={[
-            [o.grand, money(order.total_minor)],
-            [o.received, received > 0 && money(received)],
-            [o.refunded, back > 0 && money(back)],
-            [o.left, owed > 0 && received > 0 && <span className="strong">{money(owed)}</span>],
-            [o.over, over > 0 && order.payment_status === "overpaid" && <span className="strong">{money(over)}</span>],
-          ]}
-        />
-        {order.state === "cancelled" && received > 0 && <Callout tone="warn">{o.giveBack}</Callout>}
-        {order.payment_due_at && owed > 0 && <p className="small soft">{o.dueAt(f.when(order.payment_due_at))}</p>}
-      </div>
-    </Card>
   );
 }
 

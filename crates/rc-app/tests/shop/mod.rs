@@ -2,6 +2,8 @@
 
 #![allow(dead_code)]
 
+pub mod bank;
+
 use rc_app::catalog::category::{CreateCategory, UpdateCategory};
 use rc_app::catalog::option::{ListOptions, OptionInput, OptionValueInput, SaveOption};
 use rc_app::catalog::product::*;
@@ -20,6 +22,8 @@ pub struct Shop {
     pub t: TestApp,
     pub owner: Who,
     pub store: Uuid,
+    /// Takes cards.
+    pub bank: std::sync::Arc<bank::Bank>,
 }
 pub fn code<T>(r: Result<T>) -> &'static str {
     r.map(|_| ()).unwrap_err().code()
@@ -54,7 +58,7 @@ impl Shop {
             ..Default::default()
         };
         t.app.execute(&owner, &more).await.unwrap();
-        Shop { t, owner, store }
+        Shop { t, owner, store, bank: Default::default() }
     }
     pub async fn category(&self, name: &str, parent: Option<Uuid>) -> Uuid {
         let changes = from(json!({ "translations": { "uk": { "name": name } } }));

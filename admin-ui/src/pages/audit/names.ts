@@ -79,6 +79,7 @@ export function useNames(records: AuditRecord[], target?: { kind: string; id: st
     "core.backup": t.system.settings.backup,
     "core.audit": t.system.settings.audit,
     "core.mail": t.mail.title,
+    "core.trial": t.selling.payments.trial,
   };
   return (id) => names.get(id) || settings[id] || names.get(id.replace(/^module\./, "")) || id.replace(UUID, "$1…");
 }

@@ -128,10 +128,48 @@ The same file can be uploaded in the admin UI, which first shows the owner what 
 | `scheduled-task` | `scheduled_task` | `tasks::ScheduledTask` | by `[[schedule]]` or `background::enqueue` |
 | `admin-source` | `admin_source` | `admin::AdminSource` | for `[[admin.page]]` |
 | `storefront-block` | `storefront_block` | `blocks::StorefrontBlock` | for `[[block]]`, see [below](#blocks-on-pages) |
+| `payment-checkout` | `payment_checkout` | `payments::PaymentCheckout` | for `[[payment]]`, see [below](#taking-money) |
+| `payment-operations` | `payment_operations` | `payments::PaymentOperations` | when the owner gives money back or takes what is held |
+| `payment-webhooks` | `payment_webhooks` | `payments::PaymentWebhooks` | when the provider tells something |
 
-The full list, including payments, taxes and prices, is in [`wit/capabilities.wit`](../wit/capabilities.wit). The shop does not call the rest yet. Shipping is called from stage E3, when checkout appears; until then only `rustcart` itself and tests call it.
+The full list, including taxes and prices, is in [`wit/capabilities.wit`](../wit/capabilities.wit). The shop does not call the rest yet. Shipping is called from stage E3, when checkout appears; until then only `rustcart` itself and tests call it.
 
 Events of the core so far: `store.created`, `store.updated`, `setting.changed`, `module.installed`, `module.updated`, and `created`, `updated`, `deleted` for `product`, `category`, `brand`, `option` and `attribute`, for example `product.updated`. The payload of an update has `fields`: which parts have changed. An import of a hundred thousand products sends as many events.
+
+## Taking money
+
+The customer pays on a page of the provider and comes back; the store never sees the card. Complete examples are [`modules/stripe`](../modules/stripe) (a redirect, and a provider that knows repeated requests) and [`modules/liqpay`](../modules/liqpay) (a form, and one that does not).
+
+```toml
+# module.toml
+[provides]
+payment-checkout = {}
+payment-operations = {}
+payment-webhooks = {}
+
+[permissions]
+net = ["api.pay.example"]          # where the module itself goes
+send_to = ["checkout.pay.example"] # where customers are sent
+
+[[payment]]
+code = "card"
+title = { en = "Card", uk = "Картка" }
+```
+
+The shop calls `offers` every time somebody opens the checkout, so it must not go to the network: it only says which methods can be used in this currency and for which sums. `start` begins a payment, `fetch` asks what has become of it, `capture`, `refund` and `void` do what their names say, and `receive` understands a message of the provider.
+
+**All of them answer with a report**, and a good report has everything that the provider knows about the payment: each operation with its state. The shop counts an operation once however often it is told, by `provider_ref` or by our `idempotency_key`, and counts the sums itself. Put the key into every operation that the shop has asked for, in every report: most providers keep it in metadata, and for one that does not, remember it in `kv`. A refund without our key is one that the owner has made in the account of the provider. So do not remember anything between calls and do not send only what is new: ask the provider and tell all of it. What you have once called `Pending` must not just disappear from a later report: say that it has failed, or the shop waits for it and does not let the customer pay anew.
+
+- `closed` means that nobody can pay this payment any more. Then the customer may begin another one. A card that was refused on a page where another one can be tried is not `closed`.
+- Money that is only held is `authorize`; letting it go is `void`. What a bank has taken back is `chargeback`.
+- If you do not know whether something has been done, return `Temporary`, and the same call comes again with the same key and `again` = true. So it does if the shop itself has died in the middle. A provider that recognizes the key may simply be asked once more. If asking once more could move the money twice, do not: look what has become of it, and if that is not clear, return an operation that is `Pending` with a `note`. The owner looks into the account of the provider and says how it was.
+- Return `Rejected` only if nothing has happened and nothing will.
+- Take the id of the payment from what the provider has signed or answered, and never from an unsigned message.
+- `receive` may get a message hours later: the shop keeps it while the module is switched off. Return `Rejected` for a wrong signature and an empty list for something that is not about this shop.
+
+The address for messages is `https://<shop>/hooks/<module>/<store>`; `start` gets it as `webhook_url`, and the owner sees it in **Delivery and payment**. Messages only make things faster: the shop asks by itself when the customer comes back, and then after 2, 10 and 60 minutes and a day. What has been paid is asked about now and then for four months more, so what a bank takes back is not missed.
+
+To see the whole way without a provider, add **Trial payment** to the store.
 
 ## Blocks on pages
 
@@ -184,6 +222,7 @@ Settings are described the same way as those of the module. `"x-multiline": true
 ```toml
 [permissions]
 net = ["api.example.com"]      # https to exactly these domains
+send_to = ["pay.example.com"]  # where customers go to pay, see "Taking money"
 kv = true                      # up to 16 MB of keys and values
 db = true                      # own tables, created by migrations/*.sql of the package
 events = true                  # publishing events and queueing own tasks

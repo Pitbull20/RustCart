@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into payment_transaction (id, payment_id, origin, kind, state, amount_minor, provider_ref, error, actor, occurred_at)\n                 values ($1, $2, 'provider', $3, $4, $5, $6, nullif($7, ''), $8, $9)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Int8",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c0181c502fed7b887610e65ed618968826a395b78686842fbc6aa7ed9fb2c003"
+}

@@ -2,7 +2,7 @@ import type { OrdersAsked } from "../../api/queries";
 
 // What the list shows is written in the address, as for products: one can go back to it or send it to somebody.
 
-export const ONLY = ["all", "to_ship", "unpaid", "completed", "cancelled"] as const;
+export const ONLY = ["all", "to_ship", "unpaid", "completed", "cancelled", "money_left"] as const;
 export type Only = (typeof ONLY)[number];
 export interface Filter {
   q: string;

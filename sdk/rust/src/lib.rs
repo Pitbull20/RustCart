@@ -12,14 +12,14 @@ pub use host::rustcart::module::{access, background, catalog, db, http_client, i
 pub use {serde, serde_json};
 
 macro_rules! capabilities {
-    ($( $module:ident $world:literal { $inline:literal } )*) => { $(
+    ($( $module:ident $world:literal { $inline:literal } $([with $extra:literal: $path:path])? )*) => { $(
         #[doc(hidden)]
         pub mod $module {
             wit_bindgen::generate!({
                 path: "../../wit",
                 inline: $inline,
                 world: $world,
-                with: { "rustcart:module/types@0.2.0": crate::host::rustcart::module::types },
+                with: { "rustcart:module/types@0.2.0": crate::host::rustcart::module::types $(, $extra: $path)? },
                 pub_export_macro: true,
                 generate_all,
             });
@@ -36,6 +36,12 @@ capabilities! {
     scheduled_task_export "rustcart:sdk/tasks" { "package rustcart:sdk; world tasks { export rustcart:module/scheduled-task@0.2.0; }" }
     storefront_block_export "rustcart:sdk/blocks" { "package rustcart:sdk; world blocks { export rustcart:module/storefront-block@0.2.0; }" }
     admin_source_export "rustcart:sdk/admin" { "package rustcart:sdk; world admin { export rustcart:module/admin-source@0.2.0; }" }
+    payment_checkout_export "rustcart:sdk/pay" { "package rustcart:sdk; world pay { export rustcart:module/payment-checkout@0.2.0; }" }
+        [with "rustcart:module/payment-types@0.2.0": crate::host::rustcart::module::payment_types]
+    payment_operations_export "rustcart:sdk/money" { "package rustcart:sdk; world money { export rustcart:module/payment-operations@0.2.0; }" }
+        [with "rustcart:module/payment-types@0.2.0": crate::host::rustcart::module::payment_types]
+    payment_webhooks_export "rustcart:sdk/hooks" { "package rustcart:sdk; world hooks { export rustcart:module/payment-webhooks@0.2.0; }" }
+        [with "rustcart:module/payment-types@0.2.0": crate::host::rustcart::module::payment_types]
 }
 
 /// What every function of a module returns.
@@ -85,6 +91,27 @@ pub mod shipping {
         }
     }
 }
+pub mod payments {
+    pub use crate::host::rustcart::module::payment_types::{Operation, OperationKind, OperationState, Report};
+    pub use crate::payment_checkout_export::exports::rustcart::module::payment_checkout::{
+        Guest as PaymentCheckout, NextStep, Offer, StartRequest, Started,
+    };
+    pub use crate::payment_operations_export::exports::rustcart::module::payment_operations::Guest as PaymentOperations;
+    pub use crate::payment_webhooks_export::exports::rustcart::module::payment_webhooks::{Guest as PaymentWebhooks, Webhook};
+
+    impl Report {
+        /// The payment is there, and nothing has happened to it yet.
+        pub fn of(payment_id: impl Into<String>, provider_ref: Option<String>, test: bool) -> Self {
+            Report { payment_id: payment_id.into(), provider_ref, operations: vec![], closed: false, test }
+        }
+    }
+    impl Webhook {
+        /// Names of headers come in lower case.
+        pub fn header(&self, name: &str) -> Option<&str> {
+            self.headers.iter().find(|h| h.0 == name).map(|h| h.1.as_str())
+        }
+    }
+}
 pub mod events {
     pub use crate::event_handler_export::exports::rustcart::module::event_handler::{Event, Guest as EventHandler};
 }
@@ -123,6 +150,9 @@ macro_rules! __capability {
     (event_handler $ty:ident) => { $crate::event_handler_export::export!($ty with_types_in $crate::event_handler_export); };
     (scheduled_task $ty:ident) => { $crate::scheduled_task_export::export!($ty with_types_in $crate::scheduled_task_export); };
     (storefront_block $ty:ident) => { $crate::storefront_block_export::export!($ty with_types_in $crate::storefront_block_export); };
+    (payment_checkout $ty:ident) => { $crate::payment_checkout_export::export!($ty with_types_in $crate::payment_checkout_export); };
+    (payment_operations $ty:ident) => { $crate::payment_operations_export::export!($ty with_types_in $crate::payment_operations_export); };
+    (payment_webhooks $ty:ident) => { $crate::payment_webhooks_export::export!($ty with_types_in $crate::payment_webhooks_export); };
     (admin_source $ty:ident) => { $crate::admin_source_export::export!($ty with_types_in $crate::admin_source_export); };
 }
 
