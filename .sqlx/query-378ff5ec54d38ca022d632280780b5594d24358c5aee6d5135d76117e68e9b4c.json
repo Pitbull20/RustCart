@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from product_relation where product_id = $1 and kind = $2 and related_id <> all($3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "378ff5ec54d38ca022d632280780b5594d24358c5aee6d5135d76117e68e9b4c"
+}

@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select s.theme, t.values as \"values?\", t.version as \"version?\" from store s\n             left join theme_setting t on t.store_id = s.id and t.theme = coalesce($2, s.theme) where s.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "theme",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "theme"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "values?",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "theme_setting",
+            "name": "values"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "version?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "theme_setting",
+            "name": "version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "fff58e4b7845e7e13addb60b9c29fb8062889395276951fccaec34b139123c1a"
+}

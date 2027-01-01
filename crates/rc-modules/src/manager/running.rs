@@ -31,8 +31,32 @@ impl Modules {
         serde_json::from_str(&text).map_err(|_| AppError::Unavailable("the module returned something that is not JSON".into()))
     }
 
+    /// Forgets blocks that modules and owners have changed, whichever process it has happened in.
+    async fn drop_old_blocks(&self) -> Result<()> {
+        let since = self.0.tags.lock().expect("tags").since;
+        // Transactions end later than they begin, so a little of what has been seen is read again.
+        let rows = sqlx::query!(
+            "select module_id, tag, dropped_at from module_tag where dropped_at > $1::timestamptz - interval '10 seconds'",
+            since
+        )
+        .fetch_all(&self.0.app.db)
+        .await?;
+        let mut tags = self.0.tags.lock().expect("tags");
+        for r in rows {
+            tags.since = tags.since.max(r.dropped_at);
+            let name = (r.module_id, r.tag);
+            if tags.known.insert(name.clone(), r.dropped_at) != Some(r.dropped_at) {
+                self.0.kept.drop_tag(&name.0, &name.1);
+            }
+        }
+        let old = tags.since - jiff::SignedDuration::from_secs(60);
+        tags.known.retain(|_, at| *at > old);
+        Ok(())
+    }
+
     /// Loads what has been switched on or updated and forgets the rest. Called often, so it reads one small query.
     pub async fn refresh(&self) -> Result<()> {
+        self.drop_old_blocks().await?;
         let rows = sqlx::query!(
             "select m.id, m.version, m.updated_at, p.idle_memory from module m join module_package p on p.module_id = m.id and p.version = m.version
              where m.state in ('active', 'degraded')"
@@ -78,7 +102,12 @@ impl Modules {
                     .then(|| Arc::new(Listener(l.module.clone())) as Arc<dyn Subscriber>),
             })
             .collect();
-        *self.0.live.write().expect("modules") = next;
+        let before = std::mem::replace(&mut *self.0.live.write().expect("modules"), next);
+        for (id, old) in &before {
+            if self.get(id).is_none_or(|now| !Arc::ptr_eq(&now, &old.module)) {
+                self.0.kept.drop_module(id);
+            }
+        }
         self.0.running.set(list);
         Ok(())
     }

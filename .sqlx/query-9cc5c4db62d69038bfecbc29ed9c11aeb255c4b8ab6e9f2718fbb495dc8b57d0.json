@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select 'store' as \"kind!\", product_id as \"product_id!\", store_id as \"id!\", 0 as \"n!\" from product_store where product_id = any($1)\n         union all\n         select 'category', product_id, category_id, case when is_primary then 0 else 1 end from product_category where product_id = any($1)\n         union all\n         select 'media', product_id, media_id, position from product_media where product_id = any($1)\n         union all\n         select 'video', p.product_id, p.media_id, p.position from product_media p join media m on m.id = p.media_id and m.kind = 'video'\n           where p.product_id = any($1)\n         union all\n         select 'option', product_id, option_type_id, position from product_option where product_id = any($1)\n         union all\n         select kind, product_id, related_id, position from product_relation where product_id = any($1)\n         order by 1, 2, 4, 3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "product_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "n!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "9cc5c4db62d69038bfecbc29ed9c11aeb255c4b8ab6e9f2718fbb495dc8b57d0"
+}

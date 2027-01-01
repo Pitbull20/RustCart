@@ -1,0 +1,42 @@
+/* Only what differs from the parent. Colours come from the settings. */
+:root {
+  color-scheme: dark;
+}
+.motto {
+  padding: 0.5rem var(--gap);
+  background: var(--accent);
+  color: #14161c;
+  text-align: center;
+  font-size: 0.9375rem;
+}
+h1,
+h2,
+.name,
+.label {
+  font-weight: 600;
+  letter-spacing: 0;
+}
+/* Letters on the accent are always dark: the accent is light here, and so is the ink. */
+.tag.sale,
+.skip {
+  color: #14161c;
+}
+.wall {
+  border-radius: var(--corner);
+}
+/* Photos of goods are usually on white, so what is behind them is white as well. */
+.wall:has(img) {
+  background: #fff;
+}
+.tile img {
+  padding: 0.5rem;
+  background: #fff;
+  border-radius: calc(var(--corner) / 1.5);
+}
+.shelf {
+  gap: 1.5rem 1rem;
+}
+.tiles {
+  gap: 0.75rem;
+  padding-inline: var(--gap);
+}

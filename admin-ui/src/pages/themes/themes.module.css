@@ -1,0 +1,100 @@
+.themes > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding: 1rem 1.25rem;
+}
+.themes > li + li {
+  border-block-start: 1px solid var(--line);
+}
+.themes > li[aria-current] {
+  box-shadow: inset 0.25rem 0 0 var(--rust);
+}
+.settings {
+  display: grid;
+  gap: 1.25rem 2rem;
+}
+.color {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+}
+.color input[type="color"] {
+  width: 3.5rem;
+  height: 2.5rem;
+  padding: 0.1875rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+.color input[type="range"] {
+  flex: 1;
+  max-width: 16rem;
+}
+.warning {
+  color: var(--bad);
+}
+.problem {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.editor {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+.files {
+  max-height: 32rem;
+  overflow: auto;
+}
+.files button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.files button:hover:enabled {
+  background: var(--sunken);
+}
+.files button:disabled {
+  color: var(--text-soft);
+  cursor: default;
+}
+.files button[aria-current] {
+  background: var(--rust-soft);
+  color: var(--rust);
+  font-weight: 600;
+}
+.code textarea {
+  min-height: 34rem;
+  white-space: pre;
+  overflow: auto;
+  tab-size: 2;
+}
+@media (min-width: 48rem) {
+  .settings {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (min-width: 64rem) {
+  .editor {
+    grid-template-columns: 19rem minmax(0, 1fr);
+  }
+}

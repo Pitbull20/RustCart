@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select theme from store where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "theme",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "store",
+            "name": "theme"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "8593f67c5eccf25363544a99470f1c5ee6155a41b3d2ba7c9cb8063b20617d55"
+}

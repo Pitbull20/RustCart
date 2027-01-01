@@ -2,7 +2,7 @@
 
 Self-hosted e-commerce platform in Rust. Everything OpenCart does, without its architectural debts.
 
-> **Status: early development.** The foundation is ready: accounts and rights, audit, events and jobs, sandboxed modules, backups and upgrades. Products can be entered, imported, shown, searched and filtered, and the first page is put together from blocks, but there is no cart or checkout yet, so you cannot sell with it. See the [roadmap](docs/design/10-roadmap.md) (in Ukrainian).
+> **Status: early development.** The foundation is ready: accounts and rights, audit, events and jobs, sandboxed modules, backups and upgrades. Products can be entered, imported, shown, searched, filtered and compared, the look is changed by themes and blocks, but there is no cart or checkout yet, so you cannot sell with it. See the [roadmap](docs/design/10-roadmap.md) (in Ukrainian).
 
 [Українською](README.uk.md)
 
@@ -48,9 +48,13 @@ docker compose exec app rustcart access-link --email you@example.com    if you h
 
 [The format](docs/csv.md) of import and export: one line is one variant, an empty cell changes nothing.
 
+## Themes
+
+Put a folder with one file of styles next to the shop's data, and it is a theme: no build, no restart. Everything that it does not have comes from its parent, and one that is broken does not break the shop. [The guide](docs/theme-guide.md) begins with a theme in five minutes; [`themes/night`](themes/night/) is an example. Colours, fonts and the logo are changed in a form, without files at all.
+
 ## Writing modules
 
-[The guide](docs/module-guide.md) shows a complete shipping module in 30 lines. The contract is in [`wit/`](wit/), the SDK in [`sdk/rust`](sdk/rust/), real examples in [`modules/`](modules/).
+[The guide](docs/module-guide.md) shows a complete shipping module in 30 lines and a block for pages of the shop. The contract is in [`wit/`](wit/), the SDK in [`sdk/rust`](sdk/rust/), real examples in [`modules/`](modules/).
 
 ## Development
 

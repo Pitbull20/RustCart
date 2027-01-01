@@ -11,7 +11,7 @@ use crate::exec::{App, Command, Ctx, Query, ReadCtx};
 use jiff::SignedDuration;
 use rc_db::Time;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use sqlx::{PgConnection, PgPool};
 use std::collections::{BTreeMap, BTreeSet};
 use uuid::Uuid;
@@ -20,6 +20,8 @@ const MOST_BLOCKS: usize = 40;
 const MOST_SLIDES: usize = 10;
 pub(crate) const MOST_PRODUCTS: usize = 24;
 const KEPT_REVISIONS: i32 = 50;
+/// Of one block of a module.
+const MOST_SETTINGS: usize = 64 << 10;
 
 /// What sort of pages a layout is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, utoipa::ToSchema)]
@@ -76,7 +78,9 @@ pub enum BlockContent {
         html: Labels,
     },
     /// One of them is a banner.
-    Slides { slides: Vec<Slide> },
+    Slides {
+        slides: Vec<Slide>,
+    },
     Products {
         #[serde(default)]
         #[schema(value_type = BTreeMap<String, String>)]
@@ -93,6 +97,18 @@ pub enum BlockContent {
         #[serde(default)]
         ids: Vec<Uuid>,
     },
+    Module(ModuleContent),
+}
+/// Made by a module. If the module is off, there is nothing on the page.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ModuleContent {
+    pub module: String,
+    pub block: String,
+    /// By the schema of the block.
+    #[serde(default)]
+    #[schema(value_type = Object)]
+    pub settings: Map<String, Value>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
@@ -228,6 +244,18 @@ fn check_content(l: &Languages, before: &Before, at: &str, c: &BlockContent) -> 
         BlockContent::Categories { title, ids } => {
             check_ids(&format!("{at}.ids"), ids, true)?;
             BlockContent::Categories { title: optional_labels(l, before, &format!("{at}.title"), title, 200)?, ids: ids.clone() }
+        }
+        // What the settings mean only the module knows, so they are checked by whoever has it.
+        BlockContent::Module(m) => {
+            let name = |s: &str| !s.is_empty() && s.len() <= 50 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"-.".contains(&b));
+            if !name(&m.module) || !name(&m.block) {
+                return Err(invalid("bad_value", format!("{at}.block"), "for example acme.faq and faq"));
+            }
+            let size = serde_json::to_string(&m.settings)?.len();
+            if size > MOST_SETTINGS {
+                return Err(invalid("too_long", format!("{at}.settings"), format!("up to {} KB", MOST_SETTINGS >> 10)));
+            }
+            c.clone()
         }
     })
 }

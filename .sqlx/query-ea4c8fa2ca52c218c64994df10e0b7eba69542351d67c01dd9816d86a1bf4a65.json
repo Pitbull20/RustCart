@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update store set theme = $2 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ea4c8fa2ca52c218c64994df10e0b7eba69542351d67c01dd9816d86a1bf4a65"
+}

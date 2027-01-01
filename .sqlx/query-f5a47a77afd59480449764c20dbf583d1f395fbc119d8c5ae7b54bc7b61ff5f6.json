@@ -1,0 +1,109 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select b.name, t.locale::text as \"locale?\", coalesce(t.description_html, '') as \"description_html!\",\n                coalesce(t.meta_title, '') as \"meta_title!\", coalesce(t.meta_description, '') as \"meta_description!\",\n                m.id as \"media?\", m.width as \"width?\", m.height as \"height?\", coalesce(m.alt->>$3::text, '') as \"alt!\",\n                (select path from url_canonical a where a.entity_id = b.id and a.store_id = $2 limit 1) as address\n         from brand b left join media m on m.id = b.media_id\n         left join lateral (select * from brand_translation x where x.brand_id = b.id\n                            order by locale <> $3::text, locale <> $4::text, locale limit 1) t on true\n         where b.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "brand",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "locale?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "description_html!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "meta_title!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "meta_description!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "media?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "media",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "width?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "media",
+            "name": "width"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "height?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "media",
+            "name": "height"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "alt!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "address",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null,
+      null,
+      true,
+      true,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "f5a47a77afd59480449764c20dbf583d1f395fbc119d8c5ae7b54bc7b61ff5f6"
+}

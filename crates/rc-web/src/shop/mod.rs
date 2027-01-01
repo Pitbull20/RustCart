@@ -1,23 +1,32 @@
 //! The storefront: pages for people, made on the server. Any address that belongs to nothing else comes here.
 
+mod dress;
+pub mod guests;
 mod head;
 mod page;
 mod place;
 mod robots;
 
+use crate::measure::PageShown;
 use crate::session::Me;
 use crate::{Problem, Web};
+use axum::Extension;
 use axum::extract::State;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
+use dress::Dress;
+pub use dress::Wardrobe;
+use guests::Guests;
+pub use guests::check_package;
 use page::{Address, Listing, Suggestions, View};
 use place::Place;
 use rc_app::content::layout::{self, PageKind, Preview, Whereabouts};
-use rc_app::storefront::{self, Blocks, Found, Target, Tree, Visit};
+use rc_app::storefront::{self, Blocks, Found, SortBy, Target, Tree, Visit};
 use rc_app::{App, AppError, Permission, Scope, Who};
+use rc_theme::OfStore;
 use serde::Serialize;
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::borrow::Cow;
+use std::sync::{Mutex, PoisonError};
 use uuid::Uuid;
 
 /// Scripts and styles only from the theme. Pictures in descriptions may come from other sites.
@@ -74,6 +83,9 @@ async fn answer(web: &Web, who: &Who, uri: &Uri, headers: &HeaderMap) -> Result<
     if place.query.currency.is_some() {
         return Ok(remember_currency(&v, &place));
     }
+    if let Some(cookie) = dress::trial_cookie(web, &v, &place) {
+        return Ok(back_with(&v, &place, &cookie));
+    }
     if let Some(r) = robots::serve(&web.app, &v, &site, &place).await? {
         return Ok(r);
     }
@@ -82,7 +94,7 @@ async fn answer(web: &Web, who: &Who, uri: &Uri, headers: &HeaderMap) -> Result<
     let may = |p| who.actor.may(p, Scope::Store(v.front.id));
     let insider = open || may(Permission::CatalogRead) || may(Permission::ContentRead);
     if !insider && place.query.draft.is_none() {
-        return closed(web, &v);
+        return closed(web, &v, headers).await;
     }
     let asked = Asked::find(&web.app, &v, &place.path).await?;
     let page = asked.page();
@@ -94,30 +106,15 @@ async fn answer(web: &Web, who: &Who, uri: &Uri, headers: &HeaderMap) -> Result<
     };
     // A shop that is not open yet is shown to those who have been given a link, and only the pages that it is for.
     if !insider && preview.is_none() {
-        return closed(web, &v);
+        return closed(web, &v, headers).await;
     }
+    let mut guests = Guests::default();
     if let Some((kind, entity)) = page {
         v.arrange(kind, entity, preview.as_ref().and_then(|p| p.slots.as_ref()));
+        guests = guests::ask(web, &v, kind, entity, preview.is_some());
     }
-    Shop { web, who, v: &v, site: &site, place: &place, preview }.page(asked).await
-}
-
-/// Words of owners, ready for templates. Making them ready takes longer than using them.
-#[derive(Clone, Default)]
-pub struct Words(Arc<Mutex<Ready>>);
-type Ready = HashMap<(Uuid, String), (i64, Arc<rc_theme::OwnWords>)>;
-impl Words {
-    fn of(&self, v: &Visit) -> Option<Arc<rc_theme::OwnWords>> {
-        let words = v.front.look.words(&v.locale)?;
-        let (key, version) = ((v.front.id, v.locale.clone()), v.front.look_version);
-        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some((_, ready)) = all.get(&key).filter(|w| w.0 == version) {
-            return Some(ready.clone());
-        }
-        let ready = Arc::new(rc_theme::OwnWords::new(&v.locale, words.iter()));
-        all.insert(key, (version, ready.clone()));
-        Some(ready)
-    }
+    let dress = web.wardrobe.dress(web, &v, headers).await?;
+    Shop { web, who, v: &v, site: &site, place: &place, preview, dress, guests: guests.into() }.page(asked).await
 }
 
 /// What the address leads to.
@@ -125,6 +122,8 @@ enum Asked {
     Home,
     Results,
     Suggestions,
+    Brands,
+    Compare,
     Thing(Target),
     Nothing,
 }
@@ -135,7 +134,13 @@ impl Asked {
             _ if path.is_empty() => Asked::Home,
             Some("") => Asked::Results,
             Some("/suggest") => Asked::Suggestions,
-            _ => storefront::resolve(app, v.front.id, &path).await?.map_or(Asked::Nothing, Asked::Thing),
+            _ if path == storefront::COMPARE => Asked::Compare,
+            _ => match storefront::resolve(app, v.front.id, &path).await? {
+                Some(thing) => Asked::Thing(thing),
+                // A page of the owner may have had this address before the program needed it.
+                None if path == storefront::BRANDS => Asked::Brands,
+                None => Asked::Nothing,
+            },
         })
     }
     /// For pages that the owner may put blocks on.
@@ -146,7 +151,7 @@ impl Asked {
             Asked::Thing(Target::Category(id)) => (PageKind::Category, Some(*id)),
             Asked::Thing(Target::Product(id)) => (PageKind::Product, Some(*id)),
             Asked::Thing(Target::Page(id)) => (PageKind::Page, Some(*id)),
-            Asked::Suggestions | Asked::Nothing => return None,
+            Asked::Thing(Target::Brand(_)) | Asked::Brands | Asked::Compare | Asked::Suggestions | Asked::Nothing => return None,
         })
     }
 }
@@ -160,6 +165,9 @@ struct Shop<'a> {
     place: &'a Place,
     /// The visitor has a signature for what has not been published.
     preview: Option<Preview>,
+    dress: Dress,
+    /// Taken by the one page that has blocks.
+    guests: Mutex<Guests>,
 }
 impl Shop<'_> {
     fn may(&self, permission: Permission) -> bool {
@@ -184,8 +192,28 @@ impl Shop<'_> {
                     return Ok(r);
                 }
                 let at = Address { url: &p.url, words: "", picked: &p.shelf.filters.picked, sort: look.sort };
-                let view = Listing::new(&p, &p.shelf, &p.tree.children, at);
+                let view = Listing::new(&p, &p.shelf, &p.tree.children, &SortBy::ALL, at);
                 self.show_with("category", head::category(v, self.site, &p, look), &p.tree, &view).await
+            }
+            Asked::Thing(Target::Brand(id)) => {
+                let look = &place.query.look;
+                let Some(p) = storefront::brand(app, v, id, look).await? else { return self.missing().await };
+                if let Some(r) = self.elsewhere(&p.url) {
+                    return Ok(r);
+                }
+                let at = Address { url: &p.url, words: "", picked: &p.shelf.filters.picked, sort: look.sort };
+                // The owner has not put them in any order, so the newest go first anyway.
+                let sorts: Vec<SortBy> = SortBy::ALL.into_iter().filter(|s| *s != SortBy::Newest).collect();
+                let view = Listing::new(&p, &p.shelf, &[], &sorts, at);
+                self.show(StatusCode::OK, "brand", head::brand(v, self.site, &p, look), &p.tree, &view)
+            }
+            Asked::Brands => {
+                let p = storefront::brands(app, v).await?;
+                self.show(StatusCode::OK, "brands", head::brands(v, self.site, &p), &p.tree, &p)
+            }
+            Asked::Compare => {
+                let p = storefront::compare(app, v, &place.query.compare).await?;
+                self.show(StatusCode::OK, "compare", head::plain(v), &p.tree, &p)
             }
             Asked::Thing(Target::Product(id)) => {
                 match storefront::product(app, v, id, place.query.sku.as_deref(), self.may(Permission::CatalogRead)).await? {
@@ -219,7 +247,7 @@ impl Shop<'_> {
         let (v, look, words) = (self.v, &self.place.query.look, &self.place.query.words);
         let Some(p) = storefront::results(&self.web.app, v, words, look).await? else { return self.missing().await };
         let at = Address { url: &p.url, words, picked: &p.shelf.filters.picked, sort: look.sort };
-        self.show_with("search", head::results(v, words), &p.tree, &Listing::new(&p, &p.shelf, &[], at)).await
+        self.show_with("search", head::results(v, words), &p.tree, &Listing::new(&p, &p.shelf, &[], &SortBy::ALL, at)).await
     }
     /// There is one address for every page in every language. All others lead to it.
     fn elsewhere(&self, right: &str) -> Option<Response> {
@@ -231,32 +259,56 @@ impl Shop<'_> {
         self.show(StatusCode::NOT_FOUND, "missing", head::plain(self.v), &tree, &())
     }
     /// A page that the owner may put blocks on.
-    async fn show_with(&self, name: &str, mut head: head::Head, tree: &Tree, model: &impl Serialize) -> Result<Response, AppError> {
+    async fn show_with(&self, name: &'static str, mut head: head::Head, tree: &Tree, model: &impl Serialize) -> Result<Response, AppError> {
         head.noindex |= self.preview.is_some();
         let draft = self.preview.as_ref().is_some_and(|p| p.draft);
-        let blocks = storefront::blocks(&self.web.app, self.v, tree).await?;
-        render(self.web, self.v, StatusCode::OK, name, &View::new(self.v, self.place, tree, head, (&blocks, draft), model))
+        let mut blocks = storefront::blocks(&self.web.app, self.v, tree).await?;
+        let guests = std::mem::take(&mut *self.guests.lock().unwrap_or_else(PoisonError::into_inner));
+        guests.show(self.web, self.v, &self.dress, &mut blocks).await;
+        self.render(StatusCode::OK, name, &View::new(self.v, self.place, tree, head, (&blocks, draft), self.dress.trial, model))
     }
-    fn show(&self, status: StatusCode, name: &str, head: head::Head, tree: &Tree, model: &impl Serialize) -> Result<Response, AppError> {
-        render(self.web, self.v, status, name, &View::new(self.v, self.place, tree, head, (&Blocks::new(), false), model))
+    fn show(
+        &self,
+        status: StatusCode,
+        name: &'static str,
+        head: head::Head,
+        tree: &Tree,
+        model: &impl Serialize,
+    ) -> Result<Response, AppError> {
+        self.render(status, name, &View::new(self.v, self.place, tree, head, (&Blocks::new(), false), self.dress.trial, model))
+    }
+    fn render(&self, status: StatusCode, name: &'static str, model: &impl Serialize) -> Result<Response, AppError> {
+        render(self.web, &self.dress, status, name, model)
     }
 }
 
-fn render(web: &Web, v: &Visit, status: StatusCode, name: &str, model: &impl Serialize) -> Result<Response, AppError> {
-    let html = web.theme.current().render(name, model, web.words.of(v)).map_err(AppError::internal)?;
+/// A page that the theme cannot show is shown by the standard one: customers need the page more than its look.
+fn render(web: &Web, dress: &Dress, status: StatusCode, name: &'static str, model: &impl Serialize) -> Result<Response, AppError> {
+    let html = dress.theme.render(name, model, &dress.of_store).or_else(|e| {
+        // Whoever tries it on wants to see what is wrong, and nobody else is looking.
+        if dress.trial {
+            return Err(e);
+        }
+        tracing::error!(theme = dress.code, page = name, error = %e, "the page is shown by the standard theme");
+        web.themes.failed(&dress.code, name, &e);
+        let of_store = OfStore { words: dress.of_store.words.clone(), ..Default::default() };
+        web.themes.standard().render(name, model, &of_store)
+    });
+    let html = html.map_err(AppError::internal)?;
     let headers = [
         (header::CONTENT_TYPE, HeaderValue::from_static("text/html; charset=utf-8")),
         (header::CONTENT_SECURITY_POLICY, HeaderValue::from_static(POLICY)),
         // Prices depend on a cookie, and staff see more than others. Without `no-store` going back is instant.
         (header::CACHE_CONTROL, HeaderValue::from_static("private, no-cache")),
     ];
-    Ok((status, headers, html).into_response())
+    Ok((status, Extension(PageShown(name)), headers, html).into_response())
 }
 /// A store that is being prepared, repaired or has been closed for good.
-fn closed(web: &Web, v: &Visit) -> Result<Response, AppError> {
+async fn closed(web: &Web, v: &Visit, headers: &HeaderMap) -> Result<Response, AppError> {
+    let dress = web.wardrobe.dress(web, v, headers).await?;
     let forever = v.front.status == "closed";
     let status = if forever { StatusCode::GONE } else { StatusCode::SERVICE_UNAVAILABLE };
-    let mut r = render(web, v, status, "closed", &page::Closed::new(v, head::plain(v)))?;
+    let mut r = render(web, &dress, status, "closed", &page::Closed::new(v, head::plain(v)))?;
     if !forever {
         r.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from_static("3600"));
     }
@@ -265,9 +317,11 @@ fn closed(web: &Web, v: &Visit) -> Result<Response, AppError> {
 
 /// `?currency=EUR` is a link that works without scripts: it leaves a cookie and goes back to the same page.
 fn remember_currency(v: &Visit, place: &Place) -> Response {
+    back_with(v, place, &format!("currency={}; Path=/; Max-Age={CURRENCY_COOKIE_AGE}; SameSite=Lax; HttpOnly", v.currency.code()))
+}
+fn back_with(v: &Visit, place: &Place, cookie: &str) -> Response {
     let mut r = redirect(StatusCode::SEE_OTHER, &format!("{}{}", v.link(&place.path), place.query.for_currency()));
-    let cookie = format!("currency={}; Path=/; Max-Age={CURRENCY_COOKIE_AGE}; SameSite=Lax; HttpOnly", v.currency.code());
-    if let Ok(c) = HeaderValue::from_str(&cookie) {
+    if let Ok(c) = HeaderValue::from_str(cookie) {
         r.headers_mut().insert(header::SET_COOKIE, c);
     }
     r
@@ -292,14 +346,32 @@ fn host(uri: &Uri, headers: &HeaderMap) -> String {
     name.trim_end_matches('.').to_string()
 }
 
-/// Files of the theme. Their names contain a fingerprint, so they may be kept forever.
-pub async fn asset(State(web): State<Web>, crate::error::Path(name): crate::error::Path<String>) -> Response {
-    let Some(a) = web.theme.current().asset(&name) else { return Problem::not_found().into_response() };
-    let headers = [
-        (header::CONTENT_TYPE, HeaderValue::from_static(a.mime)),
-        (header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=31536000, immutable")),
-    ];
-    (headers, a.data).into_response()
+/// Files of themes. Their names contain a fingerprint, so they may be kept forever.
+pub async fn asset(State(web): State<Web>, crate::error::Path(name): crate::error::Path<String>, uri: Uri, headers: HeaderMap) -> Response {
+    let found = match web.wardrobe.style(&name) {
+        Some(css) => Some((css.as_bytes().to_vec().into(), "text/css; charset=utf-8", true)),
+        None => web.themes.asset(&name).map(|(a, exact)| (a.data, a.mime, exact)),
+    };
+    let found = match found {
+        None if name.starts_with("settings-") => styles_of(&web, &uri, &headers, &name).await,
+        found => found,
+    };
+    let Some((data, mime, exact)) = found else { return Problem::not_found().into_response() };
+    let keep = if exact { "public, max-age=31536000, immutable" } else { "no-cache" };
+    ([(header::CONTENT_TYPE, HeaderValue::from_static(mime)), (header::CACHE_CONTROL, HeaderValue::from_static(keep))], data)
+        .into_response()
+}
+/// Another process has made the page. The same store gives the same styles here, unless they have just been changed.
+async fn styles_of(web: &Web, uri: &Uri, headers: &HeaderMap, name: &str) -> Option<(Cow<'static, [u8]>, &'static str, bool)> {
+    let host = host(uri, headers);
+    let main = web.config.public_url.host_str() == Some(host.as_str());
+    let front = storefront::find(&web.app, &host, main).await.ok()??;
+    let locale = front.languages.first()?.locale.clone();
+    let v = Visit::new(&web.app, front, &locale, None).ok()?;
+    let dress = web.wardrobe.dress(web, &v, headers).await.ok()?;
+    let now = dress.of_store.settings_url?;
+    let now = now.strip_prefix("/theme/")?;
+    Some((web.wardrobe.style(now)?.as_bytes().to_vec().into(), "text/css; charset=utf-8", now == name))
 }
 
 #[cfg(test)]

@@ -42,7 +42,7 @@ echo "== modules for the browser tests"
 mkdir -p "$work/modules"
 docker build -q -t rustcart-test-modules -f tests/acceptance/modules.Dockerfile . > /dev/null
 docker run --rm --user "$(id -u):$(id -g)" -v "$work/modules:/out" rustcart-test-modules sh -c 'cp -r /modules/. /out/'
-for m in flat-rate nova-post hostile; do
+for m in flat-rate nova-post faq hostile; do
   one cp "$work/modules/$m" app:/tmp/"$m" > /dev/null 2>&1
   one exec -T app rustcart module pack "/tmp/$m" --out "/tmp/$m.rcm" > /dev/null
   one cp "app:/tmp/$m.rcm" "$work/modules/$m.rcm" > /dev/null 2>&1
@@ -69,6 +69,13 @@ grep -q 'out of memory' "$work"/bomb* && [ "$before" = "$(started)" ] && ok "a h
 echo "== sudden death"
 one kill -s KILL app > /dev/null 2>&1; one up -d --wait > /dev/null 2>&1
 one exec -T app curl -fsS http://127.0.0.1:8080/health/ready > /dev/null && ok "comes back after SIGKILL" || fail "the shop is dead"
+
+echo "== numbers for Prometheus"
+# A worker has no pages, and its numbers are needed as much.
+one exec -T -e RUSTCART__TELEMETRY__METRICS=127.0.0.1:9464 app sh -c \
+  'timeout 6 rustcart worker > /dev/null 2>&1 & sleep 3; curl -fsS http://127.0.0.1:9464/metrics; wait' > "$work/metrics" 2>&1 || true
+grep -q '^rustcart_database_up 1' "$work/metrics" && grep -q '^rustcart_jobs_waiting ' "$work/metrics" && ok "a worker tells its numbers" || { head -5 "$work/metrics"; fail "metrics"; }
+[ "$(one exec -T app curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/metrics)" != 200 ] && ok "strangers do not see them" || fail "metrics are on the shop itself"
 
 echo "== backup on another server"
 sql() { "$1" exec -T db psql -U postgres -d rustcart -Xtc "$2" | tr -d ' \r\n'; }

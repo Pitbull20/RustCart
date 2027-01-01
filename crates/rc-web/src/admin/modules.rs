@@ -5,7 +5,7 @@ use crate::error::{Json, Path, Query};
 use crate::session::Me;
 use crate::{Problem, Web};
 use axum::extract::{Multipart, State};
-use rc_app::{Permission, settings};
+use rc_app::{AppError, Permission, settings};
 use rc_modules::{CallContext, Inspection, InstallOptions, ModuleView};
 use serde::Deserialize;
 use serde_json::Value;
@@ -42,10 +42,17 @@ struct PackageForm {
     /// `true` to install a package without a signature.
     allow_unsigned: Option<String>,
 }
+/// Templates are the business of the storefront, so modules themselves do not check them.
+async fn checked(package: &bytes::Bytes) -> Result<(), AppError> {
+    let package = package.clone();
+    let done = tokio::task::spawn_blocking(move || crate::check_package(&package)).await.map_err(AppError::internal)?;
+    done.map_err(|e| AppError::Invalid { code: "bad_package", field: None, detail: e })
+}
 /// What the package is and what it asks for. Installs nothing.
 #[utoipa::path(post, path = "/modules/inspect", request_body(content = PackageForm, content_type = "multipart/form-data"), responses((status = 200, body = Inspection), (status = 422, body = Problem)))]
 async fn inspect_module(State(web): State<Web>, Me(who): Me, form: Multipart) -> Answer<Inspection> {
     let (_, data) = need(read_form(&web, &who, Permission::ModuleManage, false, form).await?.0)?;
+    checked(&data).await?;
     Ok(Json(web.modules.inspect(&who, &data).await?))
 }
 /// Installs a new module or updates an existing one.
@@ -59,6 +66,7 @@ async fn install_module(State(web): State<Web>, Me(who): Me, form: Multipart) ->
     };
     // On its own task: closing the browser tab must not leave the installation half-way.
     let (_, data) = need(file)?;
+    checked(&data).await?;
     let modules = web.modules.clone();
     let done = tokio::spawn(async move { modules.install(&who, data, options).await });
     Ok(Json(done.await.map_err(|_| Problem::internal())??))

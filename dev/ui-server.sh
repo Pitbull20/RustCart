@@ -8,6 +8,9 @@
 set -e
 export PGPASSWORD=$(cat /secrets/db_password)
 pkill -f 'rustcart serve' || true
+pkill -f "${RUSTCART_BIN:-rustcart} serve" || true
+# It finishes its work first, and until then the address is taken.
+for i in $(seq 60); do curl -s http://127.0.0.1:8080/health/live > /dev/null || break; sleep 0.5; done
 if [ "$1" = reset ]; then
   psql -h db -U rustcart -d rustcart -Xqc 'drop database if exists uidev' -c 'create database uidev'
   rm -rf /tmp/uidev

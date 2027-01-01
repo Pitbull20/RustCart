@@ -12,6 +12,7 @@ import {
   ListTree,
   type LucideIcon,
   Package,
+  Palette,
   Percent,
   Ruler,
   ScrollText,
@@ -99,7 +100,10 @@ export const sections: Section[] = [
     path: "/brands",
     icon: Award,
     needs: "catalog.read",
-    pages: { "/brands": page(() => import("../pages/brands/BrandList")) },
+    pages: {
+      "/brands": page(() => import("../pages/brands/BrandList")),
+      "/brands/:id": page(() => import("../pages/brands/BrandPage")),
+    },
   },
   {
     id: "options",
@@ -126,6 +130,17 @@ export const sections: Section[] = [
       "/attributes/:id": page(() => import("../pages/attributes/AttributePage")),
     },
     actions: [{ id: "newAttribute", to: "/attributes/new", needs: "catalog.write" }],
+  },
+  {
+    id: "themes",
+    group: "look",
+    path: "/themes",
+    icon: Palette,
+    needs: "content.read",
+    pages: {
+      "/themes": page(() => import("../pages/themes/ThemesPage")),
+      "/themes/:code/files": page(() => import("../pages/themes/ThemeFiles")),
+    },
   },
   {
     id: "blocks",

@@ -8,7 +8,7 @@ use axum::extract::State;
 use rc_app::catalog::attribute::{
     AddAttributeChoice, Attribute, AttributeChoice, AttributeInput, DeleteAttribute, ListAttributes, SaveAttribute,
 };
-use rc_app::catalog::brand::{BrandChanges, BrandView, DeleteBrand, ListBrands, SaveBrand};
+use rc_app::catalog::brand::{Brand, BrandChanges, BrandView, DeleteBrand, GetBrand, ListBrands, SaveBrand};
 use rc_app::catalog::category::{
     Category, CategoryChanges, CategoryNode, CreateCategory, DeleteCategory, GetCategory, ListCategories, MoveCategory, UpdateCategory,
 };
@@ -27,7 +27,7 @@ pub(super) fn router() -> OpenApiRouter<Web> {
         .routes(routes!(get_category, update_category, delete_category))
         .routes(routes!(move_category))
         .routes(routes!(list_brands, create_brand))
-        .routes(routes!(update_brand, delete_brand))
+        .routes(routes!(get_brand, update_brand, delete_brand))
         .routes(routes!(list_options, create_option))
         .routes(routes!(update_option, delete_option))
         .routes(routes!(add_option_value))
@@ -104,11 +104,22 @@ async fn list_brands(State(web): State<Web>, Me(who): Me) -> Answer<Vec<BrandVie
 }
 #[utoipa::path(post, path = "/brands", request_body = BrandChanges, responses((status = 200, body = Created), (status = 422, body = Problem)))]
 async fn create_brand(State(web): State<Web>, Me(who): Me, Json(changes): Json<BrandChanges>) -> Answer<Created> {
-    Ok(Json(Created { id: web.app.execute(&who, &SaveBrand { id: None, changes }).await? }))
+    Ok(Json(Created { id: web.app.execute(&who, &SaveBrand { changes, ..Default::default() }).await? }))
 }
-#[utoipa::path(patch, path = "/brands/{id}", request_body = BrandChanges, params(("id" = Uuid, Path)), responses((status = 204), (status = 422, body = Problem)))]
-async fn update_brand(State(web): State<Web>, Me(who): Me, Path(id): Path<Uuid>, Json(changes): Json<BrandChanges>) -> Done {
-    web.app.execute(&who, &SaveBrand { id: Some(id), changes }).await?;
+#[utoipa::path(get, path = "/brands/{id}", params(("id" = Uuid, Path)), responses((status = 200, body = Brand), (status = 404, body = Problem)))]
+async fn get_brand(State(web): State<Web>, Me(who): Me, Path(id): Path<Uuid>) -> Answer<Brand> {
+    Ok(Json(web.app.query(&who, &GetBrand { id }).await?))
+}
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+struct PatchBrand {
+    /// From the last read; protects from overwriting somebody else's changes.
+    version: Option<i32>,
+    changes: BrandChanges,
+}
+#[utoipa::path(patch, path = "/brands/{id}", request_body = PatchBrand, params(("id" = Uuid, Path)), responses((status = 204), (status = 409, body = Problem), (status = 422, body = Problem)))]
+async fn update_brand(State(web): State<Web>, Me(who): Me, Path(id): Path<Uuid>, Json(b): Json<PatchBrand>) -> Done {
+    web.app.execute(&who, &SaveBrand { id: Some(id), version: b.version, changes: b.changes }).await?;
     DONE
 }
 #[utoipa::path(delete, path = "/brands/{id}", params(("id" = Uuid, Path)), responses((status = 204), (status = 409, body = Problem)))]

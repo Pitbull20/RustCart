@@ -12,6 +12,7 @@ mod staff;
 mod stores;
 mod system;
 mod taxes;
+mod themes;
 
 use crate::error::Json;
 use crate::{Problem, Web};
@@ -42,6 +43,7 @@ pub fn router() -> OpenApiRouter<Web> {
         .merge(catalog::router())
         .merge(products::router())
         .merge(content::router())
+        .merge(themes::router())
         .merge(taxes::router())
         .merge(media::router())
         .merge(system::router())

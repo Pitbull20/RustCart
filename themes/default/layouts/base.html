@@ -14,11 +14,14 @@
   <meta property="og:title" content="{{ head.title }}">
   {% if head.picture %}<meta property="og:image" content="{{ head.picture }}">{% endif %}
   <link rel="icon" type="image/svg+xml" href="{{ asset("icon.svg") }}">
-  <link rel="stylesheet" href="{{ asset("shop.css") }}">
-  <script type="module" src="{{ asset("shop.js") }}"></script>
+  {% for s in styles %}<link rel="stylesheet" href="{{ s }}">
+  {% endfor %}
+  {% if settings_url %}<link rel="stylesheet" href="{{ settings_url }}">{% endif %}
+  {% for s in scripts %}<script type="module" src="{{ s }}"></script>
+  {% endfor %}
   {% if head.structured %}<script type="application/ld+json">{{ head.structured|tojson }}</script>{% endif %}
 </head>
-<body>
+<body{% if not settings.blend %} data-plain{% endif %}>
   <a class="skip" href="#main">{{ t("skip") }}</a>
   {% block body %}{% endblock %}
 </body>

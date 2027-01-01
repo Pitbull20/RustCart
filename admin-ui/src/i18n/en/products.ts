@@ -169,6 +169,26 @@ export default {
     notZero: "More than zero.",
   },
 
+  around: {
+    title: "Other products",
+    nothing: "This one does not lead to any yet",
+    kinds: {
+      accessory: "Goes well with it",
+      related: "Similar products",
+      upsell: "Something better",
+      cross_sell: "Often bought together",
+    } as Record<string, string>,
+    about: {
+      accessory: "On the page of the product: a case for a phone, bulbs for a lamp.",
+      related: "On the page of the product, for those who are still choosing.",
+      upsell: "For the cart: a better thing instead of this one. It is not shown until there is a cart.",
+      cross_sell: "For the cart: what to add to the order. It is not shown until there is a cart.",
+    } as Record<string, string>,
+    tags: "Tags",
+    tagsHint: "Words that lead to a search: a present, for a cottage. Several can be divided by commas.",
+    addTag: "Add",
+  },
+
   photos: {
     title: "Pictures",
     about: "The first one is the cover.",

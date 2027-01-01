@@ -1,7 +1,7 @@
 //! How fast the storefront is in a shop with a hundred thousand products: whole pages, from the request to the last
 //! byte of HTML, without a cache. The shop is made as for `big_catalog` of `rc-app`.
 //!
-//! dev/d env BENCH_DB=bench cargo run --profile measure -p rc-web --example big_storefront
+//! dev/d env BENCH_DB=bench RUSTCART_WASM=/t/wasm cargo run --profile measure -p rc-web --example big_storefront
 #![allow(clippy::unwrap_used)]
 
 use axum::body::Body;
@@ -14,7 +14,8 @@ use rc_app::storefront::encode;
 use rc_app::testing::Stopwatch;
 use rc_app::{App, Who};
 use rc_infra::{Files, Keyring};
-use rc_modules::testing::over;
+use rc_modules::Modules;
+use rc_modules::testing::{FAQ, over, package, trust};
 use rc_web::{Options, Web};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -66,6 +67,21 @@ async fn arrange(app: &App, roots: &[String], leaves: &[String], db: &sqlx::PgPo
     app.execute(&Who::system(), &PublishLayout { at, version: None }).await.unwrap();
 }
 
+/// The first page has one block, and it is made by a module.
+async fn block_of_module(app: &App, modules: &Modules, db: &sqlx::PgPool) {
+    let p = package(FAQ, |_| {});
+    if modules.get("acme.faq").is_none() {
+        modules.install(&Who::system(), p.clone(), trust(&p)).await.unwrap();
+    }
+    let store: Uuid = sqlx::query_scalar("select id from store order by id limit 1").fetch_one(db).await.unwrap();
+    let items: Vec<_> = (0..20).map(|n| json!({ "question": format!("Питання {n}?"), "answer": "Так.\nЗвісно." })).collect();
+    let block = json!({ "kind": "module", "module": "acme.faq", "block": "faq", "settings": { "items": items } });
+    let slots = json!({ "main": [{ "id": Uuid::now_v7(), "content": block }] });
+    let at = Whereabouts { store, kind: PageKind::Home, entity: None };
+    app.execute(&Who::system(), &SaveDraft { at, slots: Some(serde_json::from_value(slots).unwrap()), version: None }).await.unwrap();
+    app.execute(&Who::system(), &PublishLayout { at, version: None }).await.unwrap();
+}
+
 #[tokio::main]
 async fn main() {
     let name = std::env::var("BENCH_DB").expect("BENCH_DB");
@@ -89,14 +105,9 @@ async fn main() {
     println!("     what is on sale has been read in {:.1?} and takes {} MB", began.elapsed(), resident() - before);
 
     let config = Arc::new(Options { public_url: "https://shop.example/".parse().unwrap(), trusted_proxies: vec![], version: "0" });
-    let theme = rc_theme::Theme::load().unwrap();
-    let router = rc_web::router(Web {
-        app: app.clone(),
-        modules: over(app.clone(), options.clone()).await,
-        config,
-        theme,
-        words: Default::default(),
-    });
+    let themes = rc_theme::Themes::new(None).unwrap();
+    let modules = over(app.clone(), options.clone()).await;
+    let router = rc_web::router(Web { app: app.clone(), modules: modules.clone(), config, themes, wardrobe: Default::default() });
     let get = async |path: &str| {
         let r = Request::builder().uri(path).header(header::HOST, "shop.example").body(Body::empty()).unwrap();
         let r = router.clone().oneshot(r).await.unwrap();
@@ -206,6 +217,25 @@ async fn main() {
     b.time("small category", 80, async |n| _ = get(&format!("/{}", leaves[n % leaves.len()])).await).await;
     b.time("product", 40, async |n| _ = get(&format!("/{}", simple[n % simple.len()])).await).await;
     b.time("product with six variants", 40, async |n| _ = get(&format!("/{}", many[n % many.len()])).await).await;
+    // Every product leads to two dozen others.
+    let related = "with those as (select entity_id as id, path from url_canonical where path = any($1)),
+                        others as (select id, row_number() over (order by md5(id::text)) as n from product where status = 'active' limit 24)
+                   insert into product_relation (product_id, kind, related_id, position)
+                   select s.id, case when o.n <= 12 then 'related' else 'accessory' end, o.id, o.n from those s join others o on o.id <> s.id on conflict do nothing";
+    sqlx::query(related).bind(&simple).execute(&db).await.unwrap();
+    b.time("product that leads to 24 others", 50, async |n| _ = get(&format!("/{}", simple[n % simple.len()])).await).await;
+    sqlx::query("delete from product_relation").execute(&db).await.unwrap();
+    let brands = list("brand", " order by 1").await;
+    b.time("brand", 80, async |n| _ = get(&format!("/{}", brands[n % brands.len()])).await).await;
+    b.time("all brands", 80, async |_| _ = get("/brands").await).await;
+    let four = "select string_agg('p=' || id, '&') from (select id from product where status = 'active' order by md5(id::text) limit 4) x";
+    let four: String = sqlx::query_scalar(four).fetch_one(&db).await.unwrap();
+    b.time("four products side by side", 50, async |_| _ = get(&format!("/compare?{four}")).await).await;
+    block_of_module(&app, &modules, &db).await;
+    get("/").await;
+    assert!(String::from_utf8_lossy(&get("/").await).contains("Питання 19?"), "the module has said nothing");
+    b.time("first page with a block of a module", 80, async |_| _ = get("/").await).await;
+    forget_look(&db).await;
     b.time("sitemap", 300, async |_| _ = get("/sitemap.xml").await).await;
     let map = String::from_utf8(get("/sitemap.xml").await.to_vec()).unwrap();
     let parts: Vec<&str> = map.split("<loc>https://shop.example").skip(1).map(|p| p.split('<').next().unwrap()).collect();

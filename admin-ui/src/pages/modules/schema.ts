@@ -11,6 +11,8 @@ export interface Schema {
   "x-description"?: Record<string, string>;
   /** The value is stored encrypted and never leaves the server. */
   "x-secret"?: boolean;
+  /** A text of several lines. */
+  "x-multiline"?: boolean;
   enum?: unknown[];
   default?: unknown;
   properties?: Record<string, Schema>;

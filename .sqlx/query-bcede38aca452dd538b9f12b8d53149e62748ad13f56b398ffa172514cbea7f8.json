@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into brand_translation (brand_id, locale, description_html, meta_title, meta_description) values ($1, $2, $3, $4, $5)\n         on conflict (brand_id, locale) do update set description_html = excluded.description_html, meta_title = excluded.meta_title,\n            meta_description = excluded.meta_description",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "locale_code",
+            "kind": {
+              "Domain": "Text"
+            }
+          }
+        },
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bcede38aca452dd538b9f12b8d53149e62748ad13f56b398ffa172514cbea7f8"
+}

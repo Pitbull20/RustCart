@@ -1,4 +1,4 @@
-//! Backups: the database, files and module packages in one encrypted file.
+//! Backups: the database, files, themes and module packages in one encrypted file.
 //!
 //! A copy is checked by restoring it into a temporary database and comparing every table with what was there
 //! when the copy was made. Only a checked copy counts, and only checked copies push out older ones.
@@ -200,7 +200,8 @@ async fn make(app: &App, config: &Config, _: &Turn) -> Result<PathBuf> {
 
     // Files are never changed and are deleted only a day after their row, so everything the dump mentions is still here.
     let files = archive::fetch_files(&app.files, work.path()).await?;
-    let contents = Contents::new(tables, modules, files);
+    let themes = archive::fetch_themes(&config.data_dir.join("themes"), work.path())?;
+    let contents = Contents::new(tables, modules, files, themes);
     let ready = dir.join(format!("rustcart-{}.{EXTENSION}", contents.created_at.0.strftime("%Y%m%d-%H%M%S%3f")));
     let (ring, to) = (keys(config)?, ready.clone());
     tokio::task::spawn_blocking(move || pack(work, &contents, &ring, &to)).await??;
@@ -329,6 +330,7 @@ pub async fn restore(config: &Config, file: &Path) -> Result<Report> {
     for (i, key) in contents.files.keys().enumerate() {
         files.put(key, std::fs::read(work.path().join(archive::file(i)))?.into()).await?;
     }
+    archive::put_themes(&contents, work.path(), &config.data_dir.join("themes"))?;
     // Copies that the old server had are not here.
     sqlx::query("update backup_run set location = null").execute(&pool).await?;
     let app = App::new(pool, Arc::new(rc_kernel::SystemClock), keys(config)?, files);

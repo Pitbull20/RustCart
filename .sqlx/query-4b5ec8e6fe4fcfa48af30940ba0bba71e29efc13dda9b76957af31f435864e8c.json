@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from product_tag where product_id = $1 and locale = $2 and tag <> all($3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4b5ec8e6fe4fcfa48af30940ba0bba71e29efc13dda9b76957af31f435864e8c"
+}

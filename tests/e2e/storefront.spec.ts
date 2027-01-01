@@ -98,7 +98,7 @@ test("visitor finds a product and chooses a variant", async ({ browser }) => {
   await page.getByRole("link", { name: "Далі" }).click();
   await expect(page).toHaveURL(/\?page=2$/);
   await page.getByRole("link", { name: "Спершу дорогі" }).click();
-  await page.getByRole("link", { name: "Шарф смугастий" }).click();
+  await page.getByRole("link", { name: "Шарф смугастий", exact: true }).click();
 
   const tag = page.locator(".cost .tag");
   await expect(tag).toHaveText("500 ₴");
@@ -241,7 +241,7 @@ test("everything works without scripts", async ({ browser }) => {
   await page.goto("/sharfy");
   await page.getByText("Каталог", { exact: true }).click();
   await page.getByRole("navigation", { name: "Каталог" }).getByRole("link", { name: "Вовняні" }).click();
-  await page.getByRole("link", { name: "Шарф смугастий" }).click();
+  await page.getByRole("link", { name: "Шарф смугастий", exact: true }).click();
   await page.getByRole("link", { name: "Синій" }).click();
   await expect(page.locator(".sku")).toContainText("SC-BLUE-S");
   await page.getByText("UK · UAH").click();

@@ -4,6 +4,7 @@
 use crate::bindings::Everything;
 use crate::bindings::exported::{
     admin_source, event_handler, lifecycle, scheduled_task, shipping_labels, shipping_rates, shipping_suggest, shipping_tracking,
+    storefront_block,
 };
 use crate::bindings::host::types::{CallContext, ModuleError};
 use crate::compile::threads_per_module;
@@ -19,10 +20,13 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
+use tracing::Instrument;
 use wasmtime::component::{Component, HasSelf, Instance, InstancePre, Linker, ResourceTable};
 use wasmtime::{Config, Engine, InstanceAllocationStrategy, PoolingAllocationConfig, Store, UpdateDeadline};
 use wasmtime_wasi::WasiCtxBuilder;
 use wasmtime_wasi::p2::pipe::MemoryOutputPipe;
+
+use storefront_block::BlockOutput;
 
 pub use shipping_labels::Label;
 pub use shipping_rates::{Rate, RateRequest};
@@ -46,6 +50,8 @@ pub struct Limits {
 }
 impl Limits {
     pub const CHECKOUT: Limits = Limits { wall: Duration::from_secs(4), cpu: Duration::from_millis(100) };
+    /// A page does not wait for so long, see [`crate::blocks`].
+    pub const BLOCK: Limits = Limits { wall: Duration::from_secs(4), cpu: Duration::from_millis(100) };
     pub const PAGE: Limits = Limits { wall: Duration::from_secs(10), cpu: Duration::from_millis(500) };
     pub const EVENT: Limits = Limits { wall: Duration::from_secs(30), cpu: Duration::from_secs(1) };
     pub const TASK: Limits = Limits { wall: Duration::from_secs(300), cpu: Duration::from_secs(30) };
@@ -84,6 +90,17 @@ impl std::fmt::Display for CallError {
     }
 }
 impl CallError {
+    /// For counting.
+    fn word(&self) -> &'static str {
+        match self {
+            CallError::Module(_) => "refused",
+            CallError::Stopped(_) => "stopped",
+            CallError::Crashed(_) => "crashed",
+            CallError::Open => "switched_off",
+            CallError::Busy => "busy",
+            CallError::Missing(_) => "missing",
+        }
+    }
     /// Whether the module is to blame. A wrong request or unfinished settings are not a failure.
     fn is_failure(&self) -> bool {
         matches!(self, CallError::Stopped(_) | CallError::Crashed(_) | CallError::Module(ModuleError::Internal(_)))
@@ -173,6 +190,7 @@ impl Runtime {
             events: optional!("event-handler", event_handler),
             tasks: optional!("scheduled-task", scheduled_task),
             admin: optional!("admin-source", admin_source),
+            blocks: optional!("storefront-block", storefront_block),
             engine: self.engine,
             pre,
             slots: Semaphore::new(100),
@@ -242,6 +260,7 @@ pub struct Module {
     events: Option<event_handler::GuestIndices>,
     tasks: Option<scheduled_task::GuestIndices>,
     admin: Option<admin_source::GuestIndices>,
+    blocks: Option<storefront_block::GuestIndices>,
 }
 
 type Work<'a, R> = BoxFuture<'a, wasmtime::Result<Result<R, ModuleError>>>;
@@ -279,6 +298,20 @@ impl Module {
 
     /// The heart of the host: a fresh instance, all the limits, one call, cleaning up.
     async fn call<R: Send + 'static>(
+        &self,
+        who: &Who,
+        what: &'static str,
+        limits: Limits,
+        f: impl for<'a> FnOnce(&'a mut Store<State>, &'a Instance) -> Work<'a, R> + Send + 'static,
+    ) -> Outcome<R> {
+        let id = &self.env.manifest.id;
+        let done = self.guarded(who, limits, f).instrument(tracing::info_span!("module", id, what)).await;
+        let result = done.0.as_ref().map_or_else(CallError::word, |_| "ok");
+        metrics::counter!("rustcart_module_calls_total", "module" => id.clone(), "what" => what, "result" => result).increment(1);
+        metrics::histogram!("rustcart_module_call_seconds", "module" => id.clone(), "what" => what).record(done.1.total);
+        done
+    }
+    async fn guarded<R: Send + 'static>(
         &self,
         who: &Who,
         limits: Limits,
@@ -372,6 +405,12 @@ impl Module {
         self.env.journal.write(&self.env.manifest.id, &who.request_id, log);
     }
 
+    pub(crate) fn complain(&self, text: &str) {
+        let mut log = vec![Line::new("error", text, serde_json::json!({}))];
+        trim(&self.env.quotas.log, &mut log);
+        self.env.journal.write(&self.env.manifest.id, "", log);
+    }
+
     fn report(&self, open: bool, error: Option<String>) {
         let (app, id) = (self.env.app.clone(), self.env.manifest.id.clone());
         tokio::spawn(async move {
@@ -400,14 +439,15 @@ impl Module {
 
     pub async fn setup(&self, who: &Who, previous: Option<String>) -> Outcome<()> {
         let i = self.lifecycle.clone();
-        self.call(who, Limits::EVENT, move |s, x| {
+        self.call(who, "setup", Limits::EVENT, move |s, x| {
             Box::pin(async move { i.load(&mut *s, x)?.call_setup(&mut *s, previous.as_deref()).await })
         })
         .await
     }
     pub async fn health(&self, who: &Who, store: String) -> Outcome<String> {
         let i = self.lifecycle.clone();
-        self.call(who, Limits::PAGE, move |s, x| Box::pin(async move { i.load(&mut *s, x)?.call_health(&mut *s, &store).await })).await
+        self.call(who, "health", Limits::PAGE, move |s, x| Box::pin(async move { i.load(&mut *s, x)?.call_health(&mut *s, &store).await }))
+            .await
     }
     pub async fn event(&self, who: &Who, ctx: CallContext, e: &EventRecord) -> Outcome<()> {
         let e = event_handler::Event {
@@ -427,7 +467,7 @@ macro_rules! capability_calls {
     ($( $name:ident($field:ident $cap:literal $limits:ident; $($arg:ident: $ty:ty),*) -> $ret:ty = $call:ident; )*) => { impl Module { $(
         pub async fn $name(&self, who: &Who, $($arg: $ty),*) -> Outcome<$ret> {
             let Some(i) = self.$field.clone() else { return (Err(CallError::Missing($cap)), Stats::default()) };
-            self.call(who, self.limits($cap, Limits::$limits), move |s, x| Box::pin(async move {
+            self.call(who, $cap, self.limits($cap, Limits::$limits), move |s, x| Box::pin(async move {
                 i.load(&mut *s, x)?.$call(&mut *s, $(&$arg),*).await
             })).await
         }
@@ -443,5 +483,6 @@ capability_calls! {
     handle_event(events "event-handler" EVENT; ctx: CallContext, event: event_handler::Event) -> () = call_handle;
     task(tasks "scheduled-task" TASK; task: String, payload: String) -> () = call_run;
     admin_fetch(admin "admin-source" PAGE; ctx: CallContext, source: String, query: String) -> String = call_fetch;
+    render_block(blocks "storefront-block" BLOCK; ctx: CallContext, block: String, settings: String, page: String) -> BlockOutput = call_render;
     admin_submit(admin "admin-source" PAGE; ctx: CallContext, action: String, payload: String) -> String = call_submit;
 }

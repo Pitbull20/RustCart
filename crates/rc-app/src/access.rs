@@ -50,6 +50,7 @@ permissions! {
     PriceWrite = "price.write",
     ContentRead = "content.read",
     ContentWrite = "content.write",
+    #[strong] ThemeWrite = "theme.write",
     TaxWrite = "tax.write",
     SettingRead = "setting.read",
     SettingWrite = "setting.write",

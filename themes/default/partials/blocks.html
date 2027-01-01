@@ -25,6 +25,8 @@
     {% for card in b.products %}{% include "partials/card.html" %}{% endfor %}
   </ul>
 </section>
+{% elif b.kind == "module" %}
+<section class="block guest">{{ b.html|safe }}</section>
 {% elif b.kind == "categories" %}
 <section class="block" aria-labelledby="{{ name }}">
   <h2 id="{{ name }}"{% if not b.title.text %} class="unseen"{% elif b.title.lang %} lang="{{ b.title.lang }}"{% endif %}>{{ b.title.text or t("sections") }}</h2>

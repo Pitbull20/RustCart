@@ -1,14 +1,5 @@
 -- RustCart: решта каталогу. Основа вже стала міграцією 0003_catalog.sql, тут те, що приєднається пізніше.
 
-CREATE TABLE brand_translation (
-  brand_id          uuid NOT NULL REFERENCES brand ON DELETE CASCADE,
-  locale            locale_code NOT NULL,
-  description_html  text NOT NULL DEFAULT '',
-  meta_title        text NOT NULL DEFAULT '',
-  meta_description  text NOT NULL DEFAULT '',
-  PRIMARY KEY (brand_id, locale)
-);
-
 -- Що бачить покупець, коли товару немає: «Під замовлення», «2–3 дні», «Очікується».
 CREATE TABLE availability_status (
   id           uuid PRIMARY KEY,
@@ -50,22 +41,6 @@ CREATE TABLE attribute_group (
 );
 ALTER TABLE attribute ADD COLUMN group_id uuid REFERENCES attribute_group;
 
-CREATE TABLE product_relation (
-  product_id  uuid NOT NULL REFERENCES product ON DELETE CASCADE,
-  related_id  uuid NOT NULL REFERENCES product ON DELETE CASCADE,
-  kind        text NOT NULL CHECK (kind IN ('related','upsell','cross_sell','accessory')),
-  position    int NOT NULL DEFAULT 0,
-  PRIMARY KEY (product_id, kind, related_id),
-  CHECK (product_id <> related_id)
-);
-
-CREATE TABLE product_tag (
-  product_id  uuid NOT NULL REFERENCES product ON DELETE CASCADE,
-  locale      locale_code NOT NULL,
-  tag         text NOT NULL,
-  PRIMARY KEY (product_id, locale, tag)
-);
-CREATE INDEX product_tag_lookup ON product_tag (locale, tag);
 
 CREATE TABLE bundle_item (
   bundle_id   uuid NOT NULL REFERENCES product ON DELETE CASCADE,

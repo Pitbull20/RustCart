@@ -94,6 +94,11 @@ async fn install_back_up_and_restore() {
     let file = shop.data.path().join("hostile.rcm");
     std::fs::write(&file, pack(&files(HOSTILE), None).unwrap()).unwrap();
     let file = file.to_str().unwrap();
+    let deep = shop.data.path().join("deep.rcm");
+    let mut bomb = files(HOSTILE);
+    bomb.insert("templates/deep.html".into(), format!("{{{{ a{} }}}}", "-a".repeat(30_000)).into_bytes());
+    std::fs::write(&deep, pack(&bomb, None).unwrap()).unwrap();
+    assert!(shop.fails(&["module", "install", deep.to_str().unwrap(), "--allow-unsigned"]).contains("longer than 500"));
     assert!(shop.fails(&["module", "install", file]).contains("not signed"));
     assert!(shop.ok(&["module", "install", file, "--allow-unsigned"]).contains("active"));
     let m = shop.modules().await;
@@ -104,6 +109,12 @@ async fn install_back_up_and_restore() {
     .execute(&shop.db.pool)
     .await
     .unwrap();
+
+    let theme = |s: &Shop, path: &str| s.data.path().join("themes/sea").join(path);
+    std::fs::create_dir_all(theme(&shop, "pages")).unwrap();
+    std::fs::write(theme(&shop, "theme.toml"), "name = \"Sea\"\nversion = \"1\"").unwrap();
+    std::fs::write(theme(&shop, "pages/home.html"), "waves").unwrap();
+    std::fs::write(theme(&shop, "sketch.psd"), "x").unwrap();
 
     let copy = shop.ok(&["backup", "create", "--no-verify"]);
     assert!(shop.ok(&["backup", "verify"]).contains("ok, "));
@@ -137,6 +148,8 @@ async fn install_back_up_and_restore() {
     other.ok(&["backup", "restore", &copy]);
     let name: String = sqlx::query_scalar("select name from store").fetch_one(&other.db.pool).await.unwrap();
     assert_eq!(name, "Крамниця");
+    assert_eq!(std::fs::read_to_string(theme(&other, "pages/home.html")).unwrap(), "waves");
+    assert!(theme(&other, "theme.toml").exists() && !theme(&other, "sketch.psd").exists(), "the theme and nothing else");
     // The module works there under its own new user, and the original one is not affected.
     let restored = other.modules().await;
     assert!(sql(&restored, "select body from note where id = 7").await.contains("Привіт, 🌍"));

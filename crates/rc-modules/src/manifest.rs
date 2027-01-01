@@ -49,6 +49,18 @@ pub struct Manifest {
     pub schedule: Vec<Schedule>,
     #[serde(default)]
     pub admin: Admin,
+    /// Blocks for pages of the storefront.
+    #[serde(default)]
+    pub block: Vec<BlockInfo>,
+}
+/// Its settings are described in `blocks/<code>.schema.json`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BlockInfo {
+    pub code: String,
+    pub title: Text,
+    #[serde(default)]
+    pub about: Text,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -190,6 +202,18 @@ impl Manifest {
         if !self.admin.page.is_empty() && !self.provides.contains_key("admin-source") {
             return Err("admin.page needs provides.admin-source".into());
         }
+        for (n, b) in self.block.iter().enumerate() {
+            if !slug(&b.code) || b.code.len() > 50 || self.block[..n].iter().any(|other| other.code == b.code) {
+                return Err(format!("block '{}': a code is lowercase letters, digits and single dashes, each its own", b.code));
+            }
+            if !b.title.contains_key("en") {
+                return Err(format!("block.{}: title.en is required", b.code));
+            }
+        }
+        // The other way round nothing is shown, and that is how modules of the time before blocks may look.
+        if !self.block.is_empty() && !self.provides.contains_key("storefront-block") {
+            return Err("[[block]] needs provides.storefront-block".into());
+        }
         Ok(())
     }
 
@@ -239,6 +263,9 @@ mod tests {
             ("[permissions]\nnet = ['example.com:8080']", "not a domain"),
             ("[permissions]\nroot = true", "unknown field"),
             ("[provides]\nmagic = {}", "unknown capability"),
+            ("[[block]]\ncode = 'x'\ntitle = { en = 'X' }", "needs provides.storefront-block"),
+            ("[provides]\nstorefront-block = {}\n[[block]]\ncode = 'x'\ntitle = { uk = 'X' }", "title.en"),
+            ("[provides]\nstorefront-block = {}\n[[block]]\ncode = '../x'\ntitle = { en = 'X' }", "a code is"),
             ("[provides]\nevent-handler = {}", "cannot be empty"),
             ("[[schedule]]\ntask = 'a'\ncron = '* * * * *'", "needs provides.scheduled-task"),
             ("[provides]\nscheduled-task = {}\n[[schedule]]\ntask = 'a'\ncron = 'daily'", "schedule.a"),
@@ -246,6 +273,7 @@ mod tests {
             let e = with(extra).unwrap_err();
             assert!(e.contains(why), "{extra}: {e}");
         }
+        assert!(with("[provides]\nstorefront-block = {}").is_ok(), "older modules may say so and show nothing");
         for id in ["acme", "Acme.x", "acme.x.y", "acme.-x", "a--b.c", "acme.x_y", "acme.; drop"] {
             assert!(Manifest::parse(&format!("id = '{id}'\nversion = '1.0.0'\napi = '0.2'\nname = {{ en = 'X' }}")).is_err(), "{id}");
         }

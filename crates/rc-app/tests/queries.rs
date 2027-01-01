@@ -6,6 +6,7 @@
 mod shop;
 
 use rc_app::App;
+use rc_app::catalog::brand::{BrandChanges, SaveBrand};
 use rc_app::content::layout::{PageKind, PublishLayout, SaveDraft, Whereabouts};
 use rc_app::content::menu::SaveMenu;
 use rc_app::content::page::CreatePage;
@@ -41,6 +42,13 @@ async fn the_number_of_queries_does_not_depend_on_the_number_of_products() {
     for n in 0..24 {
         last = s.goods(&format!("Товар {n}"), many, "1").await;
     }
+    // The last one has everything that a page of a product may show.
+    let changes = BrandChanges { name: Some("Хата".into()), ..Default::default() };
+    let brand = s.t.app.execute(&s.owner, &SaveBrand { changes, ..Default::default() }).await.unwrap();
+    let others: Vec<Uuid> =
+        sqlx::query_scalar("select id from product where id <> $1 order by id limit 12").bind(last).fetch_all(&s.t.db.pool).await.unwrap();
+    let relations = json!({ "related": others[..6], "accessory": others[6..] });
+    s.update(last, json!({ "brand_id": brand, "relations": relations, "tags": { "uk": ["дім"] } })).await.unwrap();
     let loud = s.t.db.options.clone().log_statements(log::LevelFilter::Debug);
     let pool = sqlx::postgres::PgPoolOptions::new().max_connections(1).connect_with(loud).await.unwrap();
     let files = rc_infra::Files::local(s.t.dir()).unwrap();
@@ -48,7 +56,7 @@ async fn the_number_of_queries_does_not_depend_on_the_number_of_products() {
     arrange(&s, few, last).await;
     let mut counted = Vec::new();
     // The first one is for warming up: a new connection asks about types of the database, and lists are read into memory.
-    for path in ["malo", "malo", "bahato", "tovar-23", "dostavka", "search", ""] {
+    for path in ["malo", "malo", "bahato", "tovar-23", "dostavka", "search", "khata", "brands", "compare", ""] {
         count.store(0, Ordering::Relaxed);
         page(&app, path, last).await;
         counted.push((path, count.load(Ordering::Relaxed)));
@@ -90,6 +98,15 @@ async fn page(app: &App, path: &str, last: Uuid) {
     let mut v = Visit::new(app, front, "uk", None).unwrap();
     let target =
         if path.is_empty() || path == storefront::SEARCH { None } else { storefront::resolve(app, v.front.id, path).await.unwrap() };
+    match (path, target) {
+        (_, Some(Target::Brand(id))) => {
+            let look = Look { page: 1, ..Default::default() };
+            return assert_eq!(storefront::brand(app, &v, id, &look).await.unwrap().unwrap().shelf.paging.total, 1);
+        }
+        (storefront::BRANDS, _) => return assert_eq!(storefront::brands(app, &v).await.unwrap().total, 1),
+        (storefront::COMPARE, _) => return assert_eq!(storefront::compare(app, &v, &[last]).await.unwrap().products.len(), 1),
+        _ => {}
+    }
     let tree = match target {
         Some(Target::Category(id)) => {
             v.arrange(PageKind::Category, Some(id), None);
@@ -104,7 +121,10 @@ async fn page(app: &App, path: &str, last: Uuid) {
             assert_eq!(id, last);
             v.arrange(PageKind::Product, Some(id), None);
             match storefront::product(app, &v, id, None, false).await.unwrap() {
-                Some(Found::Page(p)) => p.tree,
+                Some(Found::Page(p)) => {
+                    assert_eq!((p.related.len(), p.accessories.len()), (6, 6));
+                    p.tree
+                }
                 _ => panic!("it is on sale"),
             }
         }
@@ -123,6 +143,7 @@ async fn page(app: &App, path: &str, last: Uuid) {
             v.arrange(PageKind::Home, None, None);
             storefront::menu(app, &v).await.unwrap()
         }
+        Some(Target::Brand(_)) => unreachable!("see above"),
     };
     assert_eq!(tree.menus["header"].len(), 4);
     let blocks = storefront::blocks(app, &v, &tree).await.unwrap();

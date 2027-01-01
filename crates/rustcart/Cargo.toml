@@ -33,6 +33,7 @@ tar = { version = "0.4", default-features = false }
 tempfile = "3"
 tokio.workspace = true
 tokio-util = "0.7"
+metrics.workspace = true
 tracing.workspace = true
 uuid.workspace = true
 

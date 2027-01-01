@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select single from theme_change for update",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "single",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "theme_change",
+            "name": "single"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a3b37fb2e742ad5e2dc7e3935622a4966fc7c213c0009a0214779c3375818489"
+}

@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select values, version from theme_setting where store_id = $1 and theme = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "values",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "theme_setting",
+            "name": "values"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "version",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "theme_setting",
+            "name": "version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "a80a9a24ddcb70c1b3176602eb627a18ee1a85c029b8f727165b0f8197bb3025"
+}

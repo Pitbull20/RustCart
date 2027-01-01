@@ -1,0 +1,2 @@
+{# Puts the product `id` next to others. Without scripts it is a link to a page with this one alone. #}
+{% if settings.compare %}<a class="against" href="{{ compare }}?p={{ id }}" rel="nofollow" data-compare="{{ id }}" data-on="{{ t("compare-remove") }}" data-off="{{ t("compare-add") }}"><span class="say">{{ t("compare-add") }}</span>{% if of is defined %}<span class="unseen">: {{ of }}</span>{% endif %}</a>{% endif %}

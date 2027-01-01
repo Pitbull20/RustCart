@@ -80,10 +80,15 @@ export default {
 
   brands: {
     title: "Brands",
-    intro: "Who makes the products. Customers can filter by brand.",
+    intro: "Who makes the products. Every brand has its own page in the store, and customers can filter by it.",
     create: "Add a brand",
-    edit: (name: string) => `Edit: ${name}`,
     name: "Name",
+    nameHint: "The same in all languages.",
+    description: "Description",
+    descriptionHint: "Customers see it under the products of the brand",
+    addressHint: "The same in all languages. The old one keeps leading here.",
+    showProducts: "Its products",
+    stale: "Somebody has changed this brand while you were editing it",
     logo: "Logo",
     products: "Products",
     empty: "No brands yet",

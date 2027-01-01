@@ -4,10 +4,12 @@ import { uuid } from "../../lib/uuid";
 
 export type Slots = Record<string, Block[]>;
 export type BlockKind = BlockContent["kind"];
-export const KINDS: BlockKind[] = ["slides", "products", "categories", "text"];
+/** Those that need no module. */
+export type OwnKind = Exclude<BlockKind, "module">;
+export const KINDS: OwnKind[] = ["slides", "products", "categories", "text"];
 
-export function newBlock(kind: BlockKind): Block {
-  const content: Record<BlockKind, BlockContent> = {
+export function newBlock(kind: OwnKind): Block {
+  const content: Record<OwnKind, BlockContent> = {
     text: { kind: "text", html: {} },
     slides: { kind: "slides", slides: [] },
     products: { kind: "products", title: {}, source: { kind: "newest" }, limit: 8 },

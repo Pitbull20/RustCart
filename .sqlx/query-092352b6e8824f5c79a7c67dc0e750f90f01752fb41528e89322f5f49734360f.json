@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select number from theme_edit_revision where theme = $1 and number = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "number",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "theme_edit_revision",
+            "name": "number"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "092352b6e8824f5c79a7c67dc0e750f90f01752fb41528e89322f5f49734360f"
+}

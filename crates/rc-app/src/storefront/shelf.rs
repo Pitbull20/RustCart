@@ -63,6 +63,7 @@ pub const PER_PAGE: i64 = 24;
 /// Where products come from.
 pub(super) enum Source {
     Categories(Vec<Uuid>),
+    Brand(Uuid),
     /// With ranks: the bigger, the better.
     Found(Vec<(Uuid, f32)>),
 }
@@ -71,6 +72,7 @@ pub(super) fn listed(app: &App, v: &Visit, from: &Source, chosen: &Chosen, sort:
     app.stock.look(|goods| {
         let places = match from {
             Source::Categories(ids) => goods.in_categories(ids),
+            Source::Brand(id) => goods.of_brand(*id),
             Source::Found(ranks) => goods.found(ranks),
         };
         list(goods, v, &places, chosen, sort)

@@ -34,6 +34,7 @@ capabilities! {
     shipping_tracking_export "rustcart:sdk/tracking" { "package rustcart:sdk; world tracking { export rustcart:module/shipping-tracking@0.2.0; }" }
     event_handler_export "rustcart:sdk/events" { "package rustcart:sdk; world events { export rustcart:module/event-handler@0.2.0; }" }
     scheduled_task_export "rustcart:sdk/tasks" { "package rustcart:sdk; world tasks { export rustcart:module/scheduled-task@0.2.0; }" }
+    storefront_block_export "rustcart:sdk/blocks" { "package rustcart:sdk; world blocks { export rustcart:module/storefront-block@0.2.0; }" }
     admin_source_export "rustcart:sdk/admin" { "package rustcart:sdk; world admin { export rustcart:module/admin-source@0.2.0; }" }
 }
 
@@ -90,6 +91,15 @@ pub mod events {
 pub mod tasks {
     pub use crate::scheduled_task_export::exports::rustcart::module::scheduled_task::Guest as ScheduledTask;
 }
+pub mod blocks {
+    pub use crate::storefront_block_export::exports::rustcart::module::storefront_block::{BlockOutput, Guest as StorefrontBlock};
+    use crate::{Result, serde_json};
+
+    /// Shows `data` by `templates/<template>` of the package and remembers it for so many seconds.
+    pub fn show(template: &str, data: &impl crate::serde::Serialize, cache_seconds: u32) -> Result<BlockOutput> {
+        Ok(BlockOutput { template: template.into(), data: serde_json::to_string(data)?, cache_seconds, cache_tags: vec![] })
+    }
+}
 pub mod admin {
     pub use crate::admin_source_export::exports::rustcart::module::admin_source::Guest as AdminSource;
 }
@@ -112,6 +122,7 @@ macro_rules! __capability {
     (shipping_tracking $ty:ident) => { $crate::shipping_tracking_export::export!($ty with_types_in $crate::shipping_tracking_export); };
     (event_handler $ty:ident) => { $crate::event_handler_export::export!($ty with_types_in $crate::event_handler_export); };
     (scheduled_task $ty:ident) => { $crate::scheduled_task_export::export!($ty with_types_in $crate::scheduled_task_export); };
+    (storefront_block $ty:ident) => { $crate::storefront_block_export::export!($ty with_types_in $crate::storefront_block_export); };
     (admin_source $ty:ident) => { $crate::admin_source_export::export!($ty with_types_in $crate::admin_source_export); };
 }
 

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into theme_setting (store_id, theme, values, version) select $1, $2, $3, look_version::int from store where id = $1\n             on conflict (store_id, theme) do update set values = excluded.values, version = excluded.version",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6f8d21fa651b833a6c146895dc9927a810c55920c44b5186e12434468bec2f96"
+}

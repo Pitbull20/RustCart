@@ -3,6 +3,7 @@
 use super::blocks::Arranged;
 use super::look::StoreLook;
 use crate::catalog::Labels;
+use crate::content::theme::AllEdits;
 use crate::error::{AppError, Result};
 use crate::exec::App;
 use rc_db::Time;
@@ -44,6 +45,10 @@ pub struct Front {
     pub currencies: Vec<Offered>,
     /// Grows with every change of the look.
     pub look_version: i64,
+    /// The theme that the store wears.
+    pub theme: String,
+    /// Files of themes that have been changed in the admin panel.
+    pub theme_edits: Arc<AllEdits>,
     /// Menus, blocks and words of the owner.
     pub look: Arc<StoreLook>,
     show_with_tax: bool,
@@ -54,7 +59,8 @@ pub struct Front {
 /// without domains will do too.
 pub async fn find(app: &App, host: &str, main: bool) -> Result<Option<Front>> {
     let found = sqlx::query!(
-        "select s.id, s.name, s.status, s.show_prices_with_tax, s.look_version,
+        "select s.id, s.name, s.status, s.show_prices_with_tax, s.look_version, s.theme,
+                (select version from theme_change) as \"theme_change!\",
                 (select host from store_domain d where d.store_id = s.id and d.is_primary) as domain,
                 (select jsonb_agg(jsonb_build_object('locale', l.locale, 'prefix', l.url_prefix) order by l.locale <> s.default_locale, l.position, l.locale)
                  from store_locale l where l.store_id = s.id) as \"languages!\",
@@ -76,6 +82,8 @@ pub async fn find(app: &App, host: &str, main: bool) -> Result<Option<Front>> {
     .await?;
     let Some(s) = found else { return Ok(None) };
     Ok(Some(Front {
+        theme: s.theme,
+        theme_edits: app.theme_edits.get(&app.db, s.theme_change).await?,
         look: app.looks.get(&app.db, s.id, s.look_version).await?,
         look_version: s.look_version,
         id: s.id,
@@ -157,6 +165,10 @@ impl Visit {
     pub(super) fn links(&self, addresses: &BTreeMap<String, String>) -> BTreeMap<String, String> {
         let spoken = self.front.languages.iter().filter_map(|l| Some((l, addresses.get(&l.locale)?)));
         spoken.map(|(l, path)| (l.locale.clone(), self.link_in(&l.locale, path))).collect()
+    }
+    /// The same, for what is called the same in all languages.
+    pub(super) fn everywhere(&self, path: &str) -> BTreeMap<String, String> {
+        self.front.languages.iter().map(|l| (l.locale.clone(), self.link_in(&l.locale, path))).collect()
     }
     /// The address to use here: a page without a translation keeps the address of the main language.
     pub(super) fn best_path<'a>(&self, addresses: &'a BTreeMap<String, String>) -> &'a str {

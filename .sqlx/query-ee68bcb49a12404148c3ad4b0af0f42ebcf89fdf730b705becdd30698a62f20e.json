@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from theme_setting_media where store_id = $1 and theme = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ee68bcb49a12404148c3ad4b0af0f42ebcf89fdf730b705becdd30698a62f20e"
+}

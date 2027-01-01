@@ -218,28 +218,6 @@ CREATE TABLE feedback (
 );
 CREATE INDEX feedback_product ON feedback (product_id, created_at DESC) WHERE status = 'approved';
 
--- ---------- Теми й макети ----------
-CREATE TABLE theme (
-  id         uuid PRIMARY KEY,
-  code       text NOT NULL UNIQUE,
-  parent_id  uuid REFERENCES theme,                     -- дочірня тема перекриває файли батьківської
-  version    text NOT NULL,
-  settings   jsonb NOT NULL DEFAULT '{}'
-);
-ALTER TABLE store ADD FOREIGN KEY (theme_id) REFERENCES theme;
-CREATE TABLE theme_override (                           -- правки з адмінки, з історією
-  id            uuid PRIMARY KEY,
-  theme_id      uuid NOT NULL REFERENCES theme ON DELETE CASCADE,
-  path          text NOT NULL CHECK (path !~ '(^/|\.\.)'),
-  revision      int NOT NULL,
-  content       text NOT NULL,
-  is_published  boolean NOT NULL DEFAULT false,
-  created_by    uuid REFERENCES staff_user,
-  created_at    timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (theme_id, path, revision)
-);
-CREATE UNIQUE INDEX theme_override_live ON theme_override (theme_id, path) WHERE is_published;
-
 -- ---------- Маркетинг ----------
 -- Правила балів: загальні, для групи, категорії або окремого товару (перемагає найконкретніше).
 CREATE TABLE loyalty_rule (

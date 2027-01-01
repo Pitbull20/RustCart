@@ -1,0 +1,15 @@
+{% extends "layouts/page.html" %}
+{% block title %}{{ head.title }}{% if page.paging.page > 1 %} · {{ t("page", number=page.paging.page) }}{% endif %}{% endblock %}
+{% block main %}
+{% set trail = [{"name": t("brands"), "url": page.all, "lang": none}] %}{% include "partials/crumbs.html" %}
+<header class="heading">
+  {% if page.picture %}<img class="emblem" src="/files/{{ page.picture.id }}?w=480" alt="" decoding="async">{% endif %}
+  <h1>{{ page.name }}</h1>
+  <div data-swap="count"><p aria-live="polite">{{ t("products-found", count=page.paging.total) }}</p></div>
+</header>
+{% set own = t("sort-newest") %}{% set nothing = t("empty-brand") %}
+{% include "partials/listing.html" %}
+{% if page.description_html and page.paging.page == 1 %}
+<div class="prose"{% if page.lang %} lang="{{ page.lang }}"{% endif %}>{{ page.description_html|safe }}</div>
+{% endif %}
+{% endblock %}

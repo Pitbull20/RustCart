@@ -1,5 +1,9 @@
 // Everything works without this file. It only saves reloading the page and a few clicks.
 
+/** Blocks of modules may have any classes, so nothing inside of them is taken for a part of the shop. */
+const all = (selector, root = document) => [...root.querySelectorAll(selector)].filter((e) => !e.closest('.guest'));
+const one = (selector, root) => all(selector, root)[0];
+
 /** The page that is being asked for. A newer request makes the older one needless. */
 let asked;
 /** Takes the same page from another address and replaces only the parts that differ, so that nothing jumps. */
@@ -15,8 +19,8 @@ async function swap(url) {
   replacing = true;
   for (const [old, fresh] of parts) {
     // The announced element has to stay, or a screen reader would not notice that something has changed.
-    const live = old.querySelector('[aria-live]');
-    const next = fresh.querySelector('[aria-live]');
+    const live = one('[aria-live]', old);
+    const next = one('[aria-live]', fresh);
     if (live && next) {
       if (live.innerHTML !== next.innerHTML) live.innerHTML = next.innerHTML;
       next.replaceWith(live);
@@ -26,6 +30,7 @@ async function swap(url) {
     old.replaceWith(fresh);
   }
   replacing = false;
+  chosen.show();
   document.title = page.title;
   back();
 }
@@ -38,13 +43,13 @@ function holdFocus() {
   if (!field) {
     // A chip that has been taken away leaves its place to the next one, or to the button that opens filters.
     const inside = was?.closest('[data-swap="listing"]');
-    return () => inside && document.querySelector('.chips a, .order a')?.focus({ preventScroll: true });
+    return () => inside && one('.chips a, .order a')?.focus({ preventScroll: true });
   }
   const { name, value, type } = field;
   const typed = type !== 'checkbox' && value !== field.defaultValue;
   const place = type === 'checkbox' ? null : [field.selectionStart, field.selectionEnd];
   return () => {
-    const same = [...document.querySelectorAll('.filters input')].find((i) => i.name === name && (i.type !== 'checkbox' || i.value === value));
+    const same = all('.filters input').find((i) => i.name === name && (i.type !== 'checkbox' || i.value === value));
     if (!same) return;
     if (typed) same.value = value;
     same.focus({ preventScroll: true });
@@ -53,12 +58,12 @@ function holdFocus() {
 }
 /** The same first photo: the gallery stays where the visitor has scrolled it. */
 function keepGallery(old, fresh) {
-  const [was, now] = [old.querySelector('.gallery'), fresh.querySelector('.gallery')];
+  const [was, now] = [one('.gallery', old), one('.gallery', fresh)];
   if (was && now && was.querySelector('.stage img')?.getAttribute('src') === now.querySelector('.stage img')?.getAttribute('src')) now.replaceWith(was);
 }
 /** What is open stays open. */
 function keepFilters(old, fresh) {
-  const [was, now] = [old.querySelector('.filters'), fresh.querySelector('.filters')];
+  const [was, now] = [one('.filters', old), one('.filters', fresh)];
   if (!was || !now) return;
   now.classList.toggle('open', was.matches('.open, :target'));
   for (const d of was.querySelectorAll('details[data-group]')) {
@@ -113,7 +118,7 @@ document.addEventListener('submit', (e) => {
   e.target.classList.remove('open');
   const url = address(e.target);
   const done = url === location.href.split('#')[0] ? Promise.resolve() : list(url);
-  done.then(() => document.querySelector('.found')?.scrollIntoView({ block: 'start' }), leave(url));
+  done.then(() => one('.found')?.scrollIntoView({ block: 'start' }), leave(url));
 });
 
 /** Suggestions while somebody is typing. */
@@ -155,16 +160,17 @@ function hints(form) {
     }
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (!step || box.hidden) return;
-    const all = [field, ...box.querySelectorAll('a')];
+    const stops = [field, ...box.querySelectorAll('a')];
     e.preventDefault();
-    all[(all.indexOf(document.activeElement) + step + all.length) % all.length].focus();
+    stops[(stops.indexOf(document.activeElement) + step + stops.length) % stops.length].focus();
   });
 }
-document.querySelectorAll('.search').forEach(hints);
+all('.search').forEach(hints);
 
 document.addEventListener('click', (e) => {
   const plain = e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
-  const link = plain && e.target.closest?.('a');
+  const near = plain && e.target.closest?.('a');
+  const link = near && !near.closest('.guest') ? near : null;
   if (link?.matches('[data-choice]')) {
     e.preventDefault();
     choose(link).catch(leave(link.href));
@@ -173,7 +179,7 @@ document.addEventListener('click', (e) => {
     list(link.href).catch(leave(link.href));
   } else if (link?.matches('.open-filters')) {
     e.preventDefault();
-    const filters = document.querySelector('.filters');
+    const filters = one('.filters');
     if (filters.classList.toggle('open')) filters.querySelector('input:not([type="hidden"])')?.focus();
   }
   const photo = link && link.closest('.thumbs') && document.querySelector(link.hash);
@@ -197,3 +203,71 @@ document.addEventListener('keydown', (e) => {
   open.open = false;
   open.querySelector('summary')?.focus();
 });
+
+/** Products to be put side by side. They are remembered only in this browser. */
+const chosen = {
+  bar: one('.chosen'),
+  most: 4,
+  get ids() {
+    try {
+      const ids = JSON.parse(localStorage.getItem('compare') ?? '[]');
+      return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string').slice(0, this.most) : [];
+    } catch {
+      return [];
+    }
+  },
+  set ids(ids) {
+    try {
+      localStorage.setItem('compare', JSON.stringify(ids));
+    } catch {
+      // A private window may refuse. Links still work one by one.
+    }
+    this.show();
+  },
+  address: (ids) => `${chosen.bar.querySelector('a').href.split('?')[0]}${ids.length ? `?${ids.map((id) => `p=${id}`).join('&')}` : ''}`,
+  toggle(id) {
+    const { ids } = this;
+    const there = ids.includes(id);
+    if (!there && ids.length >= this.most) return void (this.bar.querySelector('[role="status"]').textContent = this.bar.dataset.most);
+    this.ids = there ? ids.filter((x) => x !== id) : [...ids, id];
+  },
+  show() {
+    if (!this.bar) return;
+    const { ids } = this;
+    for (const link of document.querySelectorAll('[data-compare]')) {
+      const on = ids.includes(link.dataset.compare);
+      link.toggleAttribute('data-chosen', on);
+      link.querySelector('.say').textContent = on ? link.dataset.on : link.dataset.off;
+    }
+    // On the page of the comparison itself it would only repeat what is there.
+    this.bar.hidden = !ids.length || !!one('.versus');
+    this.bar.querySelector('.count').textContent = String(ids.length);
+    this.bar.querySelector('a').href = this.address(ids);
+    this.bar.querySelector('[role="status"]').textContent = '';
+  },
+};
+if (chosen.bar) {
+  const { pathname } = new URL(chosen.bar.querySelector('a').href);
+  const asked = (url) => new URLSearchParams(url.search).getAll('p');
+  // Without products in the address it is a page for the own list. With them it may be a link from somebody else, and
+  // the own list stays as it is.
+  if (pathname === location.pathname && !asked(location).length && chosen.ids.length) location.replace(chosen.address(chosen.ids));
+  chosen.show();
+  chosen.bar.querySelector('button').addEventListener('click', () => {
+    chosen.ids = [];
+  });
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest?.('a');
+    if (link?.matches('[data-compare]')) {
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      chosen.toggle(link.dataset.compare);
+    } else if (link && pathname === location.pathname && link.pathname === pathname && link.origin === location.origin) {
+      // Links on the page of the comparison lead to the same one with a product more or less.
+      const [now, next, mine] = [asked(location), asked(link), chosen.ids];
+      const more = next.filter((id) => !now.includes(id) && !mine.includes(id));
+      chosen.ids = [...mine.filter((id) => !now.includes(id) || next.includes(id)), ...more].slice(0, chosen.most);
+    }
+  });
+  addEventListener('storage', () => chosen.show());
+}

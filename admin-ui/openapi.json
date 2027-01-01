@@ -676,6 +676,40 @@
       }
     },
     "/api/admin/v1/brands/{id}": {
+      "get": {
+        "operationId": "get_brand",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Brand"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "operationId": "delete_brand",
         "parameters": [
@@ -719,7 +753,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BrandChanges"
+                "$ref": "#/components/schemas/PatchBrand"
               }
             }
           },
@@ -727,6 +761,15 @@
         },
         "responses": {
           "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/json": {
@@ -3367,9 +3410,171 @@
         }
       }
     },
+    "/api/admin/v1/stores/{store}/module-blocks": {
+      "get": {
+        "summary": "Blocks that running modules offer.",
+        "operationId": "module_blocks",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModuleBlock"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/stores/{store}/theme": {
+      "get": {
+        "operationId": "store_theme",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "theme",
+            "in": "query",
+            "description": "Another theme than the store wears: it may be tuned before it is put on.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreTheme"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "All visitors see the store in it at once.",
+        "operationId": "choose_theme",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutOn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/stores/{store}/theme/{code}/settings": {
+      "put": {
+        "operationId": "tune_theme",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Tune"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/v1/stores/{store}/words/{locale}": {
       "get": {
-        "summary": "Every text of the theme together with what the owner has written instead.",
+        "summary": "Every text of the theme together with what the owner has written instead. Texts of modules go after them, with the\nmodule in front of the key: `acme.faq/title`.",
         "operationId": "get_words",
         "parameters": [
           {
@@ -3726,6 +3931,244 @@
         "responses": {
           "204": {},
           "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/themes": {
+      "get": {
+        "summary": "Folders of themes, the standard one first.",
+        "operationId": "list_themes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ThemeLine"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/themes/{code}/file": {
+      "get": {
+        "operationId": "theme_file",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileText"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/themes/{code}/files": {
+      "get": {
+        "summary": "Files of the theme and of those that it is made of.",
+        "operationId": "theme_files",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilesOfTheme"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Goes to the draft. Asks for the password: files run in browsers of those who work here.",
+        "operationId": "edit_theme",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditFiles"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/themes/{code}/publish": {
+      "post": {
+        "summary": "Shows the draft to everybody, if it can be built.",
+        "operationId": "publish_theme",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishFiles"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/v1/themes/{code}/revert": {
+      "post": {
+        "summary": "Shows what has already been on show once. The draft is thrown away.",
+        "operationId": "revert_theme",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevertFiles"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
             "content": {
               "application/json": {
                 "schema": {
@@ -4464,12 +4907,86 @@
                 }
               }
             }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ModuleContent"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "module"
+                    ]
+                  }
+                }
+              }
+            ]
           }
         ]
       },
+      "Brand": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "translations",
+          "address",
+          "version"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "Of its page, in all languages. Empty for a moment after a store or a brand has come from an older version."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "media_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "translations": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BrandText"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Pass it back when saving."
+          }
+        }
+      },
       "BrandChanges": {
         "type": "object",
+        "description": "Missing fields stay as they are.",
         "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` makes a new one out of the name. The old one leads to the new one.",
+            "default": null
+          },
           "media_id": {
             "type": [
               "string",
@@ -4484,6 +5001,41 @@
               "null"
             ],
             "default": null
+          },
+          "translations": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "What is not mentioned stays as it is; `null` removes the entry.",
+            "additionalProperties": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/BrandText"
+                }
+              ]
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "BrandText": {
+        "type": "object",
+        "properties": {
+          "description_html": {
+            "type": "string",
+            "default": ""
+          },
+          "meta_description": {
+            "type": "string",
+            "default": ""
+          },
+          "meta_title": {
+            "type": "string",
+            "default": ""
           }
         },
         "additionalProperties": false
@@ -5104,6 +5656,35 @@
           }
         }
       },
+      "EditFiles": {
+        "type": "object",
+        "required": [
+          "changes"
+        ],
+        "properties": {
+          "changes": {
+            "type": "object",
+            "description": "By path. `null` returns the file of the folder. Files that are not mentioned stay as they are.",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "EnableTotp": {
         "type": "object",
         "required": [
@@ -5168,6 +5749,90 @@
           },
           "what": {
             "type": "string"
+          }
+        }
+      },
+      "FileText": {
+        "type": "object",
+        "required": [
+          "text",
+          "from",
+          "version"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The theme that `text` is of."
+          },
+          "original": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What is there without changes made in the admin panel: of the folder, or of the parent."
+          },
+          "text": {
+            "type": "string",
+            "description": "As it is in the draft, or as everybody sees it."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Pass it back when saving."
+          }
+        }
+      },
+      "FilesOfTheme": {
+        "type": "object",
+        "required": [
+          "files",
+          "has_draft",
+          "revisions",
+          "version",
+          "stores"
+        ],
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThemeFile"
+            }
+          },
+          "has_draft": {
+            "type": "boolean"
+          },
+          "live": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The draft cannot be built, so it cannot be published."
+          },
+          "revisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThemeRevision"
+            }
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Stores that will be seen in another way after publishing."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Pass it back when changing something. 0 if nobody has touched it yet."
           }
         }
       },
@@ -5935,6 +6600,80 @@
           }
         }
       },
+      "ModuleBlock": {
+        "type": "object",
+        "description": "A block that the owner may put on a page.",
+        "required": [
+          "module",
+          "module_name",
+          "block",
+          "title",
+          "about"
+        ],
+        "properties": {
+          "about": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "block": {
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "module_name": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "settings_schema": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "JSON Schema of its settings. `null` if it has none."
+          },
+          "title": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ModuleContent": {
+        "type": "object",
+        "description": "Made by a module. If the module is off, there is nothing on the page.",
+        "required": [
+          "module",
+          "block"
+        ],
+        "properties": {
+          "block": {
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "settings": {
+            "type": "object",
+            "description": "By the schema of the block."
+          }
+        },
+        "additionalProperties": false
+      },
       "ModuleState": {
         "type": "object",
         "required": [
@@ -6511,6 +7250,26 @@
         },
         "additionalProperties": false
       },
+      "PatchBrand": {
+        "type": "object",
+        "required": [
+          "changes"
+        ],
+        "properties": {
+          "changes": {
+            "$ref": "#/components/schemas/BrandChanges"
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "From the last read; protects from overwriting somebody else's changes."
+          }
+        },
+        "additionalProperties": false
+      },
       "PatchCategory": {
         "type": "object",
         "required": [
@@ -6801,6 +7560,8 @@
           "attributes",
           "options",
           "variants",
+          "relations",
+          "tags",
           "created_at",
           "updated_at",
           "version"
@@ -6881,6 +7642,20 @@
           "qty_step": {
             "type": "string"
           },
+          "relations": {
+            "type": "object",
+            "description": "Other products that this one leads to, by the reason.",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
           "status": {
             "type": "string",
             "description": "`draft`, `active` or `archived`."
@@ -6892,6 +7667,18 @@
               "format": "uuid"
             },
             "description": "Where it is sold."
+          },
+          "tags": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "tax_class_id": {
             "type": "string",
@@ -7040,6 +7827,24 @@
             ],
             "default": null
           },
+          "relations": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Reasons that are not mentioned stay as they are.",
+            "default": null,
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
           "status": {
             "type": [
               "string",
@@ -7057,6 +7862,23 @@
               "format": "uuid"
             },
             "default": null
+          },
+          "tags": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Languages that are not mentioned stay as they are.",
+            "default": null,
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "tax_class_id": {
             "type": [
@@ -7369,6 +8191,19 @@
         },
         "additionalProperties": false
       },
+      "PublishFiles": {
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "PutDraft": {
         "type": "object",
         "properties": {
@@ -7418,6 +8253,18 @@
             ],
             "format": "int32",
             "description": "From the last read; 0 if there was no menu."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PutOn": {
+        "type": "object",
+        "required": [
+          "theme"
+        ],
+        "properties": {
+          "theme": {
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -7498,6 +8345,27 @@
             ],
             "format": "int32",
             "description": "`null`: as the theme has it."
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "RevertFiles": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "`null`: files of the folder, without any changes."
           },
           "version": {
             "type": [
@@ -7800,6 +8668,54 @@
           }
         }
       },
+      "StoreTheme": {
+        "type": "object",
+        "required": [
+          "worn",
+          "code",
+          "settings",
+          "values",
+          "version",
+          "trial"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "What the rest is about."
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The theme cannot be built, and the last version that could is shown."
+          },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Fields of the form, as `theme.toml` describes them."
+          },
+          "trial": {
+            "type": "string",
+            "description": "Goes to the address of the shop as `?theme=…` and lets anybody see it in this theme for a day."
+          },
+          "values": {
+            "type": "object",
+            "description": "Only what differs from the defaults."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Pass it back when saving."
+          },
+          "worn": {
+            "type": "string",
+            "description": "What the store wears."
+          }
+        }
+      },
       "StoreView": {
         "type": "object",
         "required": [
@@ -8025,6 +8941,104 @@
           }
         }
       },
+      "ThemeFile": {
+        "type": "object",
+        "required": [
+          "path",
+          "bytes",
+          "from",
+          "changed",
+          "drafted",
+          "text"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "Changed in the admin panel, and everybody sees it."
+          },
+          "drafted": {
+            "type": "boolean",
+            "description": "Changed in the draft."
+          },
+          "from": {
+            "type": "string",
+            "description": "The theme whose file is in use: a parent if this one does not cover it."
+          },
+          "path": {
+            "type": "string"
+          },
+          "text": {
+            "type": "boolean",
+            "description": "Pictures and fonts are changed only in the folder."
+          }
+        }
+      },
+      "ThemeLine": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "version",
+          "description"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Empty if the theme cannot be read."
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it cannot be put on."
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "ThemeRevision": {
+        "type": "object",
+        "required": [
+          "number",
+          "published_at",
+          "files"
+        ],
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Which files are not as in the folder."
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "published_at": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "published_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`null` if this person is not here any more."
+          }
+        }
+      },
       "Time": {
         "type": "string",
         "format": "date-time",
@@ -8051,6 +9065,26 @@
             "description": "For the QR code."
           }
         }
+      },
+      "Tune": {
+        "type": "object",
+        "required": [
+          "values"
+        ],
+        "properties": {
+          "values": {
+            "type": "object",
+            "description": "All that has to differ from the defaults. What is not mentioned is as the theme has it."
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
       },
       "UploadForm": {
         "type": "object",
@@ -8291,6 +9325,13 @@
         "properties": {
           "key": {
             "type": "string"
+          },
+          "module": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "If it is a text of a module and not of the theme."
           },
           "own": {
             "type": [

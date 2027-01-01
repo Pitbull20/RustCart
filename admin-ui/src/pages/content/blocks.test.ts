@@ -1,6 +1,34 @@
 import { expect, test } from "vitest";
-import { checkSlots, fromLocal, languageOf, newBlock, readSlots, toggleLocale, toLocal, wrongLanguage } from "./blocks";
+import uk from "../../i18n/uk";
+import {
+  checkSlots,
+  fromLocal,
+  languageOf,
+  newBlock,
+  readSlots,
+  type Slots,
+  toggleLocale,
+  toLocal,
+  wrongLanguage,
+} from "./blocks";
+import { checkModules } from "./moduleBlocks";
 
+test("settings of a block of a module are checked by its schema", () => {
+  const item = {
+    type: "object",
+    required: ["answer"],
+    properties: { answer: { type: "string" }, size: { type: "integer", maximum: 5 } },
+  };
+  const schema = { required: ["items"], properties: { items: { type: "array", minItems: 1, items: item } } };
+  const offered = [{ module: "a.b", block: "x", module_name: {}, title: {}, about: {}, settings_schema: schema }];
+  const block = (module: string, settings: object) => ({
+    id: module,
+    content: { kind: "module" as const, module, block: "x", settings },
+  });
+  const slots = { main: [block("a.b", { items: [null, { answer: "ok", size: 9 }] }), block("gone.one", {})] };
+  const found = checkModules(slots as unknown as Slots, offered, uk, String);
+  expect(Object.keys(found)).toEqual(["slots.main.0.settings.items.0.answer", "slots.main.0.settings.items.1.size"]);
+});
 test("time survives the trip to the field and back", () => {
   const at = "2027-01-31T10:00:00.000Z";
   expect(fromLocal(toLocal(at))).toBe(at);

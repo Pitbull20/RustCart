@@ -3,6 +3,7 @@
 use super::{Job, JobError, JobHandler, Lease, MODULE_TASK, Of, Worker, backoff, guarded, storable};
 use crate::error::Result;
 use sqlx::{PgConnection, PgPool};
+use tracing::Instrument;
 use uuid::Uuid;
 
 impl Worker {
@@ -40,13 +41,21 @@ impl Worker {
     }
 
     pub(super) async fn perform(&self, handler: JobHandler, job: Job, lease: Lease) {
+        let (began, kind) = (std::time::Instant::now(), job.kind.clone());
+        let span = tracing::info_span!("job", kind, id = %job.id);
+        let result = self.attempt(handler, job, lease).instrument(span).await;
+        metrics::counter!("rustcart_jobs_total", "kind" => kind.clone(), "result" => result).increment(1);
+        metrics::histogram!("rustcart_job_seconds", "kind" => kind).record(began.elapsed());
+    }
+    /// What has become of it, in a word.
+    async fn attempt(&self, handler: JobHandler, job: Job, lease: Lease) -> &'static str {
         // Both are polled together. Waiting for the renewal inside the loop once stopped the job itself, and
         // since the job's own transaction may hold the very row being renewed, both waited forever.
         let result = tokio::select! {
             r = guarded(handler(&self.app, &job, &lease)) => r,
             _ = self.keep_lease(&job, &lease) => {
                 tracing::warn!(job = %job.id, kind = job.kind, "lease lost, giving up");
-                return;
+                return "lost";
             }
         };
         if let Err(e) = self.settle(&lease, result).await {
@@ -59,7 +68,9 @@ impl Worker {
             if let Err(e) = saved.await {
                 tracing::error!(error = %e, "cannot save a failed job, the lease will run out");
             }
+            return "failed";
         }
+        "done"
     }
 
     /// Prolongs the lease while the job runs. Returns only if somebody else has taken the job.

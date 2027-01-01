@@ -51,11 +51,16 @@
 /* Goods stand on a shelf, and prices hang on its edge. Yellow means one thing only: a lower price. */
 :root {
   --ink: #15181b;
-  --soft: #555c62;
-  --paper: #fff;
+  --paper: #ffffff;
   --wall: #eff1ee;
-  --hair: #cfd3cd;
-  --yellow: #ffd91a;
+  --accent: #ffd91a;
+  --letters: Commissioner, "Segoe UI", "Noto Sans", sans-serif;
+  --headings: Commissioner, "Segoe UI", "Noto Sans", sans-serif;
+  --corner: 0rem;
+  /* Made of the two above, so that they fit any choice of the owner. */
+  --soft: color-mix(in srgb, var(--ink) 74%, var(--paper));
+  --hair: color-mix(in srgb, var(--ink) 20%, var(--paper));
+  --shade: color-mix(in srgb, var(--ink) 45%, transparent);
   --edge: 0.1875rem;
   --gap: clamp(1rem, 3.5vw, 3rem);
   color-scheme: light;
@@ -77,7 +82,7 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font: 1.0625rem/1.5 Commissioner, "Segoe UI", "Noto Sans", sans-serif;
+  font: 1.0625rem/1.5 var(--letters);
   overflow-wrap: break-word;
 }
 h1,
@@ -104,6 +109,7 @@ h1,
 h2,
 .name,
 .label {
+  font-family: var(--headings);
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.05;
@@ -126,7 +132,7 @@ a:hover {
 :focus-visible {
   outline: 0.1875rem solid var(--ink);
   outline-offset: 0.1875rem;
-  box-shadow: 0 0 0 0.1875rem var(--yellow);
+  box-shadow: 0 0 0 0.1875rem var(--accent);
 }
 main:focus {
   outline: none;
@@ -146,7 +152,7 @@ main:focus {
   inset-inline-start: 0.5rem;
   z-index: 9;
   padding: 0.75rem 1rem;
-  background: var(--yellow);
+  background: var(--accent);
 }
 .skip:focus {
   inset-block-start: 0.5rem;
@@ -154,8 +160,15 @@ main:focus {
 .notice {
   padding: 0.625rem var(--gap);
   background: var(--ink);
-  color: #fff;
+  color: var(--paper);
   font-size: 0.9375rem;
+}
+
+[data-plain] {
+  --blend: normal;
+}
+:is(.search, .hints, .panel, .catalog > summary, .button, .tag, .chips a, .pages a, .values a, .values span, .range input, .thumbs a, .open-filters) {
+  border-radius: var(--corner);
 }
 
 /* ---------- Header and footer ---------- */
@@ -176,6 +189,16 @@ main:focus {
 .top .name {
   flex: 1 1 0;
   min-width: 5rem;
+}
+.logo {
+  width: auto;
+  max-width: 14rem;
+  height: 2.75rem;
+  object-fit: contain;
+  object-position: left;
+}
+[dir="rtl"] .logo {
+  object-position: right;
 }
 .search {
   position: relative;
@@ -200,7 +223,7 @@ main:focus {
   box-shadow: none;
 }
 .search:has(input:focus-visible) {
-  outline: 0.1875rem solid var(--yellow);
+  outline: 0.1875rem solid var(--accent);
 }
 .search button {
   display: grid;
@@ -225,7 +248,7 @@ main:focus {
   overflow: auto;
   background: var(--paper);
   border: 0.125rem solid var(--ink);
-  box-shadow: 0 1.5rem 3rem -1.5rem rgb(21 24 27 / 0.45);
+  box-shadow: 0 1.5rem 3rem -1.5rem var(--shade);
 }
 .hints a {
   display: grid;
@@ -252,7 +275,7 @@ main:focus {
   height: 3rem;
   object-fit: contain;
   background: var(--wall);
-  mix-blend-mode: multiply;
+  mix-blend-mode: var(--blend, multiply);
 }
 .hints strong {
   white-space: nowrap;
@@ -299,7 +322,7 @@ main:focus {
 .catalog > summary {
   padding: 0 1.125rem;
   background: var(--ink);
-  color: #fff;
+  color: var(--paper);
   font-weight: 650;
 }
 .choose > summary {
@@ -311,7 +334,7 @@ main:focus {
   inset-block-start: 100%;
   background: var(--paper);
   border: 1px solid var(--ink);
-  box-shadow: 0 1.5rem 3rem -1.5rem rgb(21 24 27 / 0.45);
+  box-shadow: 0 1.5rem 3rem -1.5rem var(--shade);
 }
 .catalog .panel {
   inset-inline: var(--gap);
@@ -392,7 +415,7 @@ main:focus {
   margin-block-start: clamp(3rem, 8vw, 6rem);
   padding: clamp(2rem, 5vw, 3.5rem) var(--gap);
   background: var(--ink);
-  color: #fff;
+  color: var(--paper);
 }
 .bottom .columns,
 .bottom .row {
@@ -411,7 +434,7 @@ main:focus {
   padding-block: 0.25rem;
 }
 .bottom :focus-visible {
-  outline-color: var(--yellow);
+  outline-color: var(--accent);
 }
 
 /* ---------- The page ---------- */
@@ -517,7 +540,7 @@ main > .prose {
   min-height: 2.25rem;
   padding: 0.25rem 0.75rem;
   background: var(--ink);
-  color: #fff;
+  color: var(--paper);
   text-decoration: none;
 }
 .chips a:not(.clear)::after {
@@ -656,7 +679,7 @@ main > .prose {
   display: inline-block;
   padding: 0.75rem 1.25rem;
   background: var(--ink);
-  color: #fff;
+  color: var(--paper);
   font-weight: 650;
   text-decoration: none;
 }
@@ -761,6 +784,7 @@ main > section:has(.tiles) {
   min-height: 8rem;
   padding: 1rem;
   background: var(--wall);
+  border-radius: var(--corner);
   text-decoration: none;
 }
 .tile .label {
@@ -772,11 +796,11 @@ main > section:has(.tiles) {
   aspect-ratio: 1;
   object-fit: contain;
   object-position: bottom;
-  mix-blend-mode: multiply;
+  mix-blend-mode: var(--blend, multiply);
 }
 .tile:hover {
   background: var(--ink);
-  color: #fff;
+  color: var(--paper);
 }
 .tile:hover img {
   mix-blend-mode: normal;
@@ -810,6 +834,7 @@ main > section:has(.tiles) {
   padding: 1.25rem 1.25rem 0;
   background: var(--wall);
   border-block-end: var(--edge) solid var(--ink);
+  border-radius: var(--corner) var(--corner) 0 0;
 }
 /* Whole pixels, or the edge of the shelf would jump between neighbours. */
 @supports (height: round(1px, 1px)) {
@@ -829,7 +854,7 @@ main > section:has(.tiles) {
   object-fit: contain;
   object-position: bottom;
   /* A white background of a photo becomes the wall. */
-  mix-blend-mode: multiply;
+  mix-blend-mode: var(--blend, multiply);
 }
 .wall video {
   mix-blend-mode: normal;
@@ -839,7 +864,7 @@ main > section:has(.tiles) {
   font-size: 5rem;
   font-weight: 800;
   line-height: 1;
-  color: #b9beb6;
+  color: color-mix(in srgb, var(--ink) 30%, var(--wall));
   text-transform: uppercase;
 }
 .edge {
@@ -884,7 +909,7 @@ main > section:has(.tiles) {
   white-space: nowrap;
 }
 .tag.sale {
-  background: var(--yellow);
+  background: var(--accent);
 }
 .tag.none {
   border-color: var(--hair);
@@ -909,6 +934,8 @@ main > section:has(.tiles) {
 .item h3 a::after {
   content: "";
   position: absolute;
+  /* Above the price, wherever a theme puts it. */
+  z-index: 1;
   inset: 0;
 }
 .item:hover h3 a {
@@ -921,7 +948,7 @@ main > section:has(.tiles) {
 .item h3 a:focus-visible::after {
   outline: 0.1875rem solid var(--ink);
   outline-offset: -0.1875rem;
-  box-shadow: inset 0 0 0 0.375rem var(--yellow);
+  box-shadow: inset 0 0 0 0.375rem var(--accent);
 }
 @media (max-width: 40rem) {
   /* The wall goes from edge to edge of a phone. */
@@ -969,7 +996,7 @@ main > section:has(.tiles) {
 }
 .pages [aria-current] {
   background: var(--ink);
-  color: #fff;
+  color: var(--paper);
 }
 .step {
   padding-block: 0.5rem;
@@ -1021,7 +1048,7 @@ main > section:has(.tiles) {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  mix-blend-mode: multiply;
+  mix-blend-mode: var(--blend, multiply);
 }
 .film {
   font-size: 0.875rem;
@@ -1101,7 +1128,7 @@ main > section:has(.tiles) {
   box-shadow: inset 0 0 0 0.125rem var(--ink);
 }
 .values :focus-visible {
-  box-shadow: 0 0 0 0.1875rem var(--yellow);
+  box-shadow: 0 0 0 0.1875rem var(--accent);
 }
 /* Not in this combination: the link leads to the nearest one. */
 .values .apart {
@@ -1160,6 +1187,209 @@ main > section:has(.tiles) {
     position: sticky;
     inset-block-start: 1.5rem;
     align-self: start;
+  }
+}
+
+.tags {
+  margin-block-start: 2rem;
+}
+
+/* ---------- Blocks of modules ---------- */
+.guest > * + * {
+  margin-block-start: 1rem;
+}
+.guest details {
+  max-width: 44rem;
+  margin-block-start: 0;
+  border-block-end: 1px solid var(--hair);
+}
+.guest summary {
+  padding-block: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.guest details > :not(summary) {
+  margin-block-end: 0.875rem;
+}
+
+/* ---------- Brands ---------- */
+.brand a {
+  text-underline-offset: 0.2em;
+}
+.emblem {
+  align-self: center;
+  max-width: 10rem;
+  max-height: 4rem;
+  object-fit: contain;
+}
+.letter {
+  display: grid;
+  grid-template-columns: 4rem 1fr;
+  padding-block: 1.25rem;
+  border-block-start: 1px solid var(--hair);
+}
+.brands {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+}
+.brands a {
+  display: grid;
+  align-content: end;
+  min-height: 2.75rem;
+  height: 100%;
+  padding: 0.75rem 1rem;
+  background: var(--wall);
+  text-decoration: none;
+}
+.brands a:hover span {
+  text-decoration: underline;
+}
+.brands img {
+  height: 3.5rem;
+  margin-block-end: 0.75rem;
+  object-fit: contain;
+  object-position: left;
+  mix-blend-mode: var(--blend, multiply);
+}
+.brands span {
+  font-weight: 650;
+}
+.brands small {
+  font-size: 0.9375rem;
+  color: var(--soft);
+}
+@media (max-width: 40rem) {
+  .letter {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+}
+
+/* ---------- Comparing ---------- */
+.against {
+  /* Above the link that covers the whole card. */
+  position: relative;
+  z-index: 2;
+  justify-self: start;
+  display: inline-block;
+  padding-block: 0.25rem;
+  font-size: 0.9375rem;
+  color: var(--soft);
+  text-underline-offset: 0.2em;
+}
+.against:hover {
+  color: var(--ink);
+}
+.against[data-chosen] {
+  color: var(--ink);
+  font-weight: 650;
+}
+.chosen {
+  position: sticky;
+  z-index: 2;
+  inset-block-end: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 0.375rem 1rem;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: var(--corner);
+}
+.chosen[hidden] {
+  display: none;
+}
+.chosen a,
+.chosen button {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.chosen a {
+  font-weight: 650;
+}
+.chosen button {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.chosen p:empty {
+  display: none;
+}
+.versus .scroll {
+  /* Words for screen readers stand apart from the table, and without this they would widen the page. */
+  position: relative;
+  overflow-x: auto;
+  margin-block-start: 1rem;
+}
+.versus table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.versus th,
+.versus td {
+  min-width: 11rem;
+  padding: 0.75rem 1rem 0.75rem 0;
+  text-align: start;
+  vertical-align: top;
+  font-weight: 450;
+}
+.versus tbody tr {
+  border-block-start: 1px solid var(--hair);
+}
+.versus [scope="row"],
+.versus thead td {
+  position: sticky;
+  z-index: 1;
+  inset-inline-start: 0;
+  min-width: 8rem;
+  width: 14rem;
+  background: var(--paper);
+  color: var(--soft);
+}
+.versus [scope="col"] {
+  max-width: 18rem;
+}
+.versus [scope="col"] > * {
+  display: block;
+}
+.versus [scope="col"] > .wall {
+  display: grid;
+  max-width: 14rem;
+}
+.versus [scope="col"] > .tag {
+  display: inline-flex;
+  margin-block: -0.875rem 0.625rem;
+}
+.versus .off {
+  margin-block-start: 0.375rem;
+  font-size: 0.9375rem;
+  color: var(--soft);
+}
+.versus:has(#differences:checked) tbody tr:not([data-differs]) {
+  display: none;
+}
+@media (max-width: 40rem) {
+  /* So wide that the second one is cut: this is how people see that there is more. */
+  .versus th,
+  .versus td {
+    min-width: 10.5rem;
+  }
+  .versus [scope="row"],
+  .versus thead td {
+    min-width: 6rem;
+    width: 6rem;
+    font-size: 0.9375rem;
+    overflow-wrap: anywhere;
   }
 }
 

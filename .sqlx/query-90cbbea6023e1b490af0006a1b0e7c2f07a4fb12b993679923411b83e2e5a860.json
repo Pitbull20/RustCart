@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into module_tag (module_id, tag, dropped_at) values ($1, $2, clock_timestamp())\n         on conflict (module_id, tag) do update set dropped_at = excluded.dropped_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "90cbbea6023e1b490af0006a1b0e7c2f07a4fb12b993679923411b83e2e5a860"
+}

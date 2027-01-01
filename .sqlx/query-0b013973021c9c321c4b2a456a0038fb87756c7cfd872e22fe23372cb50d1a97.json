@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into theme_edit_revision (theme, number, files, published_at, published_by)\n             select $1, coalesce(max(number), 0) + 1, $2, $3, $4 from theme_edit_revision where theme = $1 returning number",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "number",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "theme_edit_revision",
+            "name": "number"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Jsonb",
+        "Timestamptz",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0b013973021c9c321c4b2a456a0038fb87756c7cfd872e22fe23372cb50d1a97"
+}

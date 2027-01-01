@@ -5,6 +5,7 @@ use crate::content::layout::{PageKind, Slots};
 use crate::content::menu::MenuLine;
 use crate::content::stored;
 use crate::error::Result;
+use serde_json::{Map, Value};
 use sqlx::PgPool;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -17,6 +18,8 @@ pub struct StoreLook {
     layouts: HashMap<(PageKind, Option<Uuid>), Slots>,
     /// By language and key.
     words: HashMap<String, Arc<HashMap<String, String>>>,
+    /// By theme: what the owner has set in its form.
+    tuned: HashMap<String, Map<String, Value>>,
 }
 impl StoreLook {
     /// What stands on this page: its own blocks, or those of all such pages.
@@ -27,6 +30,11 @@ impl StoreLook {
         self.words.get(locale).cloned()
     }
 
+    /// Only what differs from the defaults of the theme.
+    pub fn tuned(&self, theme: &str) -> Option<&Map<String, Value>> {
+        self.tuned.get(theme)
+    }
+
     async fn load(db: &PgPool, store: Uuid) -> Result<Self> {
         let menus = sqlx::query!("select slot, items from menu where store_id = $1", store);
         let layouts = sqlx::query!(
@@ -35,7 +43,9 @@ impl StoreLook {
             store
         );
         let words = sqlx::query!("select locale as \"locale: String\", key, value from text_override where store_id = $1", store);
-        let (menus, layouts, words) = tokio::try_join!(menus.fetch_all(db), layouts.fetch_all(db), words.fetch_all(db))?;
+        let tuned = sqlx::query!("select theme, values from theme_setting where store_id = $1", store);
+        let (menus, layouts, words, tuned) =
+            tokio::try_join!(menus.fetch_all(db), layouts.fetch_all(db), words.fetch_all(db), tuned.fetch_all(db))?;
         let mut look = StoreLook::default();
         let mut unread = 0;
         for m in menus {
@@ -57,6 +67,8 @@ impl StoreLook {
             by_locale.entry(w.locale).or_default().insert(w.key, w.value);
         }
         look.words = by_locale.into_iter().map(|(l, w)| (l, Arc::new(w))).collect();
+        let object = |v| if let Value::Object(v) = v { v } else { Map::new() };
+        look.tuned = tuned.into_iter().map(|t| (t.theme, object(t.values))).collect();
         Ok(look)
     }
 }

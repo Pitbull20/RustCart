@@ -3,7 +3,7 @@
 //! worked with this very database a moment ago: after a rollback, or while an upgrade was going on. So every start
 //! of the program looks for what has fallen behind.
 
-use super::address::{CATEGORY, NewAddresses, PRODUCT, Page, keep};
+use super::address::{BRAND, CATEGORY, NewAddresses, PRODUCT, Page, keep};
 use super::{languages, product, read_labels};
 use crate::access::{Permission, Scope, Who};
 use crate::error::Result;
@@ -86,14 +86,21 @@ pub async fn mend(app: &App, who: &Who) -> Result<usize> {
     .into_iter()
     .flatten()
     .collect::<Vec<_>>();
+    let brands = sqlx::query_scalar!(
+        "select id from brand b where exists (select from store s where not exists (select from url_canonical u where u.entity_id = b.id and u.store_id = s.id))"
+    )
+    .fetch_all(&mut *quiet)
+    .await?;
     quiet.commit().await?;
     if !categories.is_empty() {
         app.execute(who, &MendPortion { ids: categories.clone(), kind: CATEGORY }).await?;
     }
-    for ids in products.chunks(PORTION) {
-        app.execute(who, &MendPortion { ids: ids.to_vec(), kind: PRODUCT }).await?;
+    for (kind, all) in [(PRODUCT, &products), (BRAND, &brands)] {
+        for ids in all.chunks(PORTION) {
+            app.execute(who, &MendPortion { ids: ids.to_vec(), kind }).await?;
+        }
     }
-    Ok(categories.len() + products.len())
+    Ok(categories.len() + products.len() + brands.len())
 }
 
 /// Repeating is harmless, so a portion does not remember whether it has been done.
@@ -111,17 +118,24 @@ impl Command for MendPortion {
     }
     async fn run(&self, ctx: &mut Ctx<'_>) -> Result<()> {
         // Locked first: somebody may be saving one of them right now.
-        if self.kind == CATEGORY {
-            super::category::lock_tree(&mut *ctx.db).await?;
-        } else {
-            sqlx::query!("select id from product where id = any($1) order by id for update", &self.ids).fetch_all(&mut *ctx.db).await?;
+        let ids = &self.ids;
+        match self.kind {
+            CATEGORY => super::category::lock_tree(&mut *ctx.db).await?,
+            BRAND => {
+                _ = sqlx::query!("select id from brand where id = any($1) order by id for update", ids).fetch_all(&mut *ctx.db).await?
+            }
+            _ => _ = sqlx::query!("select id from product where id = any($1) order by id for update", ids).fetch_all(&mut *ctx.db).await?,
         }
+        let l = languages(&mut *ctx.db).await?;
         let pages = sqlx::query!(
             "select e.id as \"id!\", array(select store_id from page_store where entity_id = e.id) as \"stores!: Vec<Uuid>\",
                     coalesce((select jsonb_object_agg(locale, name) from category_translation where category_id = e.id),
-                             (select jsonb_object_agg(locale, name) from product_translation where product_id = e.id)) as names
+                             (select jsonb_object_agg(locale, name) from product_translation where product_id = e.id),
+                             (select jsonb_build_object(coalesce((select locale::text from url_canonical where entity_id = b.id limit 1), $2::text), b.name)
+                              from brand b where b.id = e.id)) as names
              from unnest($1::uuid[]) e(id)",
-            &self.ids
+            ids,
+            l.main
         )
         .fetch_all(&mut *ctx.db)
         .await?;
@@ -131,7 +145,6 @@ impl Command for MendPortion {
             keep(&mut *ctx.db, &Page { kind: self.kind, id: p.id, stores: &p.stores, names }, &NewAddresses::new()).await?;
         }
         if self.kind == PRODUCT {
-            let l = languages(&mut *ctx.db).await?;
             product::refresh(&mut *ctx.db, &l.main, &self.ids).await?;
             crate::search::refresh(&mut *ctx.db, &l.main, &self.ids).await?;
         }

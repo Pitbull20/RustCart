@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select r.number, r.published_at, u.name as \"published_by?\", array(select jsonb_object_keys(r.files) order by 1) as \"files!\"\n             from theme_edit_revision r left join staff_user u on u.id = r.published_by where r.theme = $1 order by r.number desc",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "number",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "theme_edit_revision",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "published_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "theme_edit_revision",
+            "name": "published_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "published_by?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "staff_user",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "files!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "8f45eb7c0f73eac79f33e24d0109d5253d44936a6e32656bcaca0069f3f9a635"
+}

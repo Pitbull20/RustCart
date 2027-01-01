@@ -4,6 +4,7 @@ mod admin;
 mod assets;
 mod error;
 mod files;
+mod measure;
 mod session;
 mod shop;
 
@@ -15,7 +16,7 @@ use axum::routing::get;
 use ipnetwork::IpNetwork;
 use rc_app::App;
 use rc_modules::Modules;
-use rc_theme::Theme;
+use rc_theme::Themes;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
@@ -26,7 +27,7 @@ use tower_http::trace::TraceLayer;
 use utoipa::openapi::OpenApi;
 
 pub use error::Problem;
-pub use shop::Words;
+pub use shop::{Wardrobe, check_package};
 
 /// What handlers need.
 #[derive(Clone)]
@@ -34,8 +35,8 @@ pub struct Web {
     pub app: App,
     pub modules: Modules,
     pub config: Arc<Options>,
-    pub theme: Theme,
-    pub words: Words,
+    pub themes: Themes,
+    pub wardrobe: Wardrobe,
 }
 pub struct Options {
     /// Where people open the admin UI. Requests that change something must come from here.
@@ -74,6 +75,7 @@ pub fn router(web: Web) -> Router {
         .route("/admin/{*path}", get(assets::serve))
         .route("/admin/", get(assets::serve))
         .fallback(shop::serve)
+        .layer(axum::middleware::from_fn(measure::measure))
         .layer(axum::middleware::from_fn_with_state(web.clone(), session::guard))
         .layer(DefaultBodyLimit::max(1 << 20))
         .layer(CompressionLayer::new())

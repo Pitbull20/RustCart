@@ -4,6 +4,7 @@
 //! the network, settings, storage and its own database schema are given by the host one call at a time.
 
 mod bindings;
+mod blocks;
 mod commands;
 pub mod compile;
 mod guest_db;
@@ -22,6 +23,7 @@ pub mod schemas;
 pub mod testing;
 
 pub use bindings::host::types::{Address, CallContext, ModuleError, Money, ParcelLine};
+pub use blocks::{Ask, ModuleBlock, Said, Shown};
 pub use commands::{LogView, ModuleView, PackageView};
 pub use host::{Commerce, NoCommerce, ShipmentData};
 pub use manager::{Asked, Inspection, InstallOptions, Modules, Obstacle, Shares};

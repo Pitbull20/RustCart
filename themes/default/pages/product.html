@@ -3,20 +3,27 @@
 {% set trail = crumbs %}{% include "partials/crumbs.html" %}
 {% if page.hidden %}<p class="notice">{{ t({"draft": "hidden-draft", "archived": "hidden-archived", "active": "hidden-dates"}[page.hidden]) }}</p>{% endif %}
 <article class="product" data-swap="product">
-  {% include "partials/gallery.html" %}
+  {% block gallery %}{% include "partials/gallery.html" %}{% endblock %}
   <div class="about">
-    {% if page.brand %}<p class="brand">{{ page.brand }}</p>{% endif %}
+    {% if page.brand %}<p class="brand">{% if page.brand.url %}<a href="{{ page.brand.url }}">{{ page.brand.name }}</a>{% else %}{{ page.brand.name }}{% endif %}</p>{% endif %}
     <h1{% if page.lang %} lang="{{ page.lang }}"{% endif %}>{{ page.name }}</h1>
     {% if page.summary %}<p class="summary"{% if page.lang %} lang="{{ page.lang }}"{% endif %}>{{ page.summary }}</p>{% endif %}
+    {% block cost %}
     <div class="cost" aria-live="polite">
       {% if page.chosen %}{% set price = page.chosen.price %}{% include "partials/price.html" %}
       {% if price and page.tax_included is not none %}<p class="tax">{{ t("tax-included") if page.tax_included else t("tax-excluded") }}</p>{% endif %}
       {% else %}<p class="tag none">{{ t("no-variants") }}</p>{% endif %}
     </div>
+    {% endblock %}
+    {% block choices %}
     {% for c in page.choices %}{% include "partials/choice.html" %}{% endfor %}
+    {% endblock %}
     {% if page.chosen %}<p class="sku">{{ t("sku") }} <span>{{ page.chosen.sku }}</span></p>{% endif %}
+    {% if not page.hidden %}{% set id = page.id %}<p>{% include "partials/against.html" %}</p>{% endif %}
   </div>
 </article>
+{% block below %}
+{% block facts %}
 {% if page.attributes %}
 <section class="facts" aria-labelledby="facts">
   <h2 id="facts">{{ t("attributes") }}</h2>
@@ -24,17 +31,41 @@
     {% for a in page.attributes %}
     <div>
       <dt{% if a.name.lang %} lang="{{ a.name.lang }}"{% endif %}>{{ a.name.text }}</dt>
-      <dd>{% for v in a.values %}{% if v.kind == "number" %}{{ v.value|number }}{% if a.unit %}&nbsp;{{ a.unit }}{% endif %}{% elif v.kind == "bool" %}{{ t("yes") if v.value else t("no") }}{% elif v.kind == "date" %}{{ v.value|date }}{% else %}<span{% if v.value.lang %} lang="{{ v.value.lang }}"{% endif %}>{{ v.value.text }}</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+      <dd>{% include "partials/value.html" %}</dd>
     </div>
     {% endfor %}
   </dl>
 </section>
 {% endif %}
+{% endblock %}
+{% block description %}
 {% if page.description_html %}
 <section aria-labelledby="description">
   <h2 id="description">{{ t("description") }}</h2>
   <div class="prose"{% if page.lang %} lang="{{ page.lang }}"{% endif %}>{{ page.description_html|safe }}</div>
 </section>
 {% endif %}
+{% endblock %}
+{% block tags %}
+{% if page.tags %}
+<nav class="inside tags" aria-label="{{ t("tags") }}">
+  <ul>
+    {% for x in page.tags %}<li><a href="{{ x.url }}" rel="nofollow"{% if x.lang %} lang="{{ x.lang }}"{% endif %}>{{ x.text }}</a></li>
+    {% endfor %}
+  </ul>
+</nav>
+{% endif %}
+{% endblock %}
+{% block around %}
+{% for name, all in [("accessories", page.accessories), ("related", page.related)] if all %}
+<section class="block" aria-labelledby="{{ name }}">
+  <h2 id="{{ name }}">{{ t(name) }}</h2>
+  <ul class="shelf">
+    {% for card in all %}{% include "partials/card.html" %}{% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}
+{% endblock %}
 {% set slot = "bottom" %}{% include "partials/blocks.html" %}
 {% endblock %}

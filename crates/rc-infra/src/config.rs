@@ -31,6 +31,19 @@ pub struct Config {
     pub trusted_proxies: Vec<IpNetwork>,
     #[serde(default)]
     pub log: Log,
+    #[serde(default)]
+    pub telemetry: Telemetry,
+}
+
+/// What the shop tells about itself to those who look after it. Everything is off by default.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Telemetry {
+    /// Numbers for Prometheus at `http://<address>/metrics`. An address of its own and not a page of the shop: behind
+    /// a proxy all visitors look like neighbours, and this one simply is not given to the proxy.
+    pub metrics: Option<SocketAddr>,
+    /// Where to send traces by OTLP over HTTP: `http://collector:4318`.
+    pub traces: Option<url::Url>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -213,6 +226,16 @@ mod tests {
         .unwrap();
         assert_eq!((c.database.host.as_str(), c.database.port, c.trusted_proxies.len()), ("db.local", 5433, 1));
         assert!(matches!(c.storage, Storage::S3 { ref bucket, .. } if bucket == "shop"));
+    }
+
+    #[test]
+    fn telemetry_is_off_until_it_is_asked_for() {
+        let base = "public_url = 'https://a.example'\n[database]\nhost = 'x'";
+        let off = parse(base, &[]).unwrap().telemetry;
+        assert!(off.metrics.is_none() && off.traces.is_none());
+        let on = [("RUSTCART__TELEMETRY__METRICS", "127.0.0.1:9464"), ("RUSTCART__TELEMETRY__TRACES", "http://collector:4318")];
+        let on = parse(base, &on).unwrap().telemetry;
+        assert_eq!((on.metrics.unwrap().port(), on.traces.unwrap().as_str()), (9464, "http://collector:4318/"));
     }
 
     #[test]

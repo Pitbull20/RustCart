@@ -23,6 +23,7 @@ serde_json.workspace = true
 tokio.workspace = true
 tower = "0.5"
 tower-http = { version = "0.7", features = ["catch-panic", "compression-gzip", "limit", "timeout", "trace"] }
+metrics.workspace = true
 tracing.workspace = true
 url = "2"
 utoipa = { version = "6", features = ["uuid", "axum_extras"] }

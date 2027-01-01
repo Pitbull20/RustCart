@@ -6,7 +6,7 @@ use super::filter::Chosen;
 use super::links::{Mentioned, Things, way};
 use super::stock::Goods;
 use super::{Said, Tile, Tree, Visit};
-use crate::content::layout::{Block, BlockContent, PageKind, ProductSource, Slide, Slots, standard};
+use crate::content::layout::{Block, BlockContent, ModuleContent, PageKind, ProductSource, Slide, Slots, standard};
 use crate::error::Result;
 use crate::exec::App;
 use serde::Serialize;
@@ -25,10 +25,28 @@ pub struct BlockView {
 #[derive(Clone, Debug, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum BlockShown {
-    Text { html: String, lang: Option<String> },
-    Slides { slides: Vec<SlideShown> },
-    Products { title: Said, source: &'static str, products: Vec<Card> },
-    Categories { title: Said, tiles: Vec<Tile> },
+    Text {
+        html: String,
+        lang: Option<String>,
+    },
+    Slides {
+        slides: Vec<SlideShown>,
+    },
+    Products {
+        title: Said,
+        source: &'static str,
+        products: Vec<Card>,
+    },
+    Categories {
+        title: Said,
+        tiles: Vec<Tile>,
+    },
+    /// Whoever can talk to modules fills it in.
+    Module {
+        module: String,
+        block: String,
+        html: String,
+    },
 }
 #[derive(Clone, Debug, Serialize)]
 pub struct SlideShown {
@@ -75,6 +93,13 @@ impl Visit {
         };
         let blocks = all.iter().flat_map(|(slot, all)| all.iter().filter(shown).map(|b| (slot.clone(), b.clone()))).collect();
         self.arranged = Arranged { kind: Some(kind), blocks };
+    }
+}
+
+impl Visit {
+    /// Those that modules have to be asked about.
+    pub fn module_blocks(&self) -> impl Iterator<Item = (Uuid, &ModuleContent)> {
+        self.arranged.blocks.iter().filter_map(|(_, b)| if let BlockContent::Module(m) = &b.content { Some((b.id, m)) } else { None })
     }
 }
 
@@ -160,6 +185,7 @@ impl Ready<'_> {
                 };
                 (!tiles.is_empty()).then(|| BlockShown::Categories { title: v.own(title), tiles })
             }
+            BlockContent::Module(m) => Some(BlockShown::Module { module: m.module.clone(), block: m.block.clone(), html: String::new() }),
         }
     }
     fn slide(&self, v: &Visit, s: &Slide) -> Option<SlideShown> {

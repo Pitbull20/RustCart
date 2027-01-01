@@ -104,6 +104,8 @@ impl Worker {
             Err(_) => Err(JobError::Retry("timed out".into())),
         };
         let result = self.settle(&lease, result).await;
+        let outcome = if result.is_ok() { "done" } else { "failed" };
+        metrics::counter!("rustcart_deliveries_total", "subscriber" => s.name(), "result" => outcome).increment(1);
         if let Err(e) = result {
             let dead = matches!(e, JobError::Fatal(_)) || lease.attempt >= DELIVERY_ATTEMPTS;
             tracing::warn!(event = %event.id, kind = event.kind, subscriber = s.name(), attempt = lease.attempt, dead, error = %e, "delivery failed");

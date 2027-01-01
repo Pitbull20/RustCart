@@ -1,0 +1,7 @@
+<h2>{{ data.title or t("title") }}</h2>
+{% for i in data.items %}
+<details{% if loop.first %} open{% endif %}>
+  <summary>{{ i.question }}</summary>
+  {% for line in i.answer %}<p>{{ line }}</p>{% endfor %}
+</details>
+{% endfor %}

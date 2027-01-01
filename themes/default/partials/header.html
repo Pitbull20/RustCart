@@ -1,5 +1,5 @@
 <header class="top">
-  <a class="name" href="{{ store.url }}">{{ store.name }}</a>
+  <a class="name" href="{{ store.url }}">{% if settings.logo %}<img class="logo" src="/files/{{ settings.logo }}?w=480" alt="{{ store.name }}">{% else %}{{ store.name }}{% endif %}</a>
   {% for m in menus.header if m.kind == "categories" %}
   <details class="drop catalog">
     <summary{% if m.lang %} lang="{{ m.lang }}"{% endif %}>{{ m.text or t("catalog") }}</summary>

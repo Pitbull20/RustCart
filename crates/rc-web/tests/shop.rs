@@ -455,3 +455,85 @@ async fn a_text_without_a_bottom_does_not_end_the_program() {
     assert_eq!(shop.s.call(&shop.me, "PATCH", &path, words).await.code(), "broken_words");
     assert_eq!(shop.get("/").await.status, 200);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn brands_have_pages_and_products_stand_side_by_side() {
+    let shop = Shop::new().await;
+    assert!(shop.get("/brands").await.text().contains("noindex"), "there are none yet");
+    let brand = shop.post("/brands", json!({ "name": "Тепло & <Co>" })).await;
+    let texts = json!({ "uk": { "description_html": "<p>Гріємо з 1990</p>", "meta_title": "Тепло" } });
+    let body = json!({ "version": 1, "changes": { "translations": texts, "address": "teplo" } });
+    let path = format!("/brands/{brand}");
+    assert_eq!(shop.s.call(&shop.me, "PATCH", &path, body.clone()).await.status, 204);
+    assert_eq!(shop.s.call(&shop.me, "PATCH", &path, body).await.code(), "stale");
+    assert_eq!(shop.s.call(&shop.me, "GET", &path, Value::Null).await.json()["address"], "teplo");
+    let first = shop.product().await["id"].as_str().unwrap().to_string();
+    let other = json!({ "status": "active", "brand_id": brand, "translations": { "uk": { "name": "Плед" } }, "tags": { "uk": ["затишок & тепло"] },
+                        "relations": { "related": [first] }, "variants": [{ "prices": { "UAH": { "amount": "900" } } }] });
+    let other = shop.post("/products", other).await;
+
+    let html = shop.get("/teplo").await.text();
+    assert!(html.contains("<title>Тепло</title>") && html.contains("Гріємо з 1990") && html.contains("Плед"), "{html}");
+    assert_eq!(between(&html, "rel=\"canonical\" href=\"", "\""), ["https://shop.example.com/teplo"]);
+    assert!(html.contains("hreflang=\"en\" href=\"https://shop.example.com/en/teplo\"") && !html.contains("noindex"));
+    assert_eq!(shop.get("/teplo-i-co").await.status, 404);
+    assert_eq!(shop.get("/brand").await.status, 404);
+    let html = shop.get("/en/brands").await.text();
+    assert!(html.contains("/en/teplo") && html.contains("Тепло &amp; &lt;Co&gt;") && !html.contains("noindex"), "{html}");
+
+    let html = shop.get("/pled").await.text();
+    assert!(html.contains("href=\"/teplo\"") || html.contains("href=\"&#x2f;teplo\""), "{html}");
+    assert!(html.contains("Схожі товари") && html.contains("Футболка") && html.contains("затишок &amp; тепло"), "{html}");
+
+    let both = format!("/compare?p={first}&p={other}&p=nonsense&p={other}");
+    let html = shop.get(&both).await.text();
+    assert!(html.contains("noindex") && html.contains("Футболка") && html.contains("Плед") && html.contains("не вказано"), "{html}");
+    // The choice goes along to another language and to another currency.
+    assert!(html.contains(&format!("p={first}&amp;p={other}")), "{html}");
+    let r = shop.get(&format!("{both}&currency=EUR")).await;
+    assert_eq!(r.location(), format!("/compare?p={first}&p={other}"));
+    assert!(shop.get("/compare").await.text().contains("Тут поки порожньо"));
+}
+
+/// Code from the guide for designers, exactly as it is written there: one that does not work is worse than none.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_guide_for_designers_tells_the_truth() {
+    let guide = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/theme-guide.md")).unwrap();
+    let code = |mark: &str| {
+        let mut all = guide.split("```").skip(1).step_by(2).map(|b| b.split_once('\n').unwrap().1);
+        all.find(|b| b.contains(mark)).unwrap_or_else(|| panic!("the guide has no {mark}")).to_string()
+    };
+    let shop = Shop::new().await;
+    let theme = |path: &str, text: String| {
+        let path = shop.s.t.dir().join("themes/sea").join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    let motto = "[[settings]]\nname = \"motto\"\nkind = \"text\"\ndefault = \"До моря\"\nlabel = { en = \"x\" }\n";
+    let settings = [code("default = \"#f6efe1\""), code("name = \"accent\""), motto.into()].join("\n");
+    theme("theme.toml", code("description = \"Calm and blue.\"\nstyles") + &settings);
+    theme("assets/sea.css", code("letter-spacing: 0") + &code("color-scheme: dark"));
+    theme("partials/header.html", code("{# partials/header.html"));
+    theme("pages/missing.html", code("{# pages/missing.html"));
+    theme("pages/product.html", code("{# pages/product.html"));
+    theme("locales/en.ftl", code("sea-similar ="));
+    theme("locales/uk.ftl", code("days-left ="));
+
+    let attribute = shop.post("/attributes", json!({ "kind": "text", "label": { "uk": "Догляд" } })).await;
+    let first = shop.product().await["id"].as_str().unwrap().to_string();
+    let plaid = json!({ "status": "active", "translations": { "uk": { "name": "Плед", "description_html": "<p>Теплий</p>" } },
+                        "attributes": { attribute: { "kind": "text", "value": { "uk": "Прати окремо" } } },
+                        "relations": { "related": [first] }, "variants": [{ "prices": { "UAH": { "amount": "900" } } }] });
+    shop.post("/products", plaid).await;
+    let place = |html: &str, what: &str| html.find(what).unwrap_or_else(|| panic!("{what}: {html}"));
+    let html = shop.get("/pled").await.text();
+    assert!(place(&html, "Прати окремо") < place(&html, "Теплий"), "as the standard theme has it");
+
+    let r = shop.s.call(&shop.me, "PUT", &format!("/stores/{}/theme", shop.store), json!({ "theme": "sea" })).await;
+    assert_eq!(r.status, 204, "{}", r.text());
+    let html = shop.get("/pled").await.text();
+    assert!(html.contains("<p class=\"motto\">До моря</p>") && html.contains("<p>1 similar product</p>"), "{html}");
+    assert!(place(&html, "Теплий") < place(&html, "Прати окремо"), "the description goes first");
+    assert!(place(&html, "Прати окремо") < place(&html, "Схожі товари"));
+    assert!(shop.get("/nema").await.text().contains("<title>Oops</title>"));
+}

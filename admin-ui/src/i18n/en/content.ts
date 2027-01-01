@@ -95,6 +95,7 @@ export default {
       top: "Under the title, before the list of products.",
       bottom: "After everything else.",
     } as Record<string, string>,
+    moduleOff: (module: string) => `The module ${module} is off, so customers do not see this block. Its settings are kept.`,
     names: { slides: "Banner", products: "Products", categories: "Categories", text: "Text" },
     add: "Add a block",
     nothingHere: "No blocks here yet.",

@@ -130,6 +130,8 @@ impl Command for CreateStore {
         )
         .execute(&mut *ctx.db)
         .await?;
+        // Brands are in every store, so they need addresses in this one.
+        ctx.enqueue(crate::queue::NewJob::new(crate::catalog::ready::MEND, json!({})).unique("all")).await?;
         ctx.audit(Self::NAME, Some(("store", id.to_string())), Some(json!({ "code": code, "name": name }))).await?;
         ctx.emit(Event { kind: "store.created".into(), entity: ("store", id), store: Some(id), payload: json!({ "code": code }) }).await?;
         Ok(id)

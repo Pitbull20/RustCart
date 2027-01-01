@@ -75,7 +75,7 @@ function ProductForm({ product }: { product: api.Product }) {
           page
           extra={<span className="soft small">{form.dirty ? p.unsaved : p.allSaved}</span>}
         >
-          <ProductFields {...{ form, lang, editable }} onLang={setLang} videos={base.videos} />
+          <ProductFields {...{ id, form, lang, editable }} onLang={setLang} videos={base.videos} />
           <StaleNotice stale={stale} title={p.stale} label={(k) => named(t.codes.fields, k)} show={show} />
         </Form>
       </ReadOnly>

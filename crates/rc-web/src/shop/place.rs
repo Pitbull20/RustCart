@@ -1,7 +1,8 @@
 //! What the address says: the language, the page and a few parameters.
 
 use axum::http::Uri;
-use rc_app::storefront::{Front, Look, SortBy, encode, plain_number};
+use rc_app::storefront::{Front, Look, MOST_COMPARED, SortBy, encode, plain_number};
+use uuid::Uuid;
 
 /// Nobody types more into a search field.
 const MOST_LETTERS: usize = 200;
@@ -22,7 +23,11 @@ pub struct Query {
     /// What to search for.
     pub words: String,
     pub sku: Option<String>,
+    /// Products to be put side by side.
+    pub compare: Vec<Uuid>,
     pub currency: Option<String>,
+    /// Permission to try a theme on. Empty takes it off.
+    pub theme: Option<String>,
     /// Permission to see blocks that have not been published.
     pub draft: Option<String>,
     /// All of it, with the question mark, to be kept in redirects.
@@ -62,6 +67,9 @@ impl Query {
                 "sort" => q.look.sort = SortBy::parse(&v),
                 "q" => q.words = v.trim().chars().take(MOST_LETTERS).collect(),
                 "sku" => q.sku = Some(v.into_owned()),
+                // Some of them may not be sold any more, so there may be a few more than fit.
+                "p" => q.compare.extend(v.parse().ok().filter(|id| !q.compare.contains(id) && q.compare.len() < 2 * MOST_COMPARED)),
+                "theme" => q.theme = Some(v.into_owned()),
                 "draft" => q.draft = Some(v.into_owned()),
                 "currency" => q.currency = Some(v.to_uppercase()),
                 // A form sends a number as the person has typed it.
@@ -90,6 +98,7 @@ impl Query {
             q.append_pair("q", &self.words);
         }
         q.extend_pairs(self.sku.iter().map(|s| ("sku", s)));
+        q.extend_pairs(self.compare.iter().map(|id| ("p", id.to_string())));
         q.extend_pairs(self.look.wanted.pairs().filter(|p| filter(p.0)));
         if self.look.sort != SortBy::default() {
             q.append_pair("sort", self.look.sort.key());

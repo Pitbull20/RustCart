@@ -16,6 +16,7 @@ use std::sync::Arc;
 
 pub const NOVA_POST: &str = "modules/nova-post";
 pub const FLAT_RATE: &str = "modules/flat-rate";
+pub const FAQ: &str = "modules/faq";
 /// Small, so that tests can fill it.
 pub const TABLES: u64 = 20 << 20;
 pub const HOSTILE: &str = "crates/rc-modules/tests/hostile";
@@ -34,7 +35,7 @@ pub fn files(dir: &str) -> BTreeMap<String, Vec<u8>> {
     add("module.wasm", wasm.join(format!("{name}.wasm")));
     add("module.toml", root.join("module.toml"));
     add("settings.schema.json", root.join("settings.schema.json"));
-    for sub in ["migrations", "locales"] {
+    for sub in ["migrations", "locales", "templates", "blocks"] {
         for f in std::fs::read_dir(root.join(sub)).into_iter().flatten().flatten() {
             let n = f.file_name().to_string_lossy().into_owned();
             add(&format!("{sub}/{n}"), f.path());
